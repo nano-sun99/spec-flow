@@ -3,8 +3,16 @@
   "change": "2026-12-02-ui-handoff-and-spec-archive",
   "title": "实施 #198：新增有页面交接防腐 Playbook（ui-handoff）、Spec 关单全量物理归档与 check-change 排除支持",
   "base": "a33a68022f520ea8b144a458c2ab96d81ad0db6a",
-  "head": "HEAD",
+  "head": "4d78d67180a2e38eafecb5d16aa2ad8aa9162a01",
   "classification": "replace",
+  "approval": {
+    "user_quote": "D0（2026-12-02T16:36:25+08:00）：「请你为我做 #198」；R1 选档：「重审（2 agent：Lane A 规格符合 + Lane B 对抗找 bug）」；R1 修订：「全改（4 条全修：修 R1-H1 脚本 bug、更新 R1-H2 白名单实链、补全 R1-M1 边界单测、补齐 R1-L1 相对链接；0 新增规则）」；R2 选档：「轻审 · R2 仅复核（1 agent：核 R1 4 条闭合与 R1-H1 新增代码/单测有无新增阻断/高）」",
+    "timestamp": "2026-12-02",
+    "scope": "#198 获批规格 AC-1..AC-9 与 R1 全改修订（ui-handoff Playbook、15-records/10-stages Spec 关单归档与短指针、check-change.py 归档排除与 8 项回归单测、L4 案例、双语 README 与合规 v2 manifest）",
+    "base": "a33a68022f520ea8b144a458c2ab96d81ad0db6a",
+    "head": "4d78d67180a2e38eafecb5d16aa2ad8aa9162a01",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/199#issuecomment-7340724555"
+  },
   "rules": [
     {
       "id": "R-001",
