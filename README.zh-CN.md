@@ -9,7 +9,7 @@
 
 它没有运行时或服务，是 agent 读取的 Markdown 规则。开 spec 路径保留获批规格、执行 issue 与可追溯来源；直接干跳过方案期，但不免独立 worktree、验收与合并闸。代码地图默认停用，影响判断靠源码、真实 diff 与相关测试。
 
-[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字），背后是极简的必读内核（L0–L2，≤ 15,500 字）、两份按需专项总纲、9 条精简 Playbook 与 15 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫单文件、必读核与全仓现行规则总字数（≤ 46,000 字）预算、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字），背后是极简的必读内核（L0–L2，≤ 15,500 字）、两份按需专项总纲、10 条精简 Playbook 与 16 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫单文件、必读核与全仓现行规则总字数（≤ 46,000 字）预算、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 [English](README.md) · **中文**
 
@@ -47,7 +47,7 @@
 
 - **每次必读内核**：L0 铁律（8 条）→ L1 阶段合同与记录（4 段完成条件、反熵增三问与竣工回写、15 类记录）→ L2 决策目录（D0–D7 硬闸 + 交互卡片契约）。
 - **按需专项总纲**：规格文档治理（精简底座 + 3 个按需治理组件与中途平滑升级）与审核契约（档位、R1–R3、#158 机制、Lane A/B 模板）。
-- **按需 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 9 条精简走法与 [`references/40-cases/`](references/40-cases/) 下 15 条案例。
+- **按需 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 10 条精简走法与 [`references/40-cases/`](references/40-cases/) 下 16 条案例。
 
 完整文件地图见 [`references/README.md`](references/README.md)。
 
@@ -115,8 +115,8 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `references/20-decisions.md` | L2：D0–D7 硬闸、交互卡片契约与标签确认 |
 | `references/25-spec-governance.md` | 规格文档治理唯一正文（精简底座、3 按需治理组件、视图权威顺序与中途平滑升级） |
 | `references/26-review-contract.md` | 审核契约唯一正文（档位、R1–R3、#158 五机制、文档检查与 Lane A/B 模板） |
-| `references/30-playbooks/` | 9 条按需 Playbook（`new-spec`、`direct`、`issue`、`change-protocol`、`release`、`incident`、`labels`、`worktree`、`adr`） |
-| `references/40-cases/` | L4：15 条事故与演练案例（叙述 + 提议，不是授权） |
+| `references/30-playbooks/` | 10 条按需 Playbook（`new-spec`、`direct`、`issue`、`ui-handoff`、`change-protocol`、`release`、`incident`、`labels`、`worktree`、`adr`） |
+| `references/40-cases/` | L4：16 条事故与演练案例（叙述 + 提议，不是授权） |
 | `references/50-adapters/` | 自足的只指向式项目接入契约与 5 个选修模块 |
 | `evals/` | 行为级 Eval 回归套件（`evals/README.md`、自足 JSON `scenarios/` 与脱敏 `baselines/`） |
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |

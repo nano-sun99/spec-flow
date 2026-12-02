@@ -604,6 +604,132 @@ def main() -> int:
             bad_st_caught = True
         check(True, "parse_name_status_z 遇未知状态码显式报错", bad_st_caught, "RuntimeError expected")
 
+        # 12f. docs/specs/archive/ 完整边界：新建/修改/存量归档、git mv 改名（R* 与低相似度 D+A）不误报删改章节且保留旧链断链拦截、
+        #      细粒度 scope（docs/specs/、无尾斜杠、单文件、嵌套子目录）与伪前缀兄弟文件 docs/specs/archive-notes.md
+        sh(repo, "git", "checkout", "-b", "test-specs-archive", base)
+        write(
+            repo / "docs/specs/2026-10-01-mv-spec.md",
+            "# 待归档规格\n\n## 八、归档验收\n\n长正文保留相似度\n第一行说明\n第二行说明\n第三行说明\n第四行说明\nARCHIVED_OLD_TOKEN\n",
+        )
+        write(repo / "docs/specs/2026-10-01-short.md", "## 九、短规格\n")
+        write(repo / "docs/decisions/adr-ref.md", "# ADR\n\n关联规格：[mv](../specs/2026-10-01-mv-spec.md)\n")
+        write(repo / "docs/rebuild/note.md", "# 历史记录\n\n见 §八 与 §九。\n")
+        write(repo / "docs/specs/archive/2026-09-01-existing.md", "# 存量归档\n\nARCHIVED_OLD_TOKEN references/30-playbooks/old.md\n")
+        write(repo / "docs/specs/archive/sub/2026-09-02-nested.md", "# 嵌套归档\n\nNESTED_ARCHIVED_TOKEN\n")
+        arch_base = commit_all(repo, "archive test base")
+
+        # 先验证未更新 ADR 链接时，git mv 归档触发第 3 道旧路径断链拦截，但第 2 道不误报 §八
+        write(repo / "references/15-records.md", "# 记录\n\n## 一、说明\n\n更新归档说明\n")
+        (repo / "docs/specs/2026-10-01-mv-spec.md").unlink()
+        write(
+            repo / "docs/specs/archive/2026-10-01-mv-spec.md",
+            "> 历史快照（2026-12-02）：现状见 references/15-records.md\n\n# 待归档规格\n\n## 八、归档验收\n\n长正文保留相似度\n第一行说明\n第二行说明\n第三行说明\n第四行说明\nARCHIVED_OLD_TOKEN\n",
+        )
+        c_arch_dangling = commit_all(repo, "git mv spec without updating ADR link")
+        d_arch = {
+            "schema": 2,
+            "change": "specs-archive-test",
+            "title": "测试 docs/specs/archive/ 排除口径",
+            "base": arch_base,
+            "head": "HEAD",
+            "classification": "replace",
+            "rules": [
+                {
+                    "id": "R-1",
+                    "type": "replace",
+                    "files": ["references/15-records.md"],
+                    "summary": "更新记录页测试归档排除",
+                    "disposition": "replace",
+                    "status": "done",
+                }
+            ],
+            "scans": [{"query": "ARCHIVED_OLD_TOKEN"}],
+            "semantic_checks": [{"item": "归档排除核对", "conclusion": "changed", "evidence": "核对完成"}],
+            "rebuild": {"triggered": False, "reason": "", "old_behaviors": []},
+        }
+        errs, out = lint_mem(repo, mpath, d_arch, base=arch_base, head=c_arch_dangling, draft=True)
+        joined_dangling = "\n".join(errs)
+        check(
+            True,
+            "git mv 归档未更新 ADR 链时第 3 道拦截旧路径且第 2 道不误报 §八",
+            bool(errs)
+            and "docs/decisions/adr-ref.md:3 → docs/specs/2026-10-01-mv-spec.md" in joined_dangling
+            and "§八" not in joined_dangling,
+            joined_dangling,
+        )
+
+        # 同步更新 ADR 链接，并覆盖低相似度 D+A 归档（§九）、新建/修改存量归档、删规则路径不误扫存量归档
+        write(repo / "docs/decisions/adr-ref.md", "# ADR\n\n关联规格：[mv](../specs/archive/2026-10-01-mv-spec.md)\n")
+        (repo / "docs/specs/2026-10-01-short.md").unlink()
+        write(
+            repo / "docs/specs/archive/2026-10-01-short.md",
+            "> 历史快照（2026-12-02）：现状见 references/15-records.md，补充很长说明令相似度低于阈值\n\n## 九、短规格\n\nARCHIVED_OLD_TOKEN\n",
+        )
+        write(
+            repo / "docs/specs/archive/2026-10-01-archived.md",
+            "# 历史规格\n\n> 历史快照（2026-12-02）：现状见 references/15-records.md\n\nARCHIVED_OLD_TOKEN §999\n",
+        )
+        write(
+            repo / "docs/specs/archive/2026-09-01-existing.md",
+            "# 存量归档（微调）\n\nARCHIVED_OLD_TOKEN references/30-playbooks/old.md\n",
+        )
+        (repo / "references/30-playbooks/old.md").unlink()
+        write(repo / "references/10-stages.md", "# 阶段\n\n## 一、核心\n\n已移除旧走法引用\n\n## 二、旧节\n\n已清理\n")
+        c_arch = commit_all(repo, "full archive scenarios")
+        d_arch["rules"][0]["files"] = ["references/15-records.md", "references/10-stages.md", "references/30-playbooks/old.md"]
+
+        errs, out = lint_mem(repo, mpath, d_arch, base=arch_base, head=c_arch, draft=True)
+        check(True, "docs/specs/archive/ 新建/修改/git mv(R* 与 D+A)/存量删路径引用均默认排除且无 §八/§九 假红绿", not errs, out)
+
+        d_arch_specs_scope = copy.deepcopy(d_arch)
+        d_arch_specs_scope["scans"] = [{"query": "ARCHIVED_OLD_TOKEN", "scope": ["SKILL.md", "references/", "docs/specs/"]}]
+        errs, out = lint_mem(repo, mpath, d_arch_specs_scope, base=arch_base, head=c_arch, draft=True)
+        check(True, "scope 仅指 docs/specs/ 仍不扫 docs/specs/archive/ 绿", not errs, out)
+
+        d_arch_noslash = copy.deepcopy(d_arch)
+        d_arch_noslash["scans"] = [{"query": "ARCHIVED_OLD_TOKEN", "scope": ["SKILL.md", "references/", "docs/specs/archive"]}]
+        errs, out = lint_mem(repo, mpath, d_arch_noslash, base=arch_base, head=c_arch, draft=True)
+        check(True, "scope 无尾斜杠 docs/specs/archive 不取消排除绿", not errs, out)
+
+        d_arch_exp = copy.deepcopy(d_arch)
+        d_arch_exp["scans"] = [{"query": "ARCHIVED_OLD_TOKEN", "scope": ["SKILL.md", "references/", "docs/specs/archive/"]}]
+        errs, out = lint_mem(repo, mpath, d_arch_exp, base=arch_base, head=c_arch, draft=True)
+        check(False, "显式 scope 指 docs/specs/archive/ 取消默认排除并检出红", not errs, out, "docs/specs/archive/2026-10-01-archived.md")
+
+        d_arch_single = copy.deepcopy(d_arch)
+        d_arch_single["scans"] = [{"query": "ARCHIVED_OLD_TOKEN|NESTED_ARCHIVED_TOKEN", "scope": ["SKILL.md", "references/", "docs/specs/archive/2026-10-01-archived.md"]}]
+        errs, out = lint_mem(repo, mpath, d_arch_single, base=arch_base, head=c_arch, draft=True)
+        joined_single = "\n".join(errs)
+        check(
+            True,
+            "显式单文件 scope 仅命中该归档文件且不波及嵌套子目录",
+            bool(errs)
+            and "docs/specs/archive/2026-10-01-archived.md" in joined_single
+            and "docs/specs/archive/sub/2026-09-02-nested.md" not in joined_single,
+            joined_single,
+        )
+
+        d_arch_sub = copy.deepcopy(d_arch)
+        d_arch_sub["scans"] = [{"query": "ARCHIVED_OLD_TOKEN|NESTED_ARCHIVED_TOKEN", "scope": ["SKILL.md", "references/", "docs/specs/archive/sub/"]}]
+        errs, out = lint_mem(repo, mpath, d_arch_sub, base=arch_base, head=c_arch, draft=True)
+        joined_sub = "\n".join(errs)
+        check(
+            True,
+            "显式子目录 scope=docs/specs/archive/sub/ 仅命中嵌套文件且不波及顶层归档",
+            bool(errs)
+            and "docs/specs/archive/sub/2026-09-02-nested.md" in joined_sub
+            and "docs/specs/archive/2026-10-01-archived.md" not in joined_sub,
+            joined_sub,
+        )
+
+        # 伪前缀兄弟文件 docs/specs/archive-notes.md（无斜杠）被本 PR 触及时仍纳入默认扫描
+        write(repo / "docs/specs/archive-notes.md", "# 伪前缀草案\n\nSIBLING_OLD_TOKEN\n")
+        c_arch_sib = commit_all(repo, "add pseudo-prefix sibling spec")
+        d_arch_sib = copy.deepcopy(d_arch)
+        d_arch_sib["scans"] = [{"query": "SIBLING_OLD_TOKEN"}]
+        errs, out = lint_mem(repo, mpath, d_arch_sib, base=arch_base, head=c_arch_sib, draft=True)
+        check(False, "伪前缀兄弟文件 docs/specs/archive-notes.md 被本 PR 触及时仍纳入默认扫描红", not errs, out, "docs/specs/archive-notes.md")
+
     passed = sum(results)
     print(f"\n合计：{passed}/{len(results)} 通过")
     return 0 if all(results) else 1

@@ -14,11 +14,11 @@
 | L2 | [20-decisions.md](20-decisions.md) | D0–D7 硬闸、卡片契约与标签确认 | 每次先读；硬闸对照 |
 | 总纲 | [25-spec-governance.md](25-spec-governance.md) | 精简底座 + 3 按需组件与中途升格 | 写 / 改 / 审 spec 或替换 |
 | 总纲 | [26-review-contract.md](26-review-contract.md) | 档位、R1–R3、#158、文档检查与 Lane A/B | 派审 / 审核 / 复审 |
-| L3 | [30-playbooks/](30-playbooks/) | 9 条走法（标「规范性」为该领域唯一正文） | 按任务选读 |
-| L4 | [40-cases/INDEX.md](40-cases/INDEX.md) | 15 条案例（只叙述提议，非授权） | 异常或无落点 |
+| L3 | [30-playbooks/](30-playbooks/) | 10 条走法（标「规范性」为该领域唯一正文） | 按任务选读 |
+| L4 | [40-cases/INDEX.md](40-cases/INDEX.md) | 16 条案例（只叙述提议，非授权） | 异常或无落点 |
 | 接入 | [50-adapters/README.md](50-adapters/README.md) | 5 选修与只指向式接入契约（自足） | 接入或升级 |
 
 ## 每层边界
 
 - **L0 铁律**上限 8 条且最高优先；**L1** 定完成与留证（除 manifest 外不新建台账）；**L2** 定 D0–D7 硬闸（自判细节不进目录）；**专项总纲**（25 / 26）为治理与审核唯一正文。
-- **L3 Playbook** 走法非必须顺序，标「规范性」为唯一正文（`release.md` §一、`change-protocol.md` §一–§三），不增 D 类型；**L4 案例**非授权；废弃 v1 归档 `docs/archive/v1/`，`references/v2/SKILL.md` 仅为过渡跳转。
+- **L3 Playbook** 走法非必须顺序，标「规范性」为唯一正文（`release.md` §一、`change-protocol.md` §一–§三、`ui-handoff.md` §一–§四），不增 D 类型；**L4 案例**非授权；废弃 v1 归档 `docs/archive/v1/`，`references/v2/SKILL.md` 仅为过渡跳转。

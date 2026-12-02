@@ -156,6 +156,8 @@ def is_default_excluded(path: str, manifest_rel: str | None, touched_specs: set[
     cancelled = lambda pre: any(s.startswith(pre) and path_matches(path, s) for s in scopes)
     if path.startswith("docs/archive/"):
         return not cancelled("docs/archive/")
+    if path.startswith("docs/specs/archive/"):
+        return not cancelled("docs/specs/archive/")
     if path.startswith("docs/changes/") and "/" in path[len("docs/changes/"):]:
         return not cancelled("docs/changes/")
     if path.startswith("references/40-cases/"):
@@ -412,8 +414,27 @@ def lint(root: Path, manifest_path: Path, base_arg: str, head_arg: str, draft: b
         return early_fail(str(exc))
 
     all_diff_paths = {p for _, op, np in diff_entries for p in (op, np) if p}
-    touched_specs_head = {np for _, _, np in diff_entries if np.startswith("docs/specs/")}
-    touched_specs_any = {p for p in all_diff_paths if p.startswith("docs/specs/")}
+    archived_spec_names = {
+        posixpath.basename(np)
+        for st, _, np in diff_entries
+        if (st == "A" or st.startswith("R") or st.startswith("C")) and np.startswith("docs/specs/archive/")
+    }
+    archived_spec_sources = {
+        op
+        for st, op, np in diff_entries
+        if (st.startswith("R") and np.startswith("docs/specs/archive/"))
+        or (
+            st == "D"
+            and op.startswith("docs/specs/")
+            and not op.startswith("docs/specs/archive/")
+            and posixpath.basename(op) in archived_spec_names
+        )
+    }
+    touched_specs_head = {np for _, _, np in diff_entries if np.startswith("docs/specs/") and not np.startswith("docs/specs/archive/")}
+    touched_specs_any = {
+        p for p in all_diff_paths
+        if p.startswith("docs/specs/") and not p.startswith("docs/specs/archive/") and p not in archived_spec_sources
+    }
 
     # ── rules[] 薄声明 + diff 覆盖与反向真实性 ─────────────────────────────
     rules_raw = get_list(data, "rules", errors)
