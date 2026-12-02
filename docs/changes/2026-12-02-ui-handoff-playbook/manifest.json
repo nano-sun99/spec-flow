@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "change": "2026-12-02-ui-handoff-playbook",
+  "title": "新增有页面交接、多轮迭代防腐与运行态视觉验收 Playbook 及对应案例与指针",
+  "base": "6205d1ea48a11f252612c4ccb2a48a3061f30c30",
+  "head": "HEAD",
+  "classification": "replace",
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "add",
+      "files": [
+        "references/30-playbooks/ui-handoff.md"
+      ],
+      "summary": "新增 L3 Playbook 唯一正文，规范视觉与业务权威域分权、双路线常青视觉基线、Delta UI 映射写法、分支隔离与关单合并折叠及运行态多态截图验收",
+      "disposition": "not-applicable",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "SKILL.md",
+        "references/10-stages.md",
+        "references/15-records.md",
+        "references/30-playbooks/new-spec.md"
+      ],
+      "summary": "在入口导航、L1 页面术语与竣工回写、四载体表及 new-spec 对照步挂载 ui-handoff 短指针，并同步 Playbook（9->10）与案例（15->16）计数",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "9 条走法|9 条精简|9 条按需|9 concise playbooks|9 on-demand playbooks|nine playbooks",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    },
+    {
+      "query": "15 条案例|15 条事故|15-case library|15 cases|15 incident",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "allow": [
+        {
+          "file": "docs/rebuild/coverage-audit.md",
+          "match": "13 条 playbook、15 条案例、INDEX 与 50-adapters",
+          "reason": "2026-11-14 v2 覆盖审计历史快照，保留原数据不改",
+          "reviewer": "user",
+          "review_ref": "review:2026-12-02-ui-handoff-draft"
+        }
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "有页面交付与竣工回写是否与 L0 铁律、D0-D7 决策目录及既有载体边界一致（无新增 D 类型、无双 owner）",
+      "conclusion": "changed",
+      "evidence": "10-stages.md、15-records.md、new-spec.md 与 SKILL.md 仅挂短指针，唯一正文收敛于 30-playbooks/ui-handoff.md；未改动 00-constitution.md 与 20-decisions.md"
+    },
+    {
+      "item": "新增 L4 案例是否仅叙述与提议且不构成授权或采用名单",
+      "conclusion": "match",
+      "evidence": "40-cases/2026-12-02-ui-handoff-drift-and-patch-stack.md 以 #1320/#1323/#1325/#1328 作一次性事实样本，无外部采用登记且已登记至 40-cases/INDEX.md"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}
