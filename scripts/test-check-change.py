@@ -604,6 +604,48 @@ def main() -> int:
             bad_st_caught = True
         check(True, "parse_name_status_z 遇未知状态码显式报错", bad_st_caught, "RuntimeError expected")
 
+        # 12f. docs/specs/archive/ 默认排除（即使本 PR 触及）、scope=docs/specs/ 仍不扫、显式 scope=docs/specs/archive/ 取消排除
+        sh(repo, "git", "checkout", "-b", "test-specs-archive", base)
+        write(repo / "references/15-records.md", "# 记录\n\n## 一、说明\n\n更新归档说明\n")
+        write(
+            repo / "docs/specs/archive/2026-10-01-archived.md",
+            "# 历史规格\n\n> 历史快照（2026-12-02）：现状见 references/15-records.md\n\nARCHIVED_OLD_TOKEN §999\n",
+        )
+        c_arch = commit_all(repo, "touch archived spec")
+        d_arch = {
+            "schema": 2,
+            "change": "specs-archive-test",
+            "title": "测试 docs/specs/archive/ 排除口径",
+            "base": base,
+            "head": "HEAD",
+            "classification": "replace",
+            "rules": [
+                {
+                    "id": "R-1",
+                    "type": "replace",
+                    "files": ["references/15-records.md"],
+                    "summary": "更新记录页测试归档排除",
+                    "disposition": "replace",
+                    "status": "done",
+                }
+            ],
+            "scans": [{"query": "ARCHIVED_OLD_TOKEN"}],
+            "semantic_checks": [{"item": "归档排除核对", "conclusion": "changed", "evidence": "核对完成"}],
+            "rebuild": {"triggered": False, "reason": "", "old_behaviors": []},
+        }
+        errs, out = lint_mem(repo, mpath, d_arch, base=base, head=c_arch, draft=True)
+        check(True, "docs/specs/archive/ 归档 spec 即使被本 PR 触及仍默认排除绿", not errs, out)
+
+        d_arch_specs_scope = copy.deepcopy(d_arch)
+        d_arch_specs_scope["scans"] = [{"query": "ARCHIVED_OLD_TOKEN", "scope": ["SKILL.md", "references/", "docs/specs/"]}]
+        errs, out = lint_mem(repo, mpath, d_arch_specs_scope, base=base, head=c_arch, draft=True)
+        check(True, "scope 仅指 docs/specs/ 仍不扫 docs/specs/archive/ 绿", not errs, out)
+
+        d_arch_exp = copy.deepcopy(d_arch)
+        d_arch_exp["scans"] = [{"query": "ARCHIVED_OLD_TOKEN", "scope": ["SKILL.md", "references/", "docs/specs/archive/"]}]
+        errs, out = lint_mem(repo, mpath, d_arch_exp, base=base, head=c_arch, draft=True)
+        check(False, "显式 scope 指 docs/specs/archive/ 取消默认排除并检出红", not errs, out, "docs/specs/archive/2026-10-01-archived.md")
+
     passed = sum(results)
     print(f"\n合计：{passed}/{len(results)} 通过")
     return 0 if all(results) else 1

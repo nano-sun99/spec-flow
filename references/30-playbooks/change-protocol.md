@@ -27,7 +27,7 @@
 
 ## 三、双扫描、自动反扫与指针（规范性）
 
-1. **活跃残留（`scans[]`）**：扫 `content_head` 文本，默认排除 manifest、`docs/archive/`、`docs/changes/*/`、`references/40-cases/` 与未触及冻结 `docs/specs/`（留 `docs/changes/README.md` 与 PR 草案，显式 `scope` 可取消）。
+1. **活跃残留（`scans[]`）**：扫 `content_head` 文本，默认排除 manifest、`docs/archive/`、`docs/specs/archive/`、`docs/changes/*/`、`references/40-cases/` 与未触及冻结 `docs/specs/`（留 `docs/changes/README.md` 与 PR 草案，显式 `scope` 可取消）。
    - 0 命中且无 `allow` 直绿；有命中须被唯一 1 条 `allow`（字符 span 包含）覆盖，且命中数严格等于 `count`。
 2. **三道自动反扫**（同活跃语料，第 3 道含根 `README*.md`）：① 新增断链 `§`（`R*` 配对跳代码块）；② 删/改号章节反扫（去代码块对比扫描）；③ `D`/`R*` 文本旧路径边界与 Markdown 链接（去锚点/查询并解码）反扫。
 3. **反向冲突与重建**：核五类冲突（同触发异行为、旧 owner 现行、多 owner、验收/范围/默认不一、权限/载体错配）入 `semantic_checks[]`；owner/边界/分类变设 `rebuild=true` 并核 `old_behaviors[]`。

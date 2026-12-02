@@ -1,0 +1,150 @@
+{
+  "schema": 2,
+  "change": "2026-12-02-ui-handoff-and-spec-archive",
+  "title": "实施 #198：新增有页面交接防腐 Playbook（ui-handoff）、Spec 关单全量物理归档与 check-change 排除支持",
+  "base": "a33a68022f520ea8b144a458c2ab96d81ad0db6a",
+  "head": "HEAD",
+  "classification": "replace",
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "add",
+      "files": [
+        "references/30-playbooks/ui-handoff.md"
+      ],
+      "summary": "新增规范性 L3 Playbook（§一–§四），规定开 spec 有页面需求的视觉/业务权威分权、双路线常青基线、4 块 Delta UI 映射、多轮防腐与运行态多态截图门禁",
+      "disposition": "not-applicable",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/15-records.md",
+        "references/10-stages.md"
+      ],
+      "summary": "在 15-records §四–§五落实全量 Spec 关单物理归档（含免 D3 与独立收尾 PR），原位删替 10-stages:11 旧边界半句并在交付段补短指针",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "SKILL.md",
+        "references/30-playbooks/new-spec.md"
+      ],
+      "summary": "在入口导航补入 ui-handoff 并同步 Playbook（9->10）与案例（15->16）计数，在 new-spec 对照步挂短指针",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/change-protocol.md"
+      ],
+      "summary": "在 change-protocol §三.1 默认排除列表补入 docs/specs/archive/，与 scripts/check-change.py 默认排除逻辑同步",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "9 条走法|9 条精简|9 条按需|9 条 playbook|9 concise playbooks|9 on-demand playbooks|nine playbooks",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "allow": [
+        {
+          "file": "docs/rebuild/inventory.md",
+          "match": "总纲 §九 写死「9 条 playbook」",
+          "reason": "2026-11-11 v2 重建盘点 G7 历史缺口原文，保留历史记录不改",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/197#issuecomment-7339434123"
+        }
+      ]
+    },
+    {
+      "query": "15 条案例|15 条事故|15-case library|15 cases|15 incident",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "allow": [
+        {
+          "file": "docs/rebuild/coverage-audit.md",
+          "match": "13 条 playbook、15 条案例、INDEX 与 50-adapters",
+          "reason": "2026-11-14 v2 覆盖审计历史快照原文，保留原数据不改",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/197#issuecomment-7339434123"
+        }
+      ]
+    },
+    {
+      "query": "判错仅影响是否等设计稿",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    },
+    {
+      "query": "`?release\\.md`?\\s*§一、`?change-protocol\\.md`?\\s*§一–§三）",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "同触发异行为核对：ui-handoff 与 direct / new-spec / 10-stages 是否冲突",
+      "conclusion": "changed",
+      "evidence": "ui-handoff.md 明确仅适用开 spec 的有页面需求，direct.md 零改动且直接干与无页面开 spec 不触发，无同触发异行为冲突"
+    },
+    {
+      "item": "旧 owner 仍作现行引用核对：旧页面半句、旧 2 份规范性枚举与旧计数是否清零",
+      "conclusion": "changed",
+      "evidence": "10-stages.md:11 旧半句已原位删替，references/README.md:24 已补 ui-handoff.md §一–§四，4 组 scans 仅余 2 处审核白名单历史快照"
+    },
+    {
+      "item": "多 owner 并存核对：有页面交接与 Spec 关单归档是否各有唯一正文 owner",
+      "conclusion": "changed",
+      "evidence": "有页面交接/防腐/视觉验收唯一正文在 references/30-playbooks/ui-handoff.md，Spec 归档唯一正文在 references/15-records.md §四–§五，SKILL/10-stages/new-spec 仅挂短指针"
+    },
+    {
+      "item": "验收/范围/默认不一致核对：D1-D5 复用、ADR 若采用空态与既有 14 条 Eval 兼容性",
+      "conclusion": "changed",
+      "evidence": "ui-handoff 复用 D1-D5 不增 D 类型、ADR 标（若采用）且未采用不建；15-records §五保留 #五关单收尾与原竣工回写并独立新增 Spec 归档核对（仅新关单生效），run-eval.py --validate 14/14 绿"
+    },
+    {
+      "item": "权限/载体错配核对：L0/L2 零改动、冻结 Spec 归档免 D3 与独立收尾 PR 边界、L4 案例非授权",
+      "conclusion": "match",
+      "evidence": "00-constitution/20-decisions/direct/50-adapters 相对 6205d1e 零 diff；物理归档不改正文免 D3、替换变更与 release 走独立收尾 PR；40-cases 案例全程陈述句非授权无采用名单"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "新增规范性 L3 Playbook 唯一正文（ui-handoff.md §一–§四）、更新「页面」术语与冻结 Spec 关单归档载体边界，并扩展 scripts/check-change.py 默认排除 docs/specs/archive/。",
+    "old_behaviors": [
+      "开 spec 的无页面需求仍不触发 ui-handoff.md，原有竣工回写核对保持不变（仅按新关单补充物理归档）",
+      "直接干路径（references/30-playbooks/direct.md）零改动，免填反熵增三问、免写 Delta UI 映射与 Spec 归档",
+      "14 条 Eval 场景与 scripts/run-eval.py 零改动，全部 rules_ref 精确 #锚点（含 15-records.md#五关单收尾）保持不变且 --validate 全绿",
+      "本仓既有存量 docs/specs/ 历史文件原地不动，不顺手迁移",
+      "scripts/check-change.py 对本 PR 改动中的非归档 docs/specs/ 草案维持默认纳入扫描，未触及冻结 docs/specs/ 维持默认排除（显式 scope 可取消）"
+    ]
+  }
+}
