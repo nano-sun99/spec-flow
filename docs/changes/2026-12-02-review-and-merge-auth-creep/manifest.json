@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "change": "2026-12-02-review-and-merge-auth-creep",
+  "title": "收紧 D2/D4 与审核契约防授权滑坡（审核返回硬停闸、唤醒旧分身重摆派审卡、合并卡改口先审作废重摆）",
+  "base": "169d787263045b645595f110b356990455a6b702",
+  "head": "HEAD",
+  "classification": "replace",
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/20-decisions.md"
+      ],
+      "summary": "D2/D4 拆分派审选档、修订卡与复审重选档，禁审前预授修订，明文规定合并卡被改口先审或补动作即未批合并、完成后必重摆 D4 ②",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/26-review-contract.md"
+      ],
+      "summary": "审核契约正面写死每轮硬停闸（多路未齐禁改、有发现必停摆修订卡与业务岔路拆卡、SendMessage/resume 唤醒旧分身属新派审禁复用旧标记、审过或改口先审不代同意合并）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "一跳导航同步 L4 案例总数为 17 条案例（配套新增 2026-12-02 审核与合并授权滑坡案例）",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "触发（两时点）|选档与修订范围"
+    },
+    {
+      "query": "16 条案例|16-case|16 cases|16 incident",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "20-decisions.md（D2/D4）与 26-review-contract.md（§一/§二/§五.2）关于派审选档、修订卡、业务岔路拆卡与合并改口失效的口径一致且不冲突 L0",
+      "conclusion": "changed",
+      "evidence": "L0 零改动；D2/D4 与 26-review-contract 均明确审前只选档不预授修订、多路未齐禁改、有发现必停摆修订卡、复审含唤醒旧分身重摆派审卡、合并卡改口先审须重摆 D4 ②"
+    },
+    {
+      "item": "案例总数与 Eval 场景数在 SKILL.md、references/README.md、双语 README 与 evals/README.md 一致",
+      "conclusion": "changed",
+      "evidence": "40-cases 新增 1 条脱敏案例至 17 条、evals/scenarios 新增 15/16 至 16 条，check-docs.sh 与 run-eval.py --validate 同步验绿"
+    }
+  ],
+  "rebuild": {
+    "triggered": false
+  }
+}
