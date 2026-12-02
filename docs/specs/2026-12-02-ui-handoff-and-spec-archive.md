@@ -1,7 +1,7 @@
 # 规格：有页面交接防腐 Playbook、Spec 关单全量归档与直接干边界对齐
 
 - **日期**：2026-12-02（R1 修订：2026-12-02）
-- **状态**：Draft（R1 全部 9 条发现已按用户拍板修订，待 R2 复审与 D3 合并；未获 D3 与 D0 委托前不动现行规则正文与脚本）
+- **状态**：Approved（R2 两路全量重审 0 阻断 / 0 高，已回填 R2-M1/R2-L1，待 D3 合并并建执行单；未获 D0 委托前不动现行规则正文与脚本）
 - **目标分支**：`main`（基线 `6205d1ea48a11f252612c4ccb2a48a3061f30c30`）
 - **形态**：**无页面**（纯 Markdown 规则、一次性 ADR、案例与校验脚本及单测）；**不拆**（单 spec + 1 份一次性 ADR → D3 后建 1 张执行 issue）；**观察式例外**：无
 - **关联一次性 ADR**：[ADR-20261202-ui-handoff-and-spec-archive](../decisions/2026-12-02-ui-handoff-and-spec-archive.md)（不代表本仓采用 `adr` 选修）
@@ -77,7 +77,7 @@
 2. **减法清单**（`UH-4`、`UH-5`）：
    - 原位删替 `references/10-stages.md:11` 过期半句「判错仅影响是否等设计稿」；
    - 原位替换 `references/README.md:24` 旧的 2 份规范性 Playbook 枚举；
-   - 不保留独立长篇 `*-handoff.md` 范式，将 `ui-handoff.md` 压紧至 `≤ 1,650` 字，守住全仓 `≤ 46,000` 字硬预算并留出 `≥ 200` 字余量；
+   - 不保留独立长篇 `*-handoff.md` 范式，将 `ui-handoff.md` 压紧至 `≤ 1,650` 字，守住全仓 `≤ 46,000` 字硬预算并留出 `≥ 150` 字余量；
    - 原直接干草稿 PR #196 转 Draft 退出主线合入路径（暂留本地分支不删，待正式实施合并后由用户决定清理）。
 3. **现状真身落点**（`UH-1`、`UH-2`、`UH-3`、`UH-4`）：
    - 有页面交接、多轮防腐与运行态视觉验收唯一正文：`references/30-playbooks/ui-handoff.md`（§一–§四标「规范性」）；
@@ -100,10 +100,10 @@
 
 ### 4.2 落实 Spec 关单全量物理归档：`references/15-records.md` 与 `references/10-stages.md`（回指 `UH-1`、`UH-2`、`UH-3`、`UH-4`、`UH-5`）
 
-- **`references/15-records.md`（严格控制在 `≤ 95` 行 / `≤ 3,800` 字、单行可见长度 `≤ 180 / 220`）**：
+- **`references/15-records.md`（严格控制在 `≤ 95` 行 / `≤ 3,800` 字、单行可见长度 `≤ 185 / 220`）**：
   - `§四.1` 载体表 `现状文档` 行扩为 `现状文档（含运维 / 页面契约）`；`spec` 行更新为 `本次批准需求与验收（有页面含 Delta，[ui-handoff](30-playbooks/ui-handoff.md)）` ｜ `批准前可改；合并开单冻结，默认只加状态/勘误/链接（改旧走 D3）；关单物理归档`（`UH-1`、`UH-2`）。
-  - `§四.2` 替换式变更载体处置表：`已合并/冻结 spec` 行更新为 `默认不改；确「改旧」走 D3；事实错勘误；范围/验收变新开 spec；关单物理归档（免 D3，不改正文）`，证据列同步更新为 `勘误 / D3 / 归档 PR`；`历史记录/案例/旧规格` 行明确 `保留（已关 spec 迁 `docs/specs/archive/`）；头标「历史快照（日期）：现状见 X」互链`（`UH-2`）。
-  - `§五` 关单收尾保留原第 2 条 `**竣工回写核对**` 不膨胀单行，紧接新增独立第 3 条 `**Spec 归档核对**`（净增 1 行至 `90 / 95` 行，单行约 `128` 可见字）：新关单须将冻结 spec（及附带 Delta）`git mv` 入归档目录（默认 `docs/specs/archive/`）并顶加历史快照头标（不改正文、免 D3），保活获批依据与现行 ADR 关联链接（冻结 spec 内部旧相对链接封存不回写）；触发替换变更或 `release` 时走独立收尾 PR；仅新关单生效，缺项不关单（`UH-2`、`UH-4`、`UH-5`）。
+  - `§四.2` 替换式变更载体处置表：`已合并/冻结 spec` 行更新为 `默认不改；确「改旧」走 D3；事实错勘误；范围/验收变新开 spec；关单物理归档（免 D3，不改正文）`，证据列同步更新为 `勘误 / D3 / 归档 PR`；`历史记录/案例/旧规格` 行明确 ``保留（已关 spec 迁 `docs/specs/archive/`）；头标「历史快照（日期）：现状见 X」互链``（`UH-2`）。
+  - `§五` 关单收尾保留原第 2 条 `**竣工回写核对**` 不膨胀单行，紧接新增独立第 3 条 `**Spec 归档核对**`（净增 1 行至 `90 / 95` 行，单行约 `182` 可见字，若精简措辞可压至 `~150` 字）：新关单须将冻结 spec（及附带 Delta）`git mv` 入归档目录（默认 `docs/specs/archive/`）并顶加历史快照头标（不改正文、免 D3），保活获批依据与现行 ADR 关联链接（冻结 spec 内部旧相对链接封存不回写）；触发替换变更或 `release` 时走独立收尾 PR；仅新关单生效，缺项不关单（`UH-2`、`UH-4`、`UH-5`）。
 - **`references/10-stages.md`**：
   - `§一` 术语表「页面」行原位删替旧半句，改为 `仅可交互 GUI；CLI / 报表 / 接口不算（影响等设计稿、交接与验收，见 [ui-handoff](30-playbooks/ui-handoff.md)）`（`UH-1`、`UH-4`）。
   - `§二` 交付段 `竣工回写（开 spec）` 行补充短指针：`（有页面见 [ui-handoff](30-playbooks/ui-handoff.md) §三–§四；关单归档见 [15-records](15-records.md) §五）`（`UH-1`、`UH-2`、`UH-4`）；`竣工回写（直接干）` 行保持零改动（`UH-3`）。
@@ -118,7 +118,7 @@
 ### 4.4 `scripts/check-change.py` 排除 `docs/specs/archive/` 与协议/单测同步（回指 `UH-2`、`UH-4`）
 
 - `scripts/check-change.py:157-165`：在 `docs/archive/` 后、`docs/specs/` 前增加 `if path.startswith("docs/specs/archive/"): return not cancelled("docs/specs/archive/")`，确保 `docs/specs/archive/` 无条件默认排除（显式 `scope` 指向 `docs/specs/archive/` 可取消，而 `scope` 仅指 `docs/specs/` 不取消对 `docs/specs/archive/` 的排除）；同时 `:415-416` 的 `touched_specs_head` / `touched_specs_any` 排除 `docs/specs/archive/` 前缀（`UH-2`、`UH-4`）。
-- `references/30-playbooks/change-protocol.md:30`：默认排除列表同步补 `docs/specs/archive/`（净增约 `21` 字，单行约 `124` 可见字）（`UH-2`、`UH-4`）。
+- `references/30-playbooks/change-protocol.md:30`：默认排除列表同步补 `docs/specs/archive/`（净增 `22` 字，改后单行 `208 / 220` 可见字，仅余 `12` 字余量，勿在该行顺手扩写）（`UH-2`、`UH-4`）。
 - `scripts/test-check-change.py`：新增 3 组正负单测——① `docs/specs/archive/` 归档 spec 含旧词（即使在本 PR diff 中触及）默认排除不报红；② `scope` 仅指 `docs/specs/` 仍不扫 `docs/specs/archive/`；③ `scope` 显式指 `docs/specs/archive/` 时取消排除并检出红（`UH-2`、`UH-4`）。
 
 ### 4.5 新增 L4 案例：`references/40-cases/2026-12-02-ui-handoff-drift-and-patch-stack.md`（回指 `UH-4`）
@@ -145,15 +145,15 @@
 | `references/30-playbooks/ui-handoff.md` | 新增（规范性） | `UH-1`、`UH-2`、`UH-3`、`UH-4`、`UH-5` | `0 / 0` | `≤ 38 / ≤ 1,650` | `+1,650` |
 | `SKILL.md`（正文 / 全文） | 改短指针与计数 | `UH-4`、`UH-5` | `44 / 2,116`（全 2,238） | `≤ 60 / ≤ 2,600` | `+55` |
 | `references/README.md` | 改计数与规范性清单 | `UH-4`、`UH-5` | `24 / 1,291` | `≤ 26 / ≤ 1,340` | `+23` |
-| `references/10-stages.md` | 替旧半句 + 交付短指针 | `UH-1`、`UH-2`、`UH-4`、`UH-5` | `78 / 3,673` | `≤ 95 / ≤ 4,200` | `+130` |
-| `references/15-records.md` | 载体表 + 拆分归档收尾 | `UH-1`、`UH-2`、`UH-4`、`UH-5` | `89 / 3,442` | `≤ 95 / ≤ 3,800` | `+252` |
+| `references/10-stages.md` | 替旧半句 + 交付短指针 | `UH-1`、`UH-2`、`UH-4`、`UH-5` | `78 / 3,673` | `≤ 95 / ≤ 4,200` | `+134` |
+| `references/15-records.md` | 载体表 + 拆分归档收尾 | `UH-1`、`UH-2`、`UH-4`、`UH-5` | `89 / 3,442` | `≤ 95 / ≤ 3,800` | `+307` |
 | `references/30-playbooks/new-spec.md` | 对照步短指针 | `UH-1`、`UH-4`、`UH-5` | `24 / 1,440` | `≤ 26 / ≤ 1,500` | `+36` |
-| `references/30-playbooks/change-protocol.md` | 默认排除补 `docs/specs/archive/` | `UH-2`、`UH-4`、`UH-5` | `34 / 2,950` | `≤ 36 / ≤ 3,000` | `+21` |
+| `references/30-playbooks/change-protocol.md` | 默认排除补 `docs/specs/archive/` | `UH-2`、`UH-4`、`UH-5` | `34 / 2,950` | `≤ 36 / ≤ 3,000` | `+22` |
 | `scripts/check-change.py` + `test-check-change.py` | 排除 `docs/specs/archive/` + 3 组单测 | `UH-2`、`UH-4` | 不计入规则预算 | 全量单测通过 | `0`（规则预算） |
 | `references/40-cases/2026-12-02-*.md` + `INDEX.md` | 新增案例 + 登记 | `UH-4` | 不计入规则预算 | 陈述句无祈使句 | `0`（规则预算） |
 | `README.md` + `README.zh-CN.md` | 双语同批同步 | `UH-4`、`UH-5` | 不计入规则预算 | 14/14 节标记同步 | `0`（规则预算） |
 | `docs/changes/.../manifest.json` | 实施期 v2 清单（含 `rebuild`） | `UH-5` | 不计入规则预算 | `schema: 2` 正式绿 | `0`（规则预算） |
-| **全仓现行规则合计 / 必读核** | **不扩预算（余量 ≥ 210 / ≥ 420）** | `UH-5` | `43,621 / 14,640` | **`≤ 46,000 / ≤ 15,500`** | **`+2,167` → `~45,788 / ~15,077`** |
+| **全仓现行规则合计 / 必读核** | **不扩预算（余量 ≥ 150 / ≥ 360）** | `UH-5` | `43,621 / 14,640` | **`≤ 46,000 / ≤ 15,500`** | **`+2,227` → `~45,848 / ~15,136`** |
 
 ---
 
