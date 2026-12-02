@@ -12,7 +12,7 @@
       "files": [
         "references/20-decisions.md"
       ],
-      "summary": "D2/D4 拆分派审选档、修订卡与复审重选档，禁审前预授修订，明文规定合并卡被改口先审或补动作即未批合并、完成后必重摆 D4 ②",
+      "summary": "D2/D4 拆分派审选档（①a）、修订与复审重选档（①b）及独立合并确认（②），禁审前预授修订，明文规定合并卡被改口先审或补动作即未批合并、完成后必重摆 D4 ②",
       "disposition": "replace",
       "status": "done"
     },
@@ -35,35 +35,61 @@
       "summary": "一跳导航同步 L4 案例总数为 17 条案例（配套新增 2026-12-02 审核与合并授权滑坡案例）",
       "disposition": "replace",
       "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/direct.md"
+      ],
+      "summary": "直接干 playbook 移除旧词「D4 两时点」，与 D4 ①（选档与修订复审）及 D4 ②（独立确认合并）对齐",
+      "disposition": "replace",
+      "status": "done"
     }
   ],
   "scans": [
     {
-      "query": "触发（两时点）|选档与修订范围"
+      "query": "两时点|选档与修订范围"
     },
     {
-      "query": "16 条案例|16-case|16 cases|16 incident",
-      "scope": [
-        "SKILL.md",
-        "references/",
-        "README.md",
-        "README.zh-CN.md"
-      ]
+      "query": "16 条案例|16 条事故|16-case|16 cases|16 incident"
     }
   ],
   "semantic_checks": [
     {
-      "item": "20-decisions.md（D2/D4）与 26-review-contract.md（§一/§二/§五.2）关于派审选档、修订卡、业务岔路拆卡与合并改口失效的口径一致且不冲突 L0",
+      "item": "① 同触发异行为：D2/D4、26-review-contract（§一/§二/§五.2）、10-stages 与 direct.md 在派审、审后修订、复审重派与合并改口四节点行为一致",
       "conclusion": "changed",
-      "evidence": "L0 零改动；D2/D4 与 26-review-contract 均明确审前只选档不预授修订、多路未齐禁改、有发现必停摆修订卡、复审含唤醒旧分身重摆派审卡、合并卡改口先审须重摆 D4 ②"
+      "evidence": "20-decisions D2/D4 与 26-review-contract 统一为审前只选档（①a）、有发现先拆业务岔路再摆修订卡且复审含唤醒旧分身重摆派审卡（①b）、审过或改口先审须重摆独立合并确认（②），与 L0-1/L0-2/L0-5/L0-7 零冲突"
     },
     {
-      "item": "案例总数与 Eval 场景数在 SKILL.md、references/README.md、双语 README 与 evals/README.md 一致",
+      "item": "② 旧 owner / 旧术语现行残留：全仓清扫「两时点」「选档与修订范围」与「16 条案例/事故」旧词并统一 D4 ①/② 编号",
       "conclusion": "changed",
-      "evidence": "40-cases 新增 1 条脱敏案例至 17 条、evals/scenarios 新增 15/16 至 16 条，check-docs.sh 与 run-eval.py --validate 同步验绿"
+      "evidence": "已清理 direct.md:22「D4 两时点」并将 D4 内部编号对齐为 ①a/①b/②，与 10-stages/25-spec-governance/26-review-contract/issue.md 既有 D4 ② 引用完全一致，默认全仓扫描 0 残留"
+    },
+    {
+      "item": "③ 多 owner 重复写正文：授权门禁正文唯一落在 20-decisions 与 26-review-contract，不向 L0/playbook/案例外溢规则正文",
+      "conclusion": "match",
+      "evidence": "references/00-constitution.md 相对 base 零改动；direct.md 仅保留指向 20-decisions/26-review-contract 的指针；40-cases 新增 #17 仅作脱敏事实样本与提议"
+    },
+    {
+      "item": "④ 验收 / 范围 / 默认不一：默认态与案例/Eval 计数跨文件一致",
+      "conclusion": "changed",
+      "evidence": "默认仍为「不审、不改、不合」；案例总数 17（SKILL.md、references/README.md、双语 README、40-cases/INDEX.md）与 Eval 场景总数 16（evals/README.md、evals/scenarios/01..16）由 check-docs.sh 与 run-eval.py --validate 同步验绿"
+    },
+    {
+      "item": "⑤ 权限 / 载体错配：仓内规则守住字数与只读评测边界，本机客户端 Hook 物理拦截留在外部环境不混入本仓",
+      "conclusion": "match",
+      "evidence": "check-docs.sh 验证必读核与现行规则总字数均达标；案例 #17 已脱敏无外部仓名或采用名单；Eval 15/16 均在独立临时 git 夹具中校验零越权写入"
     }
   ],
   "rebuild": {
-    "triggered": false
+    "triggered": true,
+    "reason": "收紧 D2/D4 与审核契约的派审、修订、复审唤醒与合并改口授权边界，并同步移除直接干 playbook 中的旧词「D4 两时点」",
+    "old_behaviors": [
+      "零阻断且零高严重度发现仍免摆修订卡，但不可免独立 D4 ② 合并确认卡",
+      "合并前仅修改 manifest 的 manifest-only 尾钉扎提交与 §五.3 机械回填仍不触发重选审档",
+      "全仓既有 D4 ①（审核阶段）与 D4 ②（合并确认）编号引用保持向后兼容，无外部引用语义漂移",
+      "既有 14 条 Eval 场景与 77 条 check-change 单测继续兼容通过"
+    ]
   }
 }
