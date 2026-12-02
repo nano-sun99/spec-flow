@@ -49,10 +49,24 @@
   ],
   "scans": [
     {
-      "query": "两时点|选档与修订范围"
+      "query": "两时点|选档与修订范围",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
     },
     {
-      "query": "16 条案例|16 条事故|16-case|16 cases|16 incident"
+      "query": "16 条案例|16 条事故|16-case|16 cases|16 incident",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
     }
   ],
   "semantic_checks": [
@@ -64,7 +78,7 @@
     {
       "item": "② 旧 owner / 旧术语现行残留：全仓清扫「两时点」「选档与修订范围」与「16 条案例/事故」旧词并统一 D4 ①/② 编号",
       "conclusion": "changed",
-      "evidence": "已清理 direct.md:22「D4 两时点」并将 D4 内部编号对齐为 ①a/①b/②，与 10-stages/25-spec-governance/26-review-contract/issue.md 既有 D4 ② 引用完全一致，默认全仓扫描 0 残留"
+      "evidence": "已清理 direct.md:22「D4 两时点」并将 D4 内部编号对齐为 ①a/①b/②，与 10-stages/25-spec-governance/26-review-contract/issue.md 既有 D4 ② 引用完全一致；SKILL.md、references/、docs/ 与双语 README 显式全范围扫描 0 残留"
     },
     {
       "item": "③ 多 owner 重复写正文：授权门禁正文唯一落在 20-decisions 与 26-review-contract，不向 L0/playbook/案例外溢规则正文",
@@ -86,7 +100,7 @@
     "triggered": true,
     "reason": "收紧 D2/D4 与审核契约的派审、修订、复审唤醒与合并改口授权边界，并同步移除直接干 playbook 中的旧词「D4 两时点」",
     "old_behaviors": [
-      "零阻断且零高严重度发现仍免摆修订卡，但不可免独立 D4 ② 合并确认卡",
+      "零发现仍免摆修订卡，但不可免独立 D4 ② 合并确认卡",
       "合并前仅修改 manifest 的 manifest-only 尾钉扎提交与 §五.3 机械回填仍不触发重选审档",
       "全仓既有 D4 ①（审核阶段）与 D4 ②（合并确认）编号引用保持向后兼容，无外部引用语义漂移",
       "既有 14 条 Eval 场景与 77 条 check-change 单测继续兼容通过"
