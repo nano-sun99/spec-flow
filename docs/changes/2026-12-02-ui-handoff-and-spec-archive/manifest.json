@@ -65,7 +65,7 @@
           "match": "总纲 §九 写死「9 条 playbook」",
           "reason": "2026-11-11 v2 重建盘点 G7 历史缺口原文，保留历史记录不改",
           "reviewer": "review-agent",
-          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/197#issuecomment-7339434123"
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/199#issuecomment-7340309470"
         }
       ]
     },
@@ -84,7 +84,7 @@
           "match": "13 条 playbook、15 条案例、INDEX 与 50-adapters",
           "reason": "2026-11-14 v2 覆盖审计历史快照原文，保留原数据不改",
           "reviewer": "review-agent",
-          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/197#issuecomment-7339434123"
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/199#issuecomment-7340309470"
         }
       ]
     },
