@@ -3,7 +3,7 @@
 - **ID**：`ADR-20261202-ui-handoff-and-spec-archive`
 - **状态**：生效中（R2 两路重审 0 阻断 / 0 高，随方案 PR #197 D3 合并生效）
 - **日期**：2026-12-02
-- **关联规格**：[2026-12-02-ui-handoff-and-spec-archive.md](../specs/2026-12-02-ui-handoff-and-spec-archive.md)（本规格关单物理归档时，按 `UH-2` §3 同步更新为合并 commit 永久链接或归档路径）
+- **关联规格**：[2026-12-02-ui-handoff-and-spec-archive.md](../specs/archive/2026-12-02-ui-handoff-and-spec-archive.md)（[D3 合并 commit 永久链接](https://github.com/nano-sun99/spec-flow/blob/a33a68022f520ea8b144a458c2ab96d81ad0db6a/docs/specs/2026-12-02-ui-handoff-and-spec-archive.md)，已随 #198 关单物理归档）
 - **决策人**：用户（2026-12-02 拍板确认 D1 范围、3 项长期决定及 R1 选项 B 扩改 `check-change.py`）
 - **适用范围**：`spec-flow` 全仓现行规则、替换式变更校验脚本及按只指向式接入的下游项目（通过显式阅读中央真身生效，不自动改写外部项目入口文件）
 - **取代关系**：无（纯新增一次性决策记录，不取代既有 ADR）
