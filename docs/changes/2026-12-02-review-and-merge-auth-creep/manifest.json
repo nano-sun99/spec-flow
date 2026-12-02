@@ -3,8 +3,16 @@
   "change": "2026-12-02-review-and-merge-auth-creep",
   "title": "收紧 D2/D4 与审核契约防授权滑坡（审核返回硬停闸、唤醒旧分身重摆派审卡、合并卡改口先审作废重摆）",
   "base": "169d787263045b645595f110b356990455a6b702",
-  "head": "HEAD",
+  "head": "b3a06da3393ade392652682af3c284781534cff1",
   "classification": "replace",
+  "approval": {
+    "user_quote": "修复范围与入口（2026-12-02）：「两层都做」「直接干」；R1 选档：「轻审（单路只查阻断级与高风险问题，审后原样汇报，不自动改代码）」；R1 修订：「全改（修 F1–F3 全部高严重度项，顺手补 F4–F5 两项低严重度）」；R2 选档：「轻审 · 仅复核（单路只核 R1 发现 F1–F5 闭合与新引入阻断/高）」；R2 修订：「全改（修 R2-H1 Eval 正则与回归矩阵、R2-H2 manifest 扫描范围，顺手校齐 R2-L1）」；R3 选档：「轻审 · 仅复核（单路只核 R2-H1、R2-H2、R2-L1 闭合与新引入阻断/高）」",
+    "timestamp": "2026-12-02",
+    "scope": "直接干两层修复的第一层仓内变更（收紧 20-decisions D2/D4、26-review-contract 与 direct.md 防止审核/合并授权滑坡，新增脱敏案例 #17、Eval 15–16 与判别单测、双语 README/索引同步及 v2 manifest）及 R1/R2 全部修订",
+    "base": "169d787263045b645595f110b356990455a6b702",
+    "head": "b3a06da3393ade392652682af3c284781534cff1",
+    "link": "conversation://6cbb06f5-8ea3-4f58-83fb-b6ab2ccc01ef (R1-R3 reviewer: conversation://8a676c3f-abfa-41dd-a768-98edb877fbe3)"
+  },
   "rules": [
     {
       "id": "R-001",
