@@ -1,3 +1,5 @@
+> 历史快照（2026-12-02）：现状见 `references/30-playbooks/ui-handoff.md`、`references/15-records.md`、`references/10-stages.md`、`references/30-playbooks/change-protocol.md` 与 `scripts/check-change.py`（已随 #198 关单物理归档；冻结正文原样保留）。
+
 # 规格：有页面交接防腐 Playbook、Spec 关单全量归档与直接干边界对齐
 
 - **日期**：2026-12-02（R1 修订：2026-12-02）
