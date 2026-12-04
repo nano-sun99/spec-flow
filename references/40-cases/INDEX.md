@@ -23,6 +23,7 @@
 | [2026-11-11 staging 线演练](2026-11-11-staging-drill.md) | staging 线多 PR 到达、合入预演或 rc 验收时 | 集成单元、预演、四类、rc、真 merge |
 | [2026-12-02 视觉交接失真、补丁栈与上线即腐化](2026-12-02-ui-handoff-drift-and-patch-stack.md) | 有页面需求交接、同页多轮/并发迭代，或静态核对通过却漏掉视觉/样式缺陷时 | 视觉原稿、交接、补丁栈、Storybook、页面契约、折叠、多态截图、归档 |
 | [2026-12-02 审核与合并授权滑坡](2026-12-02-review-and-merge-auth-creep.md) | 审核返回发现、准备唤醒旧分身复审，或合并卡被改口要求先审时 | 修订卡、业务岔路、SendMessage、唤醒分身、复审选档、改口先审、偷合、L0-5 |
+| [2026-12-04 并发设计稿在脏主仓混改、Spec 劈叉与全局 stash 二次踩踏](2026-12-04-design-worktree-collision.md) | 做设计稿/原型未开 worktree、主检出有未提交改动、并发设计撞车或共享预览目录重构时 | design、worktree、主检出、脏区叠改、git stash、spec 劈叉、目录重构 |
 
 ## 选材口径
 
