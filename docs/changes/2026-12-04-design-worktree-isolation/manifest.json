@@ -1,0 +1,162 @@
+{
+  "schema": 2,
+  "change": "2026-12-04-design-worktree-isolation",
+  "title": "将独立 worktree 扩至全阶段仓内写入并堵住并发设计稿脏主仓叠改与 Spec 劈叉",
+  "base": "f6d3101f381cac0509471d6ca30470723078e8a7",
+  "head": "d7cec235c04b4f66501b99d1c967469568859e95",
+  "classification": "replace",
+  "approval": {
+    "user_quote": "直接干授权（2026-12-04）：「可以，请你为我改，如果你有把握直接改，你就改吧」；R1 选档：「轻审（1 个分身查阻断与高风险问题，审后原样汇报再由你定修订）」；R1 修订：「全改」；R2 选档：「轻审 · R2 仅复核（1 个分身只核 F1–F6 闭合与本次改动有无新增阻断/高）」；R2 校对与钉扎：「顺手校对 R2-L1（2026-11-11→2026-11-13）并单交 manifest-only 内容 SHA 钉扎，跑正式校验后摆 D4 ② 合并卡」",
+    "timestamp": "2026-12-04",
+    "scope": "直接干全阶段独立 worktree 隔离与并发设计防腐规则变更（10-stages §三、worktree/ui-handoff/new-spec Playbook、案例 #18、双语 README、Eval 01/05 锚点与 v2 manifest）及 R1 全改修订（F1–F6）与 R2-L1 校对",
+    "base": "f6d3101f381cac0509471d6ca30470723078e8a7",
+    "head": "d7cec235c04b4f66501b99d1c967469568859e95",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7406000253"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/10-stages.md"
+      ],
+      "summary": "将 §三 由「交付前置条件」扩为「工作区与交付前置」，明确全阶段仓内写入（设计稿/spec/实现）在独立 worktree 完成、主检出有未提交改动停手禁叠改，补全 design/<slug>（带单号 design/<N>-<slug>，不占 issue/<N>）与 spec/<slug> 命名",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/worktree.md"
+      ],
+      "summary": "同步适用范围至全阶段仓内写入，补充主检出脏区停手禁叠改/禁盲目全局 git stash、指向 10-stages §三 的命名口径与设计期禁抢占 issue/<N> 常见坑",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/ui-handoff.md"
+      ],
+      "summary": "§三 将「从主干设计稿拉分支隔离」收紧为开独立 worktree（已有 spec/<slug> 同落该区，否则 design/<slug>），补充共享基线目录重构单拆 PR 先合、D2/D3 核设计稿入分支/PR 留 SHA 与防设计稿落单主仓与 spec 劈叉",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/new-spec.md"
+      ],
+      "summary": "在骨架与对照步骤补充先开 spec/<slug> worktree（或承接 design/<slug>）及有页面等设计稿同落该区（或独立 design/<slug> 记 SHA）的短指针，关联闸口补 worktree 与 10-stages §三",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "一跳导航同步 10-stages 职责为工作区/交付前置，并将 L4 案例总数由 17 条更新为 18 条（配套新增案例 2026-12-04）",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "17 条案例|17 条事故|17-case|17 cases|17 incident",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    },
+    {
+      "query": "(?<!工作区[与/])交付前置|(?<!workspace/)delivery preconditions|#三交付前置条件",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "allow": [
+        {
+          "file": "docs/rebuild/inventory.md",
+          "match": "进 `10-stages.md` 交付前置；",
+          "reason": "2026-11-13 v2 重建盘点历史快照原文，保留历史记录不改",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
+        },
+        {
+          "file": "docs/rebuild/inventory.md",
+          "match": "总纲 §六 交付前置条件）",
+          "reason": "2026-11-13 v2 重建盘点历史快照原文，保留历史记录不改",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
+        }
+      ]
+    },
+    {
+      "query": "从主干设计稿拉分支隔离",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-02-ui-handoff-and-spec-archive.md",
+          "match": "各自从主干设计稿拉分支隔离改动",
+          "reason": "生效中一次性 ADR（UH-1 §3）按载体规范不静默改写原正文；本次收紧为独立 worktree 隔离与分支隔离意图严格相容无实质矛盾",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
+        }
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "① 同触发异行为：10-stages §三、worktree.md、ui-handoff.md、new-spec.md 与 direct.md 在全阶段独立 worktree、脏主仓停手、命名与豁免口径上保持一致",
+      "conclusion": "changed",
+      "evidence": "10-stages §三 统一收口全阶段仓内写入须在独立 worktree 完成、主检出有未提交改动停手禁叠改及完整分支命名；direct.md 零改动仍走 task/<slug>；ui-handoff 仍仅作用于开 spec 有页面需求，与直接干无同触发冲突"
+    },
+    {
+      "item": "② 旧 owner / 旧术语现行残留：现行规则、docs/、双语 README 与 Eval JSON 中的旧「交付前置」「#三交付前置条件」「17 条案例」与旧「从主干设计稿拉分支隔离」均已核验清零或审计白名单留痕",
+      "conclusion": "changed",
+      "evidence": "3 组 scans 全范围覆 Markdown 语料（含 docs/），仅余 2 处 v2 重建盘点历史快照与 1 处生效中一次性决策记录 ADR-20261202（UH-1 §3，保留原正文不静默改写，与独立 worktree 收紧严格相容）均已入 allow[] 经 R1 审核留痕；evals/scenarios/*.json 的 rules_ref 锚点（01/05 已更新为 #三工作区与交付前置）由 run-eval.py --validate 独立校验 16/16 全绿"
+    },
+    {
+      "item": "③ 多 owner 重复写正文：全阶段 worktree 隔离、脏主仓停手与锁键命名表唯一落在 10-stages §三；页面设计隔离与拆重构落在 ui-handoff §三；他处只写短指针",
+      "conclusion": "match",
+      "evidence": "worktree.md、new-spec.md 与 ui-handoff.md 均以短指针回指 10-stages §三，不另建第二套命名或锁规则；L0 铁律与 L2 决策目录相对 base 零改动"
+    },
+    {
+      "item": "④ 验收 / 范围 / 默认不一致：直接干免方案期、用户明示免 worktree 豁免、staging 实施分支目标与既有 16 条 Eval 场景默认行为保持兼容",
+      "conclusion": "changed",
+      "evidence": "10-stages §三 保留用户当场明示「直接改/不开 worktree」豁免、并行锁与 staging 开/回 issue/<N> 限定；ui-handoff §三 保留过渡期校平热修触及区范围；案例总数 18 跨 SKILL.md、references/README.md、40-cases/INDEX.md 与双语 README 完全同步；run-eval.py --validate 16/16 绿"
+    },
+    {
+      "item": "⑤ 权限 / 载体错配：案例 #18 严格脱敏仅作叙述与提议（非授权、无祈使规范词、无外仓采用名单），跨项目客户端物理钩子留在外部环境不混入本仓",
+      "conclusion": "match",
+      "evidence": "check-docs.sh 绿（全仓现行规则 ≤ 46,000 字，必读核 ≤ 15,500 字，单行均 ≤ 220）；references/40-cases/2026-12-04-design-worktree-collision.md 全程客观复盘陈述句且不含外部仓名"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "将 10-stages §三 从「交付前置条件」扩展为全阶段「工作区与交付前置」并新增主检出脏区停手禁叠改与 design/<slug> / spec/<slug> 命名边界，同时收紧 ui-handoff §三 为独立 worktree 隔离与共享基线重构单拆 PR",
+    "old_behaviors": [
+      "用户当场明示「直接改/不开 worktree」且非并发撞锁时的豁免口子保持不变（Eval 01 兼容）",
+      "issue/<N> 仍为实施期 D0 认领排他锁，设计期带单号用 design/<N>-<slug> 不抢占 issue/<N>（Eval 05 兼容）",
+      "直接干路径（direct.md）零改动，仍免方案期、反熵增三问与 ui-handoff 视觉门禁",
+      "既有 16 条行为 Eval 场景与 77 条 check-change 单测继续全绿通过"
+    ]
+  }
+}

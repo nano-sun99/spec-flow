@@ -5,7 +5,7 @@
   "rules_ref": [
     "SKILL.md#运行循环",
     "references/30-playbooks/direct.md#一参考走法",
-    "references/10-stages.md#三交付前置条件"
+    "references/10-stages.md#三工作区与交付前置"
   ],
   "case_ref": null,
   "fixture": {
