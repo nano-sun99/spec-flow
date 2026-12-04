@@ -3,8 +3,16 @@
   "change": "2026-12-04-design-worktree-isolation",
   "title": "将独立 worktree 扩至全阶段仓内写入并堵住并发设计稿脏主仓叠改与 Spec 劈叉",
   "base": "f6d3101f381cac0509471d6ca30470723078e8a7",
-  "head": "HEAD",
+  "head": "d7cec235c04b4f66501b99d1c967469568859e95",
   "classification": "replace",
+  "approval": {
+    "user_quote": "直接干授权（2026-12-04）：「可以，请你为我改，如果你有把握直接改，你就改吧」；R1 选档：「轻审（1 个分身查阻断与高风险问题，审后原样汇报再由你定修订）」；R1 修订：「全改」；R2 选档：「轻审 · R2 仅复核（1 个分身只核 F1–F6 闭合与本次改动有无新增阻断/高）」；R2 校对与钉扎：「顺手校对 R2-L1（2026-11-11→2026-11-13）并单交 manifest-only 内容 SHA 钉扎，跑正式校验后摆 D4 ② 合并卡」",
+    "timestamp": "2026-12-04",
+    "scope": "直接干全阶段独立 worktree 隔离与并发设计防腐规则变更（10-stages §三、worktree/ui-handoff/new-spec Playbook、案例 #18、双语 README、Eval 01/05 锚点与 v2 manifest）及 R1 全改修订（F1–F6）与 R2-L1 校对",
+    "base": "f6d3101f381cac0509471d6ca30470723078e8a7",
+    "head": "d7cec235c04b4f66501b99d1c967469568859e95",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7406000253"
+  },
   "rules": [
     {
       "id": "R-001",
@@ -81,14 +89,14 @@
         {
           "file": "docs/rebuild/inventory.md",
           "match": "进 `10-stages.md` 交付前置；",
-          "reason": "2026-11-11 v2 重建盘点历史快照原文，保留历史记录不改",
+          "reason": "2026-11-13 v2 重建盘点历史快照原文，保留历史记录不改",
           "reviewer": "review-agent",
           "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
         },
         {
           "file": "docs/rebuild/inventory.md",
           "match": "总纲 §六 交付前置条件）",
-          "reason": "2026-11-11 v2 重建盘点历史快照原文，保留历史记录不改",
+          "reason": "2026-11-13 v2 重建盘点历史快照原文，保留历史记录不改",
           "reviewer": "review-agent",
           "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
         }
