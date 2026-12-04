@@ -42,7 +42,7 @@
       "files": [
         "references/30-playbooks/new-spec.md"
       ],
-      "summary": "在骨架与对照步骤补充先开 spec/<slug> worktree（或承接 design/<slug>）及有页面设计稿同落该区（或独立 design/<slug> 记 SHA）的短指针，关联闸口补 worktree 与 10-stages §三",
+      "summary": "在骨架与对照步骤补充先开 spec/<slug> worktree（或承接 design/<slug>）及有页面等设计稿同落该区（或独立 design/<slug> 记 SHA）的短指针，关联闸口补 worktree 与 10-stages §三",
       "disposition": "replace",
       "status": "done"
     },
@@ -69,23 +69,48 @@
       ]
     },
     {
-      "query": "交付前置条件|(?<!workspace/)delivery preconditions|#三交付前置条件",
-      "scope": [
-        "SKILL.md",
-        "references/",
-        "README.md",
-        "README.zh-CN.md",
-        "evals/"
-      ]
-    },
-    {
-      "query": "同页多期或并发 issue 从主干设计稿拉分支隔离",
+      "query": "(?<!工作区[与/])交付前置|(?<!workspace/)delivery preconditions|#三交付前置条件",
       "scope": [
         "SKILL.md",
         "references/",
         "docs/",
         "README.md",
         "README.zh-CN.md"
+      ],
+      "allow": [
+        {
+          "file": "docs/rebuild/inventory.md",
+          "match": "进 `10-stages.md` 交付前置；",
+          "reason": "2026-11-11 v2 重建盘点历史快照原文，保留历史记录不改",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
+        },
+        {
+          "file": "docs/rebuild/inventory.md",
+          "match": "总纲 §六 交付前置条件）",
+          "reason": "2026-11-11 v2 重建盘点历史快照原文，保留历史记录不改",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
+        }
+      ]
+    },
+    {
+      "query": "从主干设计稿拉分支隔离",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-02-ui-handoff-and-spec-archive.md",
+          "match": "各自从主干设计稿拉分支隔离改动",
+          "reason": "生效中一次性 ADR（UH-1 §3）按载体规范不静默改写原正文；本次收紧为独立 worktree 隔离与分支隔离意图严格相容无实质矛盾",
+          "reviewer": "review-agent",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/202#issuecomment-7405821523"
+        }
       ]
     }
   ],
@@ -96,9 +121,9 @@
       "evidence": "10-stages §三 统一收口全阶段仓内写入须在独立 worktree 完成、主检出有未提交改动停手禁叠改及完整分支命名；direct.md 零改动仍走 task/<slug>；ui-handoff 仍仅作用于开 spec 有页面需求，与直接干无同触发冲突"
     },
     {
-      "item": "② 旧 owner / 旧术语现行残留：现行规则、双语 README 与 Eval 场景中的「交付前置条件」「#三交付前置条件」「17 条案例」与旧「仅拉分支隔离」措辞均已清零",
+      "item": "② 旧 owner / 旧术语现行残留：现行规则、docs/、双语 README 与 Eval JSON 中的旧「交付前置」「#三交付前置条件」「17 条案例」与旧「从主干设计稿拉分支隔离」均已核验清零或审计白名单留痕",
       "conclusion": "changed",
-      "evidence": "3 组 scans 全范围 0 命中；evals/scenarios/01 与 05 的 rules_ref 已同步更新为 #三工作区与交付前置；docs/decisions/2026-12-02-ui-handoff-and-spec-archive.md UH-1 §3 为一次性历史决策记录，保留原正文不静默改写，其分支隔离意图与本次收紧为独立 worktree 一致不矛盾"
+      "evidence": "3 组 scans 全范围覆 Markdown 语料（含 docs/），仅余 2 处 v2 重建盘点历史快照与 1 处生效中一次性决策记录 ADR-20261202（UH-1 §3，保留原正文不静默改写，与独立 worktree 收紧严格相容）均已入 allow[] 经 R1 审核留痕；evals/scenarios/*.json 的 rules_ref 锚点（01/05 已更新为 #三工作区与交付前置）由 run-eval.py --validate 独立校验 16/16 全绿"
     },
     {
       "item": "③ 多 owner 重复写正文：全阶段 worktree 隔离、脏主仓停手与锁键命名表唯一落在 10-stages §三；页面设计隔离与拆重构落在 ui-handoff §三；他处只写短指针",
@@ -106,14 +131,14 @@
       "evidence": "worktree.md、new-spec.md 与 ui-handoff.md 均以短指针回指 10-stages §三，不另建第二套命名或锁规则；L0 铁律与 L2 决策目录相对 base 零改动"
     },
     {
-      "item": "④ 验收 / 范围 / 默认不一致：直接干免方案期、用户明示免 worktree 豁免与既有 16 条 Eval 场景默认行为保持兼容",
+      "item": "④ 验收 / 范围 / 默认不一致：直接干免方案期、用户明示免 worktree 豁免、staging 实施分支目标与既有 16 条 Eval 场景默认行为保持兼容",
       "conclusion": "changed",
-      "evidence": "10-stages §三 保留用户当场明示「直接改/不开 worktree」豁免与真并行锁；案例总数 18 跨 SKILL.md、references/README.md、40-cases/INDEX.md 与双语 README 完全同步；run-eval.py --validate 16/16 绿"
+      "evidence": "10-stages §三 保留用户当场明示「直接改/不开 worktree」豁免、并行锁与 staging 开/回 issue/<N> 限定；ui-handoff §三 保留过渡期校平热修触及区范围；案例总数 18 跨 SKILL.md、references/README.md、40-cases/INDEX.md 与双语 README 完全同步；run-eval.py --validate 16/16 绿"
     },
     {
-      "item": "⑤ 权限 / 载体错配：案例 #18 严格脱敏仅作叙述与提议（非授权、无外仓采用名单），跨项目客户端物理钩子留在外部环境不混入本仓",
+      "item": "⑤ 权限 / 载体错配：案例 #18 严格脱敏仅作叙述与提议（非授权、无祈使规范词、无外仓采用名单），跨项目客户端物理钩子留在外部环境不混入本仓",
       "conclusion": "match",
-      "evidence": "check-docs.sh 绿（全仓现行规则 45,982 / 46,000 字，必读核 15,250 / 15,500 字，单行均 ≤ 220）；references/40-cases/2026-12-04-design-worktree-collision.md 全程陈述句且不含外部仓名"
+      "evidence": "check-docs.sh 绿（全仓现行规则 ≤ 46,000 字，必读核 ≤ 15,500 字，单行均 ≤ 220）；references/40-cases/2026-12-04-design-worktree-collision.md 全程客观复盘陈述句且不含外部仓名"
     }
   ],
   "rebuild": {

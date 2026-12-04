@@ -63,13 +63,13 @@
 
 - **目标**：把候选变可复现生产版；未采用跳过（不适用，非未完成）。
 - **完成（全真）**：批次测试（最终 tag 前重跑）与 rc 验收通过；获 D6 批准并守 [release playbook](30-playbooks/release.md#一发布安全不变式) 全部不变式；生产监控通过（异常按 L0-4 停报）。
-- **证据**：批次、rc/最终 tag、监控、发布记录与快照核对。**出口**：生产验证 + 快照 + 确认关单。
+- **证据**：批次、rc/最终 tag、监控、发布记录与快照核对。**出口**：生产验证+快照+确认关单。
 
 ## 三、工作区与交付前置
 
 - **独立 worktree**：全阶段仓内写入（设计稿/spec/实现）在独立 worktree 完成，禁改主检出；主检出有未提交改动停手询问，禁在脏区叠改；仅用户当场明示「直接改/不开 worktree」豁免记理由（不自判、不建议；并行锁仍执行）。
 - **锁键与命名**：`issue/<N>`（`issue-<N>`）已检出撞锁停不双写；设计 `design/<slug>`（带单号 `design/<N>-<slug>`，不占 `issue/<N>`）；spec `spec/<slug>`；直接干 `task/<slug>`；批次修 `fix/<N>-<slug>`/`fix/<slug>`；hotfix `hotfix/<tag>-<slug>`。
-- **起点与目标**：staging 自 `origin/staging` 开、PR 回 `issue/<N>`；三层自 `origin/<集成>` 开、PR 回集成；单主线自 `origin/<主线>` 开、PR 回主线（以项目指令为准，不明按 L0-7 问）。
+- **起点与目标**：staging 自 `origin/staging` 开 `issue/<N>`、PR 回 `issue/<N>`；三层自 `origin/<集成>` 开、PR 回集成；单主线自 `origin/<主线>` 开、PR 回主线（以项目指令为准，不明按 L0-7 问）。
 - **发布不变式**：采用 `release` 须守 [release](30-playbooks/release.md#一发布安全不变式)，违者属 L0-1。
 
 ## 四、入口与跳过
