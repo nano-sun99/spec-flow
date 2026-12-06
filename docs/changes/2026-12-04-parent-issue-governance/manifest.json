@@ -2,9 +2,17 @@
   "schema": 2,
   "change": "2026-12-04-parent-issue-governance",
   "title": "实施 #204：新增多单父单治理与代码分拣 Playbook（parent-issue）、7 规则触点 + 2 导航分流、三方剔除过渡页计字与 Eval 17/18",
-  "base": "7e6b998b48d8c60d5a4234d989c391ba85771f8a",
-  "head": "HEAD",
+  "base": "1db4cf88a5d7ded8448d80a1a25c16f026c12c44",
+  "head": "03464942980fc46bcba39e8e253620b7309eb8d1",
   "classification": "replace",
+  "approval": {
+    "user_quote": "D0（2026-12-06T11:54:33+08:00）：「开工，记得开wt」；R1 选档（12:18:47）：「重审（2 agent）」；R1 修订（12:32:42）：「全改（7 项全修）」；R2 选档（12:38:39）：「轻审 · R2 仅复核」；R2 修订（12:49:03）：「全改（R2-1..R2-4）」；R3 选档（12:56:08）：「轻审 · R3 仅复核」；R3 停闸裁决（13:28:58）：「砍范围 · 将 Eval 17/18 forbid_output_patterns 收窄为极简短正则（同 Eval 10/11 风格），复杂中文复句语义交还 Rubric，写明本期不保证正则穷尽中文语法树；跑全量 6 项校验绿后进 manifest-only 钉扎（不派 R4）」",
+    "timestamp": "2026-12-06",
+    "scope": "#204 获批规格 AC-1..AC-6 全量实施（parent-issue Playbook 唯一正文、7 规则触点 + 2 导航、4 长文档无损压实、三方剔除过渡页计字、Eval 17/18 与单测矩阵、双语 README 与 evals/README.md 同步、v2 manifest）、R1-R2 修订、R3 停闸裁剪（Eval 17/18 短正则+本期不保证声明）及同步 origin/main（PR #205, 1db4cf88）",
+    "base": "1db4cf88a5d7ded8448d80a1a25c16f026c12c44",
+    "head": "03464942980fc46bcba39e8e253620b7309eb8d1",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/206#issuecomment-7452405686"
+  },
   "rules": [
     {
       "id": "R-001",
