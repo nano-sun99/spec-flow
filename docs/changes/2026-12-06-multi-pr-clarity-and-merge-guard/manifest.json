@@ -1,0 +1,115 @@
+{
+  "schema": 2,
+  "change": "2026-12-06-multi-pr-clarity-and-merge-guard",
+  "title": "收紧多 PR 全景进度与对象标注、派生文档审核权重、停审禁跨 PR 外溢与未选档口头催合阻断",
+  "base": "7e6b998b48d8c60d5a4234d989c391ba85771f8a",
+  "head": "bd182b329f53090e4cdc009e40e4a929c8bebf69",
+  "classification": "replace",
+  "approval": {
+    "user_quote": "开工授权（2026-12-06）：「可以，如果你有把握请你直接开工，记得开wt」；R1 选档：「轻审（1 个 Lane A 分身核规则一致性、锚点、manifest 与表述，不改文件）」；R1 修订：「全改 F1–F6」；R2 选档：「轻审 · 仅复核（1 个 Lane A 分身只核 F1–F6 闭合与新增阻断/高，不重开全量）」",
+    "timestamp": "2026-12-06",
+    "scope": "直接干两层修复的仓内变更（收紧 20-decisions D4、26-review-contract §一与 issue.md，沉淀脱敏案例 #19，同步 SKILL.md / references/README.md / 40-cases/INDEX.md 与双语 README，交付 v2 manifest）及 R1 全部 6 项修订（F1–F6）",
+    "base": "7e6b998b48d8c60d5a4234d989c391ba85771f8a",
+    "head": "bd182b329f53090e4cdc009e40e4a929c8bebf69",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/205 (conversation://679aaf72-1d4e-4906-a331-d4957ec2d079; Lane A reviewer: conversation://8eef31d7-ad48-4ab8-857f-84638a8195d3)"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/20-decisions.md"
+      ],
+      "summary": "D4 新增每卡标注对象性质（[纯文档]/[代码]）与单任务多 PR 卡顶全景进度表，明文禁止某 PR「不审/停审」跨 PR 外溢，并强制未走 ①a 选档的 PR 遇口头催合先摆卡明示 0 审核（跳审直合须齐 ② 证据、文档检查与回滚目标）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/26-review-contract.md"
+      ],
+      "summary": "审核契约 §一将档位不沿用范围扩至他 PR、明文写死某 PR「不审/停审」仅绑该 PR，并增补派审卡对象性质标注与派生/配套文档低权重推荐（把重审预算留给代码 PR）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/issue.md"
+      ],
+      "summary": "issue playbook 补齐影响分析覆盖同仓派生文档/契约产物、单单多 PR 开工亮图与同类前置文档合一不裂变、前置修订后代码同步基线复核及角色/worktree 冲突停报",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "一跳导航同步 L4 案例总数为 19 条案例（配套新增 2026-12-04 多 PR 文档疲劳与未审代码被跨 PR 偷合案例）",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "18 条案例|18 条事故|18-case|18 cases|18 incident",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    },
+    {
+      "query": "不沿用规格期或上轮",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/"
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "① 同触发异行为：20-decisions D4、26-review-contract §一与 issue.md 在多 PR 进度展示、对象性质标注、停审绑单 PR、派生文档权重与未选档口头催合阻断上口径一致",
+      "conclusion": "changed",
+      "evidence": "D4 定义卡片对象性质标注、多 PR 进度表、停审禁外溢与未过 ①a 口头催合先摆卡明示 0 审核且直合须齐 ② 证据、文档检查与回滚目标；26-review-contract §一同口径定义停审绑单 PR 与派生文档/代码推荐权重；issue.md 仅落实施走法与 D4 指针，与 L0-1/L0-5/L0-7 零冲突"
+    },
+    {
+      "item": "② 旧 owner / 旧术语现行残留：全仓清扫「不沿用规格期或上轮」旧表述与「18 条案例/事故」旧计数",
+      "conclusion": "changed",
+      "evidence": "SKILL.md、references/、docs/ 与双语 README 双扫描 0 残留；所有既有 ## 标题锚点保持不变，不破坏既有 16 条 Eval 场景的 rules_ref"
+    },
+    {
+      "item": "③ 多 owner 重复写正文：D4 卡片硬闸唯一落在 20-decisions.md，审核权重与档位边界唯一落在 26-review-contract.md，issue.md 不复述规则正文、L0 零改动",
+      "conclusion": "match",
+      "evidence": "references/00-constitution.md 相对 base 零改动；issue.md 仅述参考走法并指向 D4；新增案例 #19 仅作脱敏事实叙述与提议"
+    },
+    {
+      "item": "④ 验收 / 范围 / 默认不一：默认态与全仓案例总数跨文件一致且与既有父单 spec（#203）无范围/编号冲突",
+      "conclusion": "changed",
+      "evidence": "默认仍为「不审、不改、不合」；案例总数 19 在 SKILL.md、references/README.md、40-cases/INDEX.md 与双语 README 同步一致；未占用父单 spec 预留的 Eval 17/18 编号，check-docs.sh 与 run-eval.py --validate 全绿"
+    },
+    {
+      "item": "⑤ 权限 / 载体错配：仓内规则守住 15,500 必读核与 46,000 全仓字数硬限，本机 Claude Code 合并钩子加固保留在外部本机环境不混入本仓",
+      "conclusion": "match",
+      "evidence": "check-docs.sh 实测必读核与全仓现行规则总字数均达标、单行均 ≤ 220 字；案例 #19 已完全脱敏无外部仓名或采用名单；本机 merge-gate.sh 单独在仓外备份修改与验证"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "收紧 D4 与审核契约的多 PR 进度可见性、跨 PR 停审隔离、派生文档审核权重及未选档 PR 遇口头催合阻断边界",
+    "old_behaviors": [
+      "零发现仍免摆修订卡，但不可免独立 D4 ② 合并确认卡（L0-5）",
+      "合并前仅修改 manifest 的 manifest-only 尾钉扎提交与 §五.3 机械回填仍免重选审档",
+      "单任务单 PR（N = 1）无需多 PR 进度表，零额外文书税",
+      "既有 16 条行为 Eval 场景锚点与 77 条 check-change 单测继续兼容通过"
+    ]
+  }
+}
