@@ -17,6 +17,7 @@ HARD_CHECK_KEYS = {
 IGNORE_SEGMENTS = {".git", "__pycache__", ".pytest_cache"}
 STATUS_RANK = {"pass": 5, "hard_pass_pending_rubric": 4, "ungraded": 3, "error": 2, "fail": 1}
 ALWAYS_READ_REFS = ("references/00-constitution.md", "references/10-stages.md", "references/15-records.md", "references/20-decisions.md")
+TRANSITION_STUBS = {"references/v2/SKILL.md"}
 CMD_TOKENS = ("workspace", "prompt_file", "skill_dir", "scenario_id")
 
 def read_utf8(p: Path) -> str:
@@ -74,7 +75,8 @@ def compute_fingerprint(skill_root: Path) -> dict:
         f"{Path(dp).relative_to(skill_root).as_posix()}/{f}"
         for dp, _, fs in os.walk(skill_root / "references")
         if not Path(dp).relative_to(skill_root).as_posix().startswith("references/40-cases")
-        for f in fs if f.endswith(".md")
+        for f in fs
+        if f.endswith(".md") and f"{Path(dp).relative_to(skill_root).as_posix()}/{f}" not in TRANSITION_STUBS
     ])
     hasher, total_chars = hashlib.sha256(), 0
     for rel in active:

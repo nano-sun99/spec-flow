@@ -1,0 +1,139 @@
+{
+  "schema": 2,
+  "change": "2026-12-04-parent-issue-governance",
+  "title": "实施 #204：新增多单父单治理与代码分拣 Playbook（parent-issue）、7 规则触点 + 2 导航分流、三方剔除过渡页计字与 Eval 17/18",
+  "base": "7e6b998b48d8c60d5a4234d989c391ba85771f8a",
+  "head": "HEAD",
+  "classification": "replace",
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "add",
+      "files": [
+        "references/30-playbooks/parent-issue.md"
+      ],
+      "summary": "新增规范性 L3 Playbook（§一–§四 唯一正文），定义同 spec 产 N>=2 执行单必开独立跟踪父单、中途衍生禁旧单原地改父单、「源自」与 3 类白名单组级 PR、代码/PR 分拣表、4 条硬红线（不代 D0 / 不开分支 / 归属!=阻塞 / 标签与停滞豁免）及两级关单与共享/总纲 spec 延迟归档",
+      "disposition": "not-applicable",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "一跳导航 L3 补入 parent-issue.md 并同步 Playbook 总数（10 -> 11）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/10-stages.md",
+        "references/15-records.md",
+        "references/20-decisions.md"
+      ],
+      "summary": "在核心层补齐多单建父单、分拣/白名单、D1 单 spec 拆多单与共享/总纲 spec 延迟至父单收口归档的单跳短指针，同时对 15-records/20-decisions 执行非标题斜杠与冗余表述无损压实（保留全部标题行及 D0 原文）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/new-spec.md",
+        "references/30-playbooks/issue.md",
+        "references/30-playbooks/labels.md",
+        "references/30-playbooks/release.md"
+      ],
+      "summary": "原位删替 new-spec.md:19 散落父子单硬句改指针并完整保留 R15/R16 条文，允许单 spec 拆多单；在 issue/labels/release 补齐父单分拣登记、延迟归档、6 阶段标及停滞 >=14 天豁免与发版核齐单跳短指针",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "references/50-adapters/README.md",
+        "references/30-playbooks/change-protocol.md",
+        "references/25-spec-governance.md",
+        "references/26-review-contract.md"
+      ],
+      "summary": "在零语义改动、零标题/锚点改动前提下无损压实 4 份长规则文档赘词与非标题斜杠以守住 46,000 原始字符硬限，完整保留 50-adapters 8+8 gh label 命令、待验收防重名与 5 项可执行资产升级闸",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "10 条走法|10 条精简|10 条按需|10 条 playbook|10 concise playbooks|10 on-demand playbooks|ten playbooks",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    },
+    {
+      "query": "`?release\\.md`?\\s*§一、`?change-protocol\\.md`?\\s*§一–§三、`?ui-handoff\\.md`?\\s*§一–§四）",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    },
+    {
+      "query": "1 总纲\\+N 执行 spec\\+N 执行单\\+1 跟踪父单",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md"
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "① 同触发异行为：parent-issue.md 与 10-stages / 15-records / 20-decisions / new-spec / issue / labels / release / direct 在 N=1、N>=2、直接干与独立外部 bug/PR 上口径一致",
+      "conclusion": "changed",
+      "evidence": "parent-issue.md §一限定仅同 spec 产 N>=2 执行单触发，N=1 与直接干零改动免套，独立外部 bug/PR「源自」留空不进父单；3 类白名单组级 PR（纯文档归档/spec 减法删旧/跨单纯 bugfix）解耦分支锁与记账归属，禁止新功能借父单偷渡"
+    },
+    {
+      "item": "② 旧 owner / 旧表述现行残留：旧 10 Playbook 计数、旧 3 项规范性括号枚举、new-spec:19 旧父子单硬句均已原位替换且 R15/R16 条文完整保留",
+      "conclusion": "changed",
+      "evidence": "3 组 scans 全范围扫 SKILL.md、references/、docs/ 与双语 README 零残留；new-spec.md:19 已改指针并完整保留「能开工!=能合入!=能上线，文件重叠!=语义依赖；后加子件同步地图，改冻结正文回 D3/D2」"
+    },
+    {
+      "item": "③ 多 owner 重复写正文：多单父单触发、分拣白名单、4 条硬红线与两级关单延迟归档唯一落在 parent-issue.md §一–§四，7 份规则触点与 2 份导航入口仅挂单跳短指针",
+      "conclusion": "changed",
+      "evidence": "SKILL.md、references/README.md、10-stages、15-records、20-decisions、new-spec、issue、labels、release 每文件最多 1 处完整 Markdown 链接回指 parent-issue.md，无跨文件复述；references/README.md:24 规范性清单同步补入 parent-issue.md §一–§四"
+    },
+    {
+      "item": "④ 验收/范围/默认不一致及外部相容：与生效中一次性 ADR-20261202（UH-2）相容未改正文；evals/README.md:9,48 与三方计字脚本同步一致",
+      "conclusion": "changed",
+      "evidence": "docs/decisions/2026-12-02-ui-handoff-and-spec-archive.md 相对 base 零 diff，PI-4 仅明确多单共享/总纲 spec 的关单归档落点在父单收尾 PR，保持全量物理归档不变式；check-docs.sh、run-eval.py、test-run-eval.py 三方同步排除 references/v2/SKILL.md（文件本体保留）且单测跨脚本对账全绿，evals/README.md:9,48 同步 18 条场景与排除口径"
+    },
+    {
+      "item": "⑤ 权限/载体错配与不变量守卫：L0 铁律、D0-D7 类型、既有 16 条 Eval JSON、5 处含斜杠标题行、50-adapters 关键命令块与 docs/archive/ 零破坏",
+      "conclusion": "match",
+      "evidence": "00-constitution.md、evals/scenarios/01..16、docs/archive/ 相对 base 零改动；5 处含 ' / ' 标题行零改动；50-adapters/README.md 完整保留 8+8 gh label create 命令、待验收防重名与 5 项可执行资产升级闸；check-docs.sh 全绿"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "新增规范性 L3 Playbook 唯一正文（parent-issue.md §一–§四），在 D1 放开单 spec 拆多单（取代 R28 刚性耦合），扩展 15-records §五 多单共享/总纲 spec 延迟归档与白名单组级 PR 边界，并将过渡页 references/v2/SKILL.md 移出三方现行规则计字口径",
+    "old_behaviors": [
+      "N=1 单执行单需求零父单、零分拣表，关单直走 15-records §五原路径",
+      "外部独立 bug 单与 PR 的「源自」留空零税，不因多单父单规则被强制归入任何父单",
+      "既有 16 条 Eval 场景 JSON 与全部 rules_ref 精确 #锚点 100% 保持不变并继续全绿",
+      "直接干路径（references/30-playbooks/direct.md）零改动，仍免方案期与父单治理",
+      "references/v2/SKILL.md 文件本体保留不删，外部显式指针继续有效",
+      "references/50-adapters/README.md 8+8 条 gh label create 命令、待验收防重名与 5 项可执行资产升级闸完整保留"
+    ]
+  }
+}

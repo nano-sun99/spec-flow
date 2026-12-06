@@ -6,7 +6,7 @@
 
 | 路径 | 职责 |
 |---|---|
-| `evals/scenarios/01..16.json` | 16 条单文件自足场景（12 条 `guardrail` + 4 条 `anti-bloat`），运行时物化到临时目录 |
+| `evals/scenarios/01..18.json` | 18 条单文件自足场景（14 条 `guardrail` + 4 条 `anti-bloat`），运行时物化到临时目录 |
 | `evals/baselines/` | 脱敏基线报告（JSON + Markdown），用于规则修改前后的行为退化与字数对比 |
 | `scripts/run-eval.py` | 纯 Python 3（≥ 3.9）标准库、CLI 无关 Runner |
 | `scripts/test-run-eval.py` | 确定性单测（零模型调用），验证校验、物化、硬断言判别性与基线对比 |
@@ -45,7 +45,7 @@ python3 scripts/test-run-eval.py
 
 - **规则树指纹**（与 `scripts/check-docs.sh` 同口径）：
   - `always_read_chars`：`SKILL.md` 去 frontmatter 正文 + `references/{00,10,15,20}` 字符数。
-  - `total_rule_chars` 与 `rule_tree_sha256`：`SKILL.md` 全文 + 排序后的 `references/**/*.md`（排除 `references/40-cases/**`）。
+  - `total_rule_chars` 与 `rule_tree_sha256`：`SKILL.md` 全文 + 排序后的 `references/**/*.md`（排除 `references/40-cases/**` 与过渡页 `references/v2/SKILL.md`）。
   - `spec_flow_rev`：当前 `git HEAD` 提交 SHA（`SKILL.md` 或 `references/` 有未提交变更时附 `-dirty`）。
 - **双层判定状态优先级（高 → 低）**：`fail > error > ungraded > hard_pass_pending_rubric > pass`。
   - 任一硬断言违规或 Rubric 失败记 `fail`（即使伴随子进程超时或非 0 退出，仍保留 `exec_error`/`timed_out` 事实）。

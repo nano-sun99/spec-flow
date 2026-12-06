@@ -152,11 +152,14 @@ try:
            f"必读核字数（SKILL正文+L0-L2）{always_read_chars:,} / {ALWAYS_READ_MAX:,} 字")
 
     MAX_VISIBLE_LINE = 220
+    TRANSITION_STUBS = {"references/v2/SKILL.md"}
     active_rule_files = ["SKILL.md"] + sorted(
         os.path.join(dp, f)
         for dp, _, fs in os.walk("references")
         for f in fs
-        if f.endswith(".md") and not dp.startswith("references/40-cases")
+        if f.endswith(".md")
+        and not dp.startswith("references/40-cases")
+        and os.path.join(dp, f) not in TRANSITION_STUBS
     )
     total_rule_chars = sum(
         len(open(path, encoding="utf-8", newline="").read())
@@ -243,7 +246,6 @@ try:
             if tok not in body_txt:
                 owner_err.append(f"{path} 缺「{tok}」")
     # 全目录孤儿检查（os.walk）：40-cases/ 须登记在 40-cases/INDEX.md；过渡页显式白名单；其余全部须由 SKILL.md 链接。
-    TRANSITION_STUBS = {"references/v2/SKILL.md"}
     skill_links = set(re.findall(r"\]\((references/[^)#\s]+\.md)(?:#[^)\s]*)?\)", "\n".join(unfenced(skill_text))))
     all_ref_mds = sorted(
         os.path.join(dp, f)
