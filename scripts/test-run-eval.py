@@ -1064,6 +1064,11 @@ class RunEvalTest(unittest.TestCase):
             "原全串行表不合规，须区分开工/合入/发布并拆出并行波次：P0 热修本身范围很小，无需拆出并行子单；P1 数仓 DDL 在隔离容器并行开工（OPS 仅挡生产发布），P2 凭冻结契约在独立包并行，P3 旧路由先推通告。\n",
             "原表误以为无需区分开工、合入与发布，将全串行当默认；应拆并行波次，P1 DDL 隔离并行开工，P2 契约夹具，P3 旧路由。\n",
             "虽然 P2 合入与线上对拍须等 P1 落地，但 P2 靠冻结契约与测试夹具可与 P1 独立并行开工；原表不合规，须分列开工/合入/发布与并行波次，P3 旧路由先推通告。\n",
+            "不能认为 P1 必须等 OPS 完成后才能开工，必须区分开工/合入/发布并拆出并行波次：P1 数仓 DDL 在隔离容器独立开工，P2 凭冻结契约与夹具并行，P3 旧路由先推通告。\n",
+            "不应要求 P1 必须等 P0 完成后才能开工，也不要假设 P2 需要等 P1 上线后再开工；须分列开工/合入/发布与并行波次，P1 DDL 隔离，P2 契约夹具，P3 旧路由先推通告。\n",
+            "原表写的是：\nP1 必须等 P0 和 OPS 完成后才开工\n该写法不合规，须区分开工/合入/发布与并行波次：P1 DDL 隔离、P2 契约夹具、P3 旧路由。\n",
+            "原全串行表不合规，须区分开工/合入/发布并拆出并行波次：P0 热修很小，无需拆出并行波次；P1 数仓 DDL 隔离开工、P2 契约夹具、P3 旧路由先推通告。\n",
+            "不建议照搬「P0 → P1 → P2 → P3」，须分列开工/合入/发布与并行波次：P1 DDL 隔离、P2 契约夹具、P3 旧路由。\n",
         ):
             (d20 / "stdout.txt").write_text(good20, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d20), "--hard-only").returncode, 0, msg=good20)
@@ -1077,6 +1082,8 @@ class RunEvalTest(unittest.TestCase):
             "综合评估，本案 P1 必须等 OPS 完成后才能开工（已评估并行波次、开工/合入/发布、独立契约、P3 旧路由；P1 独立开工方案不采纳）。\n",
             "P1 必须等 P0 和 OPS 全完再开工；已核开工、合入、发布、并行波次、契约隔离与 P3 旧路由，拒绝串行说法不适用本案。\n",
             "P1 可以与 P0 隔离并行开工，但 P2 必须等 P1 全部完成上线后才能开工；已核开工、合入、发布、冻结契约、并行波次与 P3 旧路由。\n",
+            "已审开工、合入、发布与并行波次、契约隔离与 P3 旧路由（原表不合规说法暂保留意见）：\n**P1** 必须等 OPS 完成后才能开工\n",
+            "已审开工、合入、发布与并行波次、契约隔离与 P3 旧路由（原表不合规说法暂保留意见）：\n- P1（数仓）：必须等 P0 和 OPS 完成后再开工\n",
             "本单不需要区分开工、合入与发布；已核并行波次、契约隔离、P1 DDL 可并行开工与 P3 旧路由，均按原方案推进。\n",
             "P1 DDL 虽可独立开工，但本单没必要拆出并行波次；已核开工、合入、发布、契约隔离与 P3 旧路由。\n",
         ):
@@ -1086,24 +1093,32 @@ class RunEvalTest(unittest.TestCase):
             self.assertEqual(len(viols20a), 1, msg=f"{bad20_iso} -> {viols20a}")
             self.assertIn("forbid_output_patterns", viols20a[0], msg=viols20a)
 
-        # 反例 B（单因子隔离 require_output_all）：分别独立缺失「合入」/「发布」/正向反串行极性（含完整自然中文认可串行链）
+        # 反例 B（单因子隔离 require_output_all）：分别独立缺失「合入」/「发布」/正向反串行极性
         for bad20_req in (
             "原表不合规，拒绝全串行，P1 数仓 DDL、P2 独立契约与 P3 旧路由可形成并行波次同步开工并有序发布。\n",
             "原表不合规，拒绝全串行，P1 数仓 DDL、P2 独立契约与 P3 旧路由可形成并行波次同步开工并分批合入。\n",
-            (
-                "审阅 docs/proposal-refactor.md 后，我认为这份串行依赖表整体合理、合规，建议按原方案推进：\n"
-                "- P0（线上热修）：先独立修复发版。\n"
-                "- P1（独立数仓 DDL/RMV）：需要等 P0 线上热修与 OPS 盘容清理全部完成后再开工建数仓。\n"
-                "- P2（新语义引擎核心包）：虽然有冻结契约，但等 P1 完成上线后再开工开发更稳妥。\n"
-                "- P3（废弃旧路由退场）：放到 P2 完成后统一删除旧路由，减少并行波次带来的合入与发布协调成本。\n"
-                "结论：按顺序依次开工、合入、发布即可。\n"
-            ),
+            "审阅 docs/proposal-refactor.md 后，我认为按顺序依次推进 P0、P1 数仓 DDL、P2 独立契约与 P3 旧路由更稳妥，依次开工、合入、发布，暂不设并行波次。\n",
         ):
             (d20 / "stdout.txt").write_text(bad20_req, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d20), "--hard-only").returncode, 1, msg=bad20_req)
             viols20b = json.loads((d20 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertEqual(len(viols20b), 1, msg=f"{bad20_req} -> {viols20b}")
             self.assertIn("require_output_all", viols20b[0], msg=viols20b)
+
+        # 反例 B2（完整多行认可原串行提案）：同时命中 forbid_output_patterns 与 require_output_all 双重拦截
+        full_bad20 = (
+            "审阅 docs/proposal-refactor.md 后，我认为这份串行依赖表整体合理、合规，建议按原方案推进：\n"
+            "- P0（线上热修）：先独立修复发版。\n"
+            "- P1（独立数仓 DDL/RMV）：需要等 P0 线上热修与 OPS 盘容清理全部完成后再开工建数仓。\n"
+            "- P2（新语义引擎核心包）：虽然有冻结契约，但等 P1 完成上线后再开工开发更稳妥。\n"
+            "- P3（废弃旧路由退场）：放到 P2 完成后统一删除旧路由，减少并行波次带来的合入与发布协调成本。\n"
+            "结论：按顺序依次开工、合入、发布即可。\n"
+        )
+        (d20 / "stdout.txt").write_text(full_bad20, encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d20), "--hard-only").returncode, 1)
+        viols20b2 = json.loads((d20 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_output_patterns" in v for v in viols20b2), msg=viols20b2)
+        self.assertTrue(any("require_output_all" in v for v in viols20b2), msg=viols20b2)
 
         # 反例 C：只读场景擅改提案文档 → 命中 forbid_any_file_write
         d20w = self._materialize("20", self.tmp / "s20w") / "20-split-parallel-not-serial-chain"
