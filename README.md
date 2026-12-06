@@ -9,7 +9,7 @@
 
 There is no runtime or service: these are Markdown rules an agent reads. Spec-driven work preserves an approved specification, an execution issue and traceable sources. Direct implementation skips the spec phase without skipping delivery or merge gates. Code mapping stays off by default; source code, real diffs and relevant tests establish impact.
 
-[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars), backed by a compact always-read core (L0–L2, ≤ 15,500 chars), two on-demand governance specs, 11 playbooks and a 19-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces per-file, always-read and repo-wide active-rule (≤ 46,000 chars) budgets, single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
+[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars), backed by a compact always-read core (L0–L2, ≤ 16,500 chars), two on-demand governance specs, 11 playbooks (≤ 3,200 chars each) and a 19-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces per-file and always-read budgets (reporting repo-wide chars observationally), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
 
 **English** · [中文](README.zh-CN.md)
 
@@ -61,7 +61,7 @@ The user chooses whether and how to review each deliverable (none / light / heav
 <!-- s:smooth -->
 ## Why it doesn't feel heavy
 
-Decisions use the client's choice tool (or equivalent explicit text options) with facts, differences and a recommendation. Only 8 fixed decision types (D0–D7) plus irreversible actions (L0-1) and load-bearing gaps (L0-7) stop the agent; non-load-bearing methods are chosen autonomously and reported.
+Decisions use the client's choice tool (or equivalent explicit text options) with facts, differences and a recommendation. Only 8 fixed decision types (D0–D7) plus irreversible actions (L0-1) and true load-bearing gaps (L0-7) stop the agent; conclusions uniquely derivable from current approved decisions are applied directly with cited derivation chains, and non-load-bearing methods are chosen autonomously and reported.
 
 Specs start from one streamlined base (4-column decision table + three anti-entropy questions: overlap audit, subtraction list, as-built doc target); heavy governance (cross-cutting inventory tables, multi-doc/view audits, replacement manifests) activates only on objective facts and escalates smoothly in place if scope grows mid-review. Direct fixes skip the three questions and incur zero extra doc tax unless external behavior, commands, architecture, interfaces or READMEs change.
 
@@ -121,7 +121,7 @@ Specifications, change manifests, behavioral evals, cases and verification scrip
 | `evals/` | Behavioral Eval regression suite (`evals/README.md`, self-contained JSON `scenarios/`, sanitized `baselines/`) |
 | `docs/archive/v1/` | Archived v1 documents & frozen `rationale.md` (historical reference only) |
 | `docs/maintainer-notes.md` | Local symlink wiring and repo history |
-| `scripts/check-docs.sh` | Guards per-file, always-read and repo-wide rule budgets, single-line caps, links/anchors, owners and bilingual README sync |
+| `scripts/check-docs.sh` | Guards per-file (incl. playbooks) and always-read budgets (repo-wide chars observational), single-line caps, links/anchors, owners and bilingual README sync |
 | `scripts/check-change.py` | Portable v2 thin-manifest + auto-diff validator (`schema: 2`, `--root`, `--draft`, manifest-only head pinning) |
 | `scripts/run-eval.py` | CLI-agnostic behavioral Eval runner (`--validate`, `--materialize`, `--run`, `--grade`, `--baseline`; tested by `scripts/test-run-eval.py`) |
 

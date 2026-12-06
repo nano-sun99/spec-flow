@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # spec-flow 文档检查入口（单轨现行体系）：
 # 1. SKILL.md frontmatter、字数/行数/警示符预算；
-# 2. 核心层（L0–L2、两份专项总纲）字数与行数预算，以及现行规则正文单行可见字数上限；
+# 2. 核心层、按需 Playbook 单文件与必读核预算（全仓现行规则总字数作观测打印），以及现行规则正文单行可见字数上限；
 # 3. 相对链接与精确 GitHub #锚点可达性（拒绝对路径、不二次清洗锚点）；禁止现行规则外链 docs/archive；
 # 4. 核心 owner 章节、5 个选修模块与全目录孤儿文件检查（含 40-cases/INDEX.md）；
 # 5. README.md / README.zh-CN.md 双语节标记（含重复拦截）与 references 提及同步。
@@ -121,7 +121,7 @@ try:
     alerts = body.count("⚠") + body.count("⛔")
     report(alerts <= 3, f"SKILL.md 警示符 {alerts} / 3")
 
-    # ── 2. 核心层预算、必读核 / 全仓现行规则硬上限与单行长度上限 ────────────
+    # ── 2. 核心层 / 按需 Playbook 单文件预算、必读核硬上限、全仓观测与单行长度 ──
     CORE_BUDGETS = {
         "references/00-constitution.md": (62, 2800),
         "references/10-stages.md": (95, 4200),
@@ -130,8 +130,8 @@ try:
         "references/25-spec-governance.md": (100, 4500),
         "references/26-review-contract.md": (110, 4800),
     }
-    ALWAYS_READ_MAX = 15500
-    TOTAL_RULE_MAX = 46000
+    ALWAYS_READ_MAX = 16500
+    PLAYBOOK_MAX_CHARS = 3200
     budget_err = []
     always_read_chars = len(body)
     for path, (max_l, max_c) in CORE_BUDGETS.items():
@@ -151,6 +151,21 @@ try:
     report(always_read_chars <= ALWAYS_READ_MAX,
            f"必读核字数（SKILL正文+L0-L2）{always_read_chars:,} / {ALWAYS_READ_MAX:,} 字")
 
+    playbook_files = sorted(
+        os.path.join(dp, f)
+        for dp, _, fs in os.walk("references/30-playbooks")
+        for f in fs
+        if f.endswith(".md") and os.path.isfile(os.path.join(dp, f))
+    ) if os.path.isdir("references/30-playbooks") else []
+    pb_err = []
+    for path in playbook_files:
+        cc = len(open(path, encoding="utf-8", newline="").read())
+        if cc > PLAYBOOK_MAX_CHARS:
+            pb_err.append(f"{path}({cc}/{PLAYBOOK_MAX_CHARS}字)")
+    report(not pb_err,
+           f"按需 Playbook 单文件预算全部达标（{len(playbook_files)} 份，每份 ≤ {PLAYBOOK_MAX_CHARS:,} 字）"
+           if not pb_err else "Playbook 超预算：" + "；".join(pb_err))
+
     MAX_VISIBLE_LINE = 220
     TRANSITION_STUBS = {"references/v2/SKILL.md"}
     active_rule_files = ["SKILL.md"] + sorted(
@@ -158,15 +173,33 @@ try:
         for dp, _, fs in os.walk("references")
         for f in fs
         if f.endswith(".md")
+        and os.path.isfile(os.path.join(dp, f))
         and not dp.startswith("references/40-cases")
         and os.path.join(dp, f) not in TRANSITION_STUBS
     )
+    OTHER_RULE_BUDGETS = {
+        "references/50-adapters/README.md": 5000,
+        "references/README.md": 1800,
+    }
+    OTHER_ACTIVE_RULE_MAX_CHARS = 4500
+    other_rule_files = [
+        p for p in active_rule_files
+        if p != "SKILL.md" and p not in CORE_BUDGETS and p not in set(playbook_files)
+    ]
+    other_err = []
+    for path in other_rule_files:
+        cap = OTHER_RULE_BUDGETS.get(path, OTHER_ACTIVE_RULE_MAX_CHARS)
+        cc = len(open(path, encoding="utf-8", newline="").read())
+        if cc > cap:
+            other_err.append(f"{path}({cc}/{cap}字)")
+    report(not other_err,
+           f"其余现行规则单文件预算全部达标（{len(other_rule_files)} 份，覆盖全部 {len(active_rule_files)} 份现行规则单文件上限）"
+           if not other_err else "其余现行规则超预算：" + "；".join(other_err))
     total_rule_chars = sum(
         len(open(path, encoding="utf-8", newline="").read())
         for path in active_rule_files
     )
-    report(total_rule_chars <= TOTAL_RULE_MAX,
-           f"全仓现行规则总字数 {total_rule_chars:,} / {TOTAL_RULE_MAX:,} 字（覆盖 {len(active_rule_files)} 份文件）")
+    print(f"[信息] 全仓现行规则总字数 {total_rule_chars:,} 字（覆盖 {len(active_rule_files)} 份文件，观测统计、不设全仓硬上限）")
     long_lines = []
     for path in active_rule_files:
         raw_lines = open(path, encoding="utf-8", newline="").read().splitlines()
@@ -227,6 +260,36 @@ try:
            if not archive_err else "仍依赖归档文件：" + "、".join(archive_err))
 
     # ── 4. 核心 owner 章节、5 选修与全目录孤儿文件 ────────────────────────
+    def strip_html_comments(text: str) -> str:
+        return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+
+    def extract_fenced(text: str) -> str:
+        out, fence = [], None
+        for line in text.splitlines():
+            st = line.lstrip()
+            if fence:
+                if st.startswith(fence):
+                    fence = None
+                else:
+                    out.append(line)
+                continue
+            if st.startswith("```") or st.startswith("~~~"):
+                fence = st[:3]
+        return "\n".join(out)
+
+    def extract_h2_section(text: str, heading_prefix: str) -> str:
+        lines_s = text.splitlines()
+        collecting, out = False, []
+        for line in lines_s:
+            if line.startswith("## "):
+                if collecting:
+                    break
+                if line.startswith(heading_prefix):
+                    collecting = True
+            if collecting:
+                out.append(line)
+        return "\n".join(out)
+
     owner_err = []
     checks = {
         "references/00-constitution.md": [f"## L0-{i} " for i in range(1, 9)],
@@ -234,17 +297,26 @@ try:
         "references/15-records.md": ["获批依据", "预期交付", "全部实际来源", "必要依赖", "就绪证据", "候选结果", "替换式变更载体处置表"],
         "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约"],
         "references/25-spec-governance.md": ["唯一权威顺序", "决定 owner 对账"],
-        "references/26-review-contract.md": ["文档检查", "Lane A", "Lane B"],
+        "references/26-review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决"],
         "references/50-adapters/README.md": ["`adr`", "`doc-lifecycle`", "`issue-status`", "`issue-type`", "`release`"],
     }
     for path, tokens in checks.items():
         if not exists_exact(path):
             owner_err.append(f"缺失核心文件 {path}")
             continue
-        body_txt = open(path, encoding="utf-8", newline="").read()
+        raw_txt = strip_html_comments(open(path, encoding="utf-8", newline="").read())
+        body_txt = "\n".join(unfenced(raw_txt))
         for tok in tokens:
             if tok not in body_txt:
-                owner_err.append(f"{path} 缺「{tok}」")
+                owner_err.append(f"{path} 非围栏正文缺「{tok}」")
+        if path == "references/00-constitution.md":
+            l07_sec = extract_h2_section(body_txt, "## L0-7 ")
+            if "唯一推导" not in l07_sec:
+                owner_err.append(f"{path} L0-7 正文缺「唯一推导」")
+        elif path == "references/26-review-contract.md":
+            sec6_fenced = extract_fenced(extract_h2_section(raw_txt, "## 六、"))
+            if "已拍板决定不复审" not in sec6_fenced:
+                owner_err.append(f"{path} §六派审模板缺「已拍板决定不复审」")
     # 全目录孤儿检查（os.walk）：40-cases/ 须登记在 40-cases/INDEX.md；过渡页显式白名单；其余全部须由 SKILL.md 链接。
     skill_links = set(re.findall(r"\]\((references/[^)#\s]+\.md)(?:#[^)\s]*)?\)", "\n".join(unfenced(skill_text))))
     all_ref_mds = sorted(

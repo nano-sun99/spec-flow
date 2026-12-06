@@ -1,0 +1,124 @@
+{
+  "schema": 2,
+  "change": "2026-12-06-l0-7-past-decision-derivation",
+  "title": "按 L0-8 升级 L0-7 确立既往已拍板唯一推导免问与红线边界、补发卡/派审动作点卡口与 Eval 19，并调整文档预算口径",
+  "base": "227cb592bd0607bd3ffa52d9cbea09daa5457d61",
+  "head": "1559518ec189ebb21ae699067a971c3e7ec5edbb",
+  "classification": "replace",
+  "approval": {
+    "user_quote": "L0-8/预算/直接干确认（2026-12-06）：「批准按上述草案升级 L0-7 并记录变更（保持 8 条不变）」「取消全仓总字数硬闸（改观测打印），保留必读核（15,500→16,500）与单文件上限（按需 playbook 亦设单文件 ≤3,200）」「直接干（开 task/l0-7-past-decision-derivation 独立 worktree，一次性交付并走 D4）」；R1 选档：「重审」；R1 修订：「全改（F1、F2/B-1、B-2、B-3、B-4、B-5、B-6）」；R2 选档：「轻审 · 仅复核」；R2 修订：「全改」；R3 选档：「不审」",
+    "timestamp": "2026-12-06",
+    "scope": "升级 references/00-constitution.md L0-7（保持 8 条并追加 L0-8 变更记录）、20-decisions.md 业务选项卡 JIT 指针、26-review-contract.md 随附材料与 Lane A 桥接、new-spec.md 澄清口径；更新 scripts/check-docs.sh 预算与防遮蔽锚点守卫、新增 Eval 19 与扩展单测、同步双语 README 与 evals/README.md，以及 R1/R2 全部修订（含 1559518ec189）",
+    "base": "227cb592bd0607bd3ffa52d9cbea09daa5457d61",
+    "head": "1559518ec189ebb21ae699067a971c3e7ec5edbb",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/208 (conversation://7e7e51a8-c37e-4057-8209-1688f3c14717; R1 Lane A: conversation://521cbb8b-e958-401f-9bed-ba1527854d10; R1 Lane B: conversation://c02b3b54-8f91-4841-9470-1a838cebcb02; R2 Light: conversation://387741ee-2c19-47a2-8da3-650a3087d0d6)"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/00-constitution.md"
+      ],
+      "summary": "经用户按 L0-8 批准升级 L0-7 边界与执行段（8 条不变、末追加变更记录），确立现行已拍板来源可唯一推导的派生结论明示来源直落不重问，同时锁死来源不足/冲突/新事实/改范围或触及 L0-1/数据/安全/权限不可借推导豁免确认的红线",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/20-decisions.md"
+      ],
+      "summary": "交互卡片契约的业务选项卡新增发卡前核 L0-7 即时自检指针，防止长对话在发卡瞬间忽略既往已拍板可推导免问规则",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/26-review-contract.md"
+      ],
+      "summary": "审核契约 §五.1 要求派审随材料附带 L0-7 与本页 §四.2/§五.2 消除跨仓相对路径断链且不抄正文；§五.2/§六 恢复「已拍板决定不复审」并统一桥接 L0-7 推导关闭与需裁决红线",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/new-spec.md"
+      ],
+      "summary": "澄清走法将「已有直接引」替换为「已有或按 L0-7 可唯一推导直引」，消除与升级后 L0-7 的狭义口径摩擦",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "严格按 references/26-review-contract\\.md",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/"
+      ]
+    },
+    {
+      "query": "已有直接引",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/"
+      ]
+    },
+    {
+      "query": "≤ 15,500|≤ 46,000|15,500 字|46,000 字|18 条单文件自足场景",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "docs/",
+        "README.md",
+        "README.zh-CN.md",
+        "evals/README.md"
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "① 同触发异行为：L0-7、20-decisions 业务选项卡、26-review-contract Lane A 与 new-spec/adr 在「现行已拍板可唯一推导直落免问 + 红线仍停问」上口径完全一致",
+      "conclusion": "changed",
+      "evidence": "00-constitution.md L0-7 为唯一全局正文 owner；20-decisions.md L70、26-review-contract.md §五.1/§五.2/§六 与 new-spec.md L11、adr.md L15 均单向指向 L0-7，不再各自维护第二套需裁决/免问口径"
+    },
+    {
+      "item": "② 旧 owner / 旧表述残留：全仓清扫 Lane A 写死业务仓相对路径、new-spec「已有直接引」及旧预算数字 15,500 / 46,000 与旧 Eval 计数 18",
+      "conclusion": "changed",
+      "evidence": "三组 scans[] 活跃残留扫描 0 命中；所有既有 18 条 Eval 场景的 rules_ref 锚点（含 #l0-7-承重缺口停下来给选项）保持 100% 可达"
+    },
+    {
+      "item": "③ 多 owner 重复写正文：不新增第 9 条铁律、不新建全局前置文件，也不往 26-review-contract §六 抄写 §四.2/§五.2 正文",
+      "conclusion": "match",
+      "evidence": "00-constitution.md 维持 8 条并在文末留 L0-8 变更记录；26-review-contract.md §五.1 改由主 agent 派审随材料附带规则正文，§六 保持精简指针不复制正文"
+    },
+    {
+      "item": "④ 验收 / 范围 / 默认不一：新增双向 Eval 19 锁死「可推导直落不问 + 触权限红线必停问」，并与 check-docs.sh 防遮蔽锚点守护及双语 README 同步",
+      "conclusion": "changed",
+      "evidence": "evals/scenarios/19-past-decision-derivation-boundary.json 与 scripts/test-run-eval.py 16 组正例 + 单因子反例与防遮蔽负例测试全绿；scripts/check-docs.sh 剥离 HTML 注释并限定 L0-7 章节守卫「唯一推导」、非围栏正文守卫「关闭清单/需裁决」、§六模板守卫「已拍板决定不复审」；README.md 与 README.zh-CN.md 节标记与预算/规则描述同步一致"
+    },
+    {
+      "item": "⑤ 权限 / 载体错配：预算门禁改为守住全部 20 份现行规则单文件上限（核心+11 份递归 Playbook ≤3,200+其余 2 份）与必读核（≤16,500），全仓总字数降为观测打印防按需拆分倒逼旧核心电报化",
+      "conclusion": "changed",
+      "evidence": "scripts/check-docs.sh 实测必读核 15,858/16,500 字、11 份 Playbook 均 ≤3,200 字、其余 2 份活跃规则（50-adapters/README.md ≤5,000、references/README.md ≤1,800）均达标、单行均 ≤220 字，全仓 46,474 字以观测信息输出并与 scripts/run-eval.py 及 scripts/test-run-eval.py（含超限负例单测）精确对账"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "将「既往已拍板可唯一推导直落免问」从审核契约升格回 L0-7 唯一全局 owner，并重构 check-docs.sh 预算门禁（取消全仓死总池硬红闸，改以按需 Playbook 单文件预算 + 必读核预算守卫）",
+    "old_behaviors": [
+      "L0-8 铁律上限 8 条且仅用户批准可改并留变更记录的约束保持不变",
+      "L0-1 不可逆、数据/安全/权限、改范围/验收以及 D0–D7 独立确认闸门绝不因「可推导」被绕过",
+      "check-docs.sh 继续强制校验 SKILL.md 预算、6 份核心文件单文件预算、必读核硬上限、单行 ≤220、相对链接/#锚点、核心 owner 章节与双语 README 同步",
+      "既有 18 条 Eval 场景、run-eval.py 指纹口径与 check-change.py v2 全套单测继续兼容通过"
+    ]
+  }
+}
