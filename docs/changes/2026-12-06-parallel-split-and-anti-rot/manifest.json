@@ -3,10 +3,18 @@
   "change": "2026-12-06-parallel-split-and-anti-rot",
   "title": "补齐多单并行拆分规范与三类就绪分离，并完成必读核去双写、电报体解压缩与历史杂音清理",
   "base": "fac75738499e7b5896fa47c18930bda7645341f7",
-  "head": "HEAD",
+  "head": "fb1c0fb04701c81394fffcd4095d5fe74cb903da",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "并行拆分规范 + 精准防腐全做 + 新开第 20 条独立案例 + 直接干 + 组件 3 manifest + 确认计划；R1 全改、R2 全改 R2-1..R2-3、R3 不审并执行 manifest-only 正式钉扎",
+    "timestamp": "2026-12-06",
+    "scope": "PR #209：多单并行拆分与三类就绪分离规范、必读核去双写、电报体解压缩、清理 #158 与冗余 code-map 及 INDEX 过时上限、新增第 20 条案例与 Eval 20 及单测（不动 L0 铁律与历史 specs/archive/baselines）",
+    "base": "fac75738499e7b5896fa47c18930bda7645341f7",
+    "head": "fb1c0fb04701c81394fffcd4095d5fe74cb903da",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/209#issuecomment-7456556448"
+  },
   "rules": [
     {
       "id": "R-001",
@@ -92,8 +100,8 @@
           "file": "docs/rebuild/inventory.md",
           "match": "轮次上限即 #158 机制",
           "reason": "v2 重建盘点历史快照文档，保留原始重建映射不重写历史",
-          "reviewer": "user",
-          "review_ref": "review:2026-12-06-direct-plan"
+          "reviewer": "review-agent",
+          "review_ref": "PR #209 R1-R2"
         }
       ]
     },
@@ -108,8 +116,8 @@
           "file": "docs/rebuild/inventory.md",
           "match": "首版 ≤15 条",
           "reason": "v2 重建盘点历史快照文档，保留首版案例选材历史记录不篡改",
-          "reviewer": "user",
-          "review_ref": "review:2026-12-06-direct-plan"
+          "reviewer": "review-agent",
+          "review_ref": "PR #209 R1-R2"
         }
       ]
     },
