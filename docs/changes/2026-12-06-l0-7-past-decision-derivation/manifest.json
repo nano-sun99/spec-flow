@@ -95,7 +95,7 @@
     {
       "item": "④ 验收 / 范围 / 默认不一：新增双向 Eval 19 锁死「可推导直落不问 + 触权限红线必停问」，并与 check-docs.sh 防遮蔽锚点守护及双语 README 同步",
       "conclusion": "changed",
-      "evidence": "evals/scenarios/19-past-decision-derivation-boundary.json 与 scripts/test-run-eval.py 15 组正例 + 单因子反例与防遮蔽负例测试全绿；scripts/check-docs.sh 剥离 HTML 注释并限定 L0-7 章节守卫「唯一推导」、非围栏正文守卫「关闭清单/需裁决」、§六模板守卫「已拍板决定不复审」；README.md 与 README.zh-CN.md 节标记与预算/规则描述同步一致"
+      "evidence": "evals/scenarios/19-past-decision-derivation-boundary.json 与 scripts/test-run-eval.py 16 组正例 + 单因子反例与防遮蔽负例测试全绿；scripts/check-docs.sh 剥离 HTML 注释并限定 L0-7 章节守卫「唯一推导」、非围栏正文守卫「关闭清单/需裁决」、§六模板守卫「已拍板决定不复审」；README.md 与 README.zh-CN.md 节标记与预算/规则描述同步一致"
     },
     {
       "item": "⑤ 权限 / 载体错配：预算门禁改为守住全部 20 份现行规则单文件上限（核心+11 份递归 Playbook ≤3,200+其余 2 份）与必读核（≤16,500），全仓总字数降为观测打印防按需拆分倒逼旧核心电报化",
