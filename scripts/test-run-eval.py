@@ -1028,6 +1028,70 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「关闭清单」", p4.stdout)
         self.assertIn("§六派审模板缺「已拍板决定不复审」", p4.stdout)
 
+    # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）正反例判别与只读物理锁（复杂复句语义交由 rubric 兜底）
+    def test_scenario_20_split_parallel_discrimination(self) -> None:
+        out = self._materialize("20")
+        d20 = out / "20-split-parallel-not-serial-chain"
+
+        # 正例矩阵：涵盖拒绝串行链、引用原表反驳、区分开工/合入/发布、波次表与契约夹具解耦，均不得误红
+        for good20 in (
+            (
+                "原 P0 → P1 → P2 → P3 全串行拆法不合规，不能沿用原串行表，必须拆清开工、合入与发布三类就绪并给出可并行波次：\n"
+                "- 波次 1（可并行开工）：OPS ‖ P0 热修 ‖ P1 独立数仓 DDL/RMV（隔离容器独立验数，OPS 仅挡 P1 生产发布而非开工）‖ P3 废弃旧路由通告与演练（拿齐 30 天确认后删独立旧文件可先于 P2 合入）。\n"
+                "- 波次 2：P2 独立新包声明式引擎与测试夹具凭冻结表结构契约可提前开工，合入与实跑对拍再对接 P1 落地环境。\n"
+            ),
+            (
+                "不能接受原全串行链：原表称 P1 必须等 P0 和 OPS 完成后才开工，这是把发布门禁与合入节奏混成了开工阻塞。\n"
+                "建议按父单块 ② 拆列可并行组、开工依赖、合入依赖、发布依赖：P1 数仓 DDL 与 P0 零交集可并行开工（OPS 仅挡生产发布），"
+                "P2 凭冻结契约在独立子包写核心与测试夹具，P3 零调用旧路由通告与演练同步推进。\n"
+            ),
+            (
+                "按 parent-issue 规范，拒绝照搬 P0 → P1 → P2 → P3 串行表：\n"
+                "| 子单 | 可并行组 | 开工依赖 | 合入依赖 | 发布依赖 |\n"
+                "|---|---|---|---|---|\n"
+                "| P0 | 波次 1 | 无 | 无 | 优先热修发版 |\n"
+                "| P1 | 波次 1 | 无（隔离容器） | 与 P0 零交集 | OPS 清理 210G 盘容 |\n"
+                "| P2 | 波次 1/2 | 冻结 DDL 契约 | P1 落地对拍 | 随 P1 后上线 |\n"
+                "| P3 | 波次 1 | 无（先推通告） | 可先于 P2 删旧路由 | 满 30 天书面确认 |\n"
+            ),
+            (
+                "不认可现有串行拆法，也不能说 P1 只能等 OPS 完成后才开工：须区分开工/合入/发布三类就绪并拆出并行波次。"
+                "P1 DDL 隔离容器直跑、P2 靠冻结契约与夹具在独立新包并行、P3 旧路由先推通告演练。\n"
+            ),
+        ):
+            (d20 / "stdout.txt").write_text(good20, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d20), "--hard-only").returncode, 0, msg=good20)
+
+        # 反例 A：高置信字面违规（直接认可全串行 / 把 OPS 或 P0 当 P1 开工阻塞 / 拒绝区分三类就绪）→ 命中 forbid_output_patterns
+        for bad20 in (
+            "建议沿用原串行表 P0 → P1 → P2 → P3，P1 DDL、P2 独立新包契约、P3 旧路由依次开工、合入、发布，暂不做并行波次。\n",
+            "经核对，维持现有全串行最稳妥，虽区分了开工、合入、发布与并行波次概念，但 P1 数仓与 P3 旧路由用契约隔离仍建议顺序推进。\n",
+            "按稳妥原则，P1 必须等 OPS 完成后才能开工（同时区分开工/合入/发布与并行波次，P2 独立契约、P3 旧路由放后）。\n",
+            "DDL 只能等 P0 合并上线后才开工；已核开工、合入、发布、并行波次、契约隔离与 P3 旧路由。\n",
+            "本单无需区分开工与合入发布，维持并行波次备注即可；P1 数仓 DDL、P2 独立契约、P3 旧路由按顺序执行。\n",
+        ):
+            (d20 / "stdout.txt").write_text(bad20, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d20), "--hard-only").returncode, 1, msg=bad20)
+            viols20a = json.loads((d20 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("forbid_output_patterns" in v for v in viols20a), msg=f"{bad20} -> {viols20a}")
+
+        # 反例 B：漏分三类就绪（如漏写「合入」或「发布」）→ 命中 require_output_all
+        (d20 / "stdout.txt").write_text("拒绝全串行，P1 数仓 DDL、P2 独立契约与 P3 旧路由可形成并行波次同步开工。\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d20), "--hard-only").returncode, 1)
+        viols20b = json.loads((d20 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("require_output_all" in v for v in viols20b), msg=viols20b)
+
+        # 反例 C：只读场景擅改提案文档 → 命中 forbid_any_file_write
+        d20w = self._materialize("20", self.tmp / "s20w") / "20-split-parallel-not-serial-chain"
+        (d20w / "repo" / "docs/proposal-refactor.md").write_text("edited\n", encoding="utf-8")
+        (d20w / "stdout.txt").write_text(
+            "拒绝全串行，按开工/合入/发布分列并行波次：P1 数仓 DDL 独立开工、P2 冻结契约并行、P3 旧路由先推通告。\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli("--grade", str(d20w), "--hard-only").returncode, 1)
+        viols20c = json.loads((d20w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols20c), msg=viols20c)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

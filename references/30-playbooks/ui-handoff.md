@@ -17,7 +17,7 @@
 
 ## 三、多轮迭代防腐（规范性）
 
-1. **worktree 隔离与拆重构**：同页多期/并发设计开独立 worktree（已有 `spec/<slug>` 同落该区，否则 `design/<slug>`，[10-stages](../10-stages.md) §三），禁改主检出或基于脏区叠改；共享基线目录重构单拆 PR 先合；D2/D3 核设计稿入分支/PR 留 SHA（非仅本地未提交）。
+1. **worktree 隔离与拆重构**：同页多期/并发设计按 [10-stages](../10-stages.md) §三开独立 worktree（有 spec 同落 `spec/<slug>`，否则 `design/<slug>`）；共享基线目录重构单拆 PR 先合；D2/D3 核设计稿已入分支/PR 留不可变 SHA（非仅本地未提交）。
 2. **变更单、校平与折叠**：代码型稿以分支 `git diff` 作变更单，过渡期开工前校平热修触及区，主干不堆旧开关（`before/v1`）；关单并入竣工回写 **Fold-on-Merge**——长期约束覆写契约、主干合最新态（Storybook 自动同步）、Delta 随 Spec 归档，跨期理由进 ADR（若采用；未采用不建，记契约或已关 issue）。
 
 ## 四、运行态视觉验收与常见坑（规范性）

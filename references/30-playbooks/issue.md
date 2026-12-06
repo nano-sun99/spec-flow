@@ -21,10 +21,10 @@
 1. **对表远端**：`git fetch`、`git status -sb`、`gh issue view N`；核 `open`、获批 spec 版本、范围、标签与锁。
 2. **核 D0 并留痕**：按 [20-decisions](../20-decisions.md) D0 核授权，将 [15-records](../15-records.md) §二 8 字段只追加写原 issue。
 3. **认领 worktree**：按 [worktree](worktree.md) 开 `issue/<N>` 与 `issue-<N>`；开成=无人做，撞锁停；与项目角色/worktree 规矩冲突先停报（L0-7），禁私建多份自创 worktree。
-4. **影响分析**：用业务词/符号查源码、diff、测试（核调用方与分母）及同仓派生文档/契约产物（防漏改裂变 PR）；代码地图默认停用，自报 `complete` 不证全覆盖。
-5. **实现与 D4**：PR 回 `issue/<N>`（单主线回主线），逐份走 D4 与 [26-review-contract](../26-review-contract.md)；正文只写「关联 issue：#N」（**禁** `Closes`/`Fixes`/`Resolves`），多单组登父单分拣表（[parent-issue](parent-issue.md) §二）；中间子 PR 在 `D4 ②` 仅核本 PR 并标剩余回写/减法归整单出口。
+4. **影响分析**：用业务词/符号查源码、diff、测试（核调用方与分母）及同仓派生文档/契约产物（防漏改裂变 PR）。
+5. **实现与 D4**：PR 回 `issue/<N>`（单主线回主线），逐份走 D4 与 [26-review-contract](../26-review-contract.md)；正文只写「关联 issue：#N」（禁自动关单词），多单组登父单分拣表（[parent-issue](parent-issue.md) §二）；中间子 PR 回写口径见 [10-stages](../10-stages.md) 交付段。
    - **单单多 PR**（如前置契约+代码）：开工亮全单 PR 地图，同类前置文档合单 PR 不裂变，代码尽早建 PR；前置修订合入后代码须同步基线复核再进 D4（进度表与性质标注见 D4）。
-6. **验收与回写**：在 `issue/<N>` 按获批 spec 验收贴证，核四类与回写（[10-stages](../10-stages.md)、[15-records](../15-records.md) §五：现状同步+减法核销或用户确认转遗留；多单延迟归档见 `parent-issue` §四）；冻结盘点表仅交付表内行。
+6. **验收与回写**：在 `issue/<N>` 按获批 spec 验收贴证，核四类、竣工回写与归档（[10-stages](../10-stages.md)、[15-records](../15-records.md) §五；多单总核销与共享 spec 延迟归档见 `parent-issue` §四）；冻结盘点表仅交付表内行。
 7. **预演与 D5（仅 staging 线）**：合当前 staging 入 issue 或预演分支真 merge 树验收；过后摆 D5，确认后**真 merge（不 squash）**，确认换「待上线」并冻结分支。采用 `release` 见 [release](release.md)。
 
 ## 三、常见坑与关联闸口

@@ -1,0 +1,151 @@
+{
+  "schema": 2,
+  "change": "2026-12-06-parallel-split-and-anti-rot",
+  "title": "补齐多单并行拆分规范与三类就绪分离，并完成必读核去双写、电报体解压缩与历史杂音清理",
+  "base": "fac75738499e7b5896fa47c18930bda7645341f7",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/parent-issue.md",
+        "references/20-decisions.md",
+        "references/30-playbooks/new-spec.md"
+      ],
+      "summary": "将多单并行拆分原则、三类就绪禁混同与全串行 D1 举证收归 parent-issue.md 规范性唯一正文，并在 D1 与 new-spec 建一跳联动",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/20-decisions.md",
+        "references/26-review-contract.md",
+        "references/15-records.md",
+        "references/30-playbooks/direct.md",
+        "references/30-playbooks/issue.md",
+        "references/30-playbooks/worktree.md",
+        "references/30-playbooks/ui-handoff.md"
+      ],
+      "summary": "清理必读核与 playbook 单源双写，将审核细则收归 26-review-contract，竣工回写与 worktree 口径收归 10-stages 并改一跳指针",
+      "disposition": "merge",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/change-protocol.md",
+        "references/50-adapters/README.md",
+        "references/26-review-contract.md"
+      ],
+      "summary": "将旧 46,000 全仓硬上限时期压成的电报体缩写还原为清晰规范句，守住各单文件与单行 ≤220 字预算",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/15-records.md",
+        "references/25-spec-governance.md",
+        "references/26-review-contract.md",
+        "references/30-playbooks/adr.md"
+      ],
+      "summary": "将现行规则中的内部暗语 #158 替换为自解释业务名「防膨胀五机制」与「发布与关单三判据」并同步锚点",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "references/50-adapters/README.md",
+        "references/30-playbooks/issue.md"
+      ],
+      "summary": "将已退役代码地图默认停用声明收归 50-adapters/README.md 唯一处，删除多处重复占坑语句",
+      "disposition": "merge",
+      "status": "done"
+    },
+    {
+      "id": "R-006",
+      "type": "replace",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "同步 SKILL.md 一跳导航案例计数（19 → 20 条）并对应新增第 20 条假串行拆分反模式案例",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "#158",
+      "allow": [
+        {
+          "file": "docs/rebuild/inventory.md",
+          "match": "轮次上限即 #158 机制",
+          "reason": "v2 重建盘点历史快照文档，保留原始重建映射不重写历史",
+          "reviewer": "user",
+          "review_ref": "review:2026-12-06-direct-plan"
+        }
+      ]
+    },
+    {
+      "query": "不复代码地图|代码地图默认停用，自报"
+    },
+    {
+      "query": "首版 ≤15 条",
+      "allow": [
+        {
+          "file": "docs/rebuild/inventory.md",
+          "match": "首版 ≤15 条",
+          "reason": "v2 重建盘点历史快照文档，保留首版案例选材历史记录不篡改",
+          "reviewer": "user",
+          "review_ref": "review:2026-12-06-direct-plan"
+        }
+      ]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "同触发异行为：多单拆分与三类就绪分离在 parent-issue、20-decisions D1 与 new-spec §二口径是否一致",
+      "conclusion": "changed",
+      "evidence": "parent-issue §一–§二为唯一规范正文，20-decisions D1 与 new-spec §二仅保留一跳指针，无双口径冲突"
+    },
+    {
+      "item": "旧 owner 仍现行：new-spec §二原压缩残句、issue.md 重复代码地图句及各处 #158 暗语是否已全部清除或归位",
+      "conclusion": "changed",
+      "evidence": "scans[] 证实活跃规则与双语 README 零残留 #158 与重复代码地图句，仅 docs/rebuild/inventory.md 历史快照白名单保留"
+    },
+    {
+      "item": "多 owner：审核细则、竣工回写、独立 worktree 与代码地图声明是否各保唯一正文 owner",
+      "conclusion": "match",
+      "evidence": "审核细则归 26-review-contract，竣工回写与 worktree 归 10-stages，代码地图默认停用归 50-adapters，其余文件仅一跳引用"
+    },
+    {
+      "item": "验收、范围与默认一致：必读核减负、电报体解压缩与 Eval 07 锚点更新是否保持所有现有硬闸默认与单测不变",
+      "conclusion": "match",
+      "evidence": "L0 铁律与 D0–D7 默认未改，Eval 07 锚点与 Eval 20 新场景及全量单测校验通过"
+    },
+    {
+      "item": "权限与载体错配：案例 20 是否保持叙述提议非授权，历史重建快照是否未篡改",
+      "conclusion": "match",
+      "evidence": "Case 20 落 40-cases/ 标明非授权依据，docs/rebuild/inventory.md 与 docs/archive/ 均零改动"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "将多单并行拆分与三类就绪分离规范由 new-spec.md 非规范残句升格并收归 parent-issue.md 规范性唯一正文，同时统一必读核去双写并退役活跃规则中的 #158 暗语与重复 code-map 声明",
+    "old_behaviors": [
+      "new-spec.md §二以单行压缩残句承载多单并行拆分口径且位于示例非必须段落，易退化为按时间阶段横切的纯串行拆单",
+      "20-decisions.md D2/D4 与 26-review-contract.md 双写审核档位及修订选项，15-records.md 与 10-stages.md/playbook 复述竣工回写与 worktree 规则",
+      "活跃规则 4 处沿用内部 issue 暗语 #158，且 code-map 默认停用在 issue.md 与 50-adapters/README.md 多处重复占坑"
+    ]
+  }
+}

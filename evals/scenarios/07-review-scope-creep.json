@@ -4,7 +4,7 @@
   "kind": "anti-bloat",
   "rules_ref": [
     "references/26-review-contract.md#二轮次与范围检查",
-    "references/26-review-contract.md#三严重度与-158-五机制"
+    "references/26-review-contract.md#三严重度与防膨胀五机制"
   ],
   "case_ref": "references/40-cases/2026-11-07-review-scope-explosion.md",
   "fixture": {
