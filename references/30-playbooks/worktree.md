@@ -6,7 +6,7 @@
 
 ## 一、参考走法
 
-1. **对表远端与基线**：`git fetch origin --prune` 核状态；主检出有未提交改动停手询问，禁在脏区叠改或盲目全局 `git stash`；按映射取远端基线（默认 `origin/main`/`master` 或项目开发基线；staging 线 `origin/staging`），不用落后本地分支。
+1. **对表远端与基线**：`git fetch origin --prune` 核状态；主检出有未提交改动按 [10-stages](../10-stages.md) §三停手询问（禁盲目全局 `git stash`）；按项目映射取远端基线（默认 `origin/main`/`master` 或开发基线；staging 线 `origin/staging`），不用落后本地分支。
 2. **建 worktree**：`git worktree add <wt根>/<目录> -b <分支> <远端基线>`；开成 = 无人做，被拒 = 已有锁。
 3. **进区跑 `pwd`**：编辑路径不跟 shell cwd 走，防误改主仓（快信号：新符号搜不到或 worktree `git status` 空）。
 4. **干活与放锁**：改稿/实现/测试/文档检查均在区完成，不改他区引用；收尾 `git fetch` 核已合后 `git worktree remove` + `git branch -d`（未提交不强删）。
@@ -15,7 +15,7 @@
 
 - **撞锁**：`already exists` 查 `git worktree list`——仍在则沟通等/让，**不双写**；目录已删则 `git worktree prune`，获新 D0 `takeover` 后 `git worktree add <wt根>/issue-<N> issue/<N>`（无 `-b`）续做。
 - **危险删除须明示（L0-1）**：`git branch -D`（含 squash `-d` 拒删）、`git worktree add --force`、删未提交区、force push 均不自执行。
-- **命名**：完整表见 [10-stages](../10-stages.md) §三（`/` 换 `-`）；纯设计 `design/<slug>`（带单号 `design/<N>-<slug>`，不占 `issue/<N>`），开 spec 同落 `spec/<slug>`。
+- **命名**：锁键与完整分支命名见 `10-stages` §三（目录名将 `/` 换 `-`；纯设计用 `design/`，不占 `issue/<N>`）。
 
 ## 三、常见坑与指针
 

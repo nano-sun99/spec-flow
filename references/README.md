@@ -13,9 +13,9 @@
 | L1 | [15-records.md](15-records.md) | 15 类记录、留痕、4 载体、关单与例外 | 认领/交接/关单 |
 | L2 | [20-decisions.md](20-decisions.md) | D0–D7 硬闸、卡片契约与标签确认 | 每次先读；硬闸对照 |
 | 总纲 | [25-spec-governance.md](25-spec-governance.md) | 精简底座 + 3 按需组件与中途升格 | 写/改/审 spec 或替换 |
-| 总纲 | [26-review-contract.md](26-review-contract.md) | 档位、R1–R3、#158、文档检查与 Lane A/B | 派审/审核/复审 |
+| 总纲 | [26-review-contract.md](26-review-contract.md) | 档位、R1–R3、防膨胀五机制、文档检查与 Lane A/B | 派审/审核/复审 |
 | L3 | [30-playbooks/](30-playbooks/) | 11 条走法（标「规范性」为该领域唯一正文） | 按任务选读 |
-| L4 | [40-cases/INDEX.md](40-cases/INDEX.md) | 19 条案例（只叙述提议，非授权） | 异常或无落点 |
+| L4 | [40-cases/INDEX.md](40-cases/INDEX.md) | 20 条案例（只叙述提议，非授权） | 异常或无落点 |
 | 接入 | [50-adapters/README.md](50-adapters/README.md) | 5 选修与只指向式接入契约（自足） | 接入或升级 |
 
 ## 每层边界
