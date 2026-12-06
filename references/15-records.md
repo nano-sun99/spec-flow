@@ -75,7 +75,7 @@
 
 - 以获批范围与预期交付核产物与全来源，不以合并/diff/标签/PASS 代验收；必要记录同属交付。
 - **竣工回写核对**：按 [10-stages](10-stages.md) 核唯一现状文档同步与减法核销（未清转遗留须确认，多单总核销见 `parent-issue` §四）；缺项不关单，禁以「spec 已写/不适用」跳过。
-- **Spec 归档核对**：新关单须将冻结 spec（含 Delta）`git mv` 入 `docs/specs/archive/` 加历史快照头标（不改正文、免 D3），保活依据与 ADR 链；共享/总纲 spec 延至父单收口归档（`parent-issue` §四）；替换变更或 `release` 走独立收尾 PR；缺项不关单。
+- **Spec 归档核对**：新关单须将冻结 spec（含 Delta）`git mv` 入归档目录（默认 `docs/specs/archive/`）加历史快照头标（不改正文、免 D3），保活获批依据与现行 ADR 链（旧相对链封存）；共享/总纲 spec 延至父单收口归档（`parent-issue` §四）；替换变更或 `release` 走独立收尾 PR；缺项不关单。
 - 采用 `release` 无部署义务文档进候选验收即可关单，代码禁借 docs 标豁免；只勾已满足项，回填放锁，不删验收凑完成。
 
 ## 六、观察式例外

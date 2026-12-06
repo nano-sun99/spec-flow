@@ -26,7 +26,7 @@
 ## 三、双扫描、自动反扫与指针（规范性）
 
 1. **活跃残留扫描（`scans[]`）**：扫描 `content_head` 语料，默认排除 manifest、`docs/archive/`、`docs/specs/archive/`、`docs/changes/*/`、`references/40-cases/` 与未触及的冻结 `docs/specs/`（保留 `docs/changes/README.md` 与当前草案；显式设 `scope` 时取消默认排除）；
-   - 0 命中且无 `allow` 直接通过；每处命中须被唯一 1 条 `allow`（按匹配片段包含关系）覆盖，且总命中数等于 `count`。
+   - 0 命中且无 `allow` 直接通过；每处命中须被唯一 1 条 `allow`（按匹配片段包含关系）覆盖，且每条 `allow` 实际覆盖命中数等于其 `count`。
 2. **三道自动反扫**（同语料，第 3 道额外覆盖 `README*.md`）：① 新增断链 `§` 引用（`R*` 重命名跳过代码块）；② 删除或改号章节（忽略代码块）；③ `D`/`R*` 旧路径引用与 Markdown 链接（忽略锚点与查询串并做 URL 解码）。
 3. **反向冲突与重建核对**：逐项核五类反向冲突（同触发异行为 / 旧 owner 仍现行 / 多 owner / 验收范围默认不一致 / 权限载体错配）写入 `semantic_checks[]`；涉及 owner、边界或分类重构时设 `rebuild.triggered=true` 并核销 `old_behaviors[]`。
 4. **指针**：[10-stages](../10-stages.md)、[20-decisions](../20-decisions.md) D2–D4、[26-review-contract](../26-review-contract.md) §五。

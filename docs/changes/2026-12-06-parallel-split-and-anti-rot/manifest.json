@@ -68,7 +68,7 @@
         "references/50-adapters/README.md",
         "references/30-playbooks/issue.md"
       ],
-      "summary": "将已退役代码地图默认停用声明收归 50-adapters/README.md 唯一处，删除多处重复占坑语句",
+      "summary": "将已退役代码地图默认停用声明与工具自报 complete 不证全覆盖收归 50-adapters/README.md 唯一处，删除多处重复占坑语句",
       "disposition": "merge",
       "status": "done"
     },
@@ -86,6 +86,7 @@
   "scans": [
     {
       "query": "#158",
+      "scope": ["SKILL.md", "references/", "docs/", "README.md", "README.zh-CN.md"],
       "allow": [
         {
           "file": "docs/rebuild/inventory.md",
@@ -101,6 +102,7 @@
     },
     {
       "query": "首版 ≤15 条",
+      "scope": ["SKILL.md", "references/", "docs/", "references/40-cases/INDEX.md"],
       "allow": [
         {
           "file": "docs/rebuild/inventory.md",
@@ -110,6 +112,9 @@
           "review_ref": "review:2026-12-06-direct-plan"
         }
       ]
+    },
+    {
+      "query": "能开工 ≠ 能合入 ≠ 能上线"
     }
   ],
   "semantic_checks": [
@@ -119,9 +124,9 @@
       "evidence": "parent-issue §一–§二为唯一规范正文，20-decisions D1 与 new-spec §二仅保留一跳指针，无双口径冲突"
     },
     {
-      "item": "旧 owner 仍现行：new-spec §二原压缩残句、issue.md 重复代码地图句及各处 #158 暗语是否已全部清除或归位",
+      "item": "旧 owner 仍现行：new-spec §二原压缩残句、issue.md 重复代码地图句、INDEX 过时首版上限及各处 #158 暗语是否已清除或归位",
       "conclusion": "changed",
-      "evidence": "scans[] 证实活跃规则与双语 README 零残留 #158 与重复代码地图句，仅 docs/rebuild/inventory.md 历史快照白名单保留"
+      "evidence": "4 组 scans[]（含显式 scope 覆盖 README.md/README.zh-CN.md 与 references/40-cases/INDEX.md）证实活跃面零残留，仅 docs/rebuild/inventory.md 历史快照白名单保留"
     },
     {
       "item": "多 owner：审核细则、竣工回写、独立 worktree 与代码地图声明是否各保唯一正文 owner",
