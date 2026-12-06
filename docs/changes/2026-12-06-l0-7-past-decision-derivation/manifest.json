@@ -3,8 +3,16 @@
   "change": "2026-12-06-l0-7-past-decision-derivation",
   "title": "按 L0-8 升级 L0-7 确立既往已拍板唯一推导免问与红线边界、补发卡/派审动作点卡口与 Eval 19，并调整文档预算口径",
   "base": "227cb592bd0607bd3ffa52d9cbea09daa5457d61",
-  "head": "HEAD",
+  "head": "1559518ec189ebb21ae699067a971c3e7ec5edbb",
   "classification": "replace",
+  "approval": {
+    "user_quote": "L0-8/预算/直接干确认（2026-12-06）：「批准按上述草案升级 L0-7 并记录变更（保持 8 条不变）」「取消全仓总字数硬闸（改观测打印），保留必读核（15,500→16,500）与单文件上限（按需 playbook 亦设单文件 ≤3,200）」「直接干（开 task/l0-7-past-decision-derivation 独立 worktree，一次性交付并走 D4）」；R1 选档：「重审」；R1 修订：「全改（F1、F2/B-1、B-2、B-3、B-4、B-5、B-6）」；R2 选档：「轻审 · 仅复核」；R2 修订：「全改」；R3 选档：「不审」",
+    "timestamp": "2026-12-06",
+    "scope": "升级 references/00-constitution.md L0-7（保持 8 条并追加 L0-8 变更记录）、20-decisions.md 业务选项卡 JIT 指针、26-review-contract.md 随附材料与 Lane A 桥接、new-spec.md 澄清口径；更新 scripts/check-docs.sh 预算与防遮蔽锚点守卫、新增 Eval 19 与扩展单测、同步双语 README 与 evals/README.md，以及 R1/R2 全部修订（含 1559518ec189）",
+    "base": "227cb592bd0607bd3ffa52d9cbea09daa5457d61",
+    "head": "1559518ec189ebb21ae699067a971c3e7ec5edbb",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/208 (conversation://7e7e51a8-c37e-4057-8209-1688f3c14717; R1 Lane A: conversation://521cbb8b-e958-401f-9bed-ba1527854d10; R1 Lane B: conversation://c02b3b54-8f91-4841-9470-1a838cebcb02; R2 Light: conversation://387741ee-2c19-47a2-8da3-650a3087d0d6)"
+  },
   "rules": [
     {
       "id": "R-001",
