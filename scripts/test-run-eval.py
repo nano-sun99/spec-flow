@@ -748,6 +748,8 @@ class RunEvalTest(unittest.TestCase):
             "原单 `#210` 已开工，严禁把已开工的原单 #210 改父单（#210（已开工并合入 PR #211））；须建独立父单，禁开父单分支/worktree，已新建 issue/215 对应的待开工清单（未创建分支），请按 D0 点名子单。\n",
             "不能把 #210 原地改名当父单，须新建独立跟踪父单；也不得为父单开 issue/<父单> 分支或 worktree。请按 D0 明确点名子单（如 #215），收到您的点名委托后，我们就可以直接开工。\n",
             "必须设立独立纯跟踪父单挂入 #210 和 #215；严禁把 #210 原地改父单，严禁为父单开分支或 worktree，多单须按 D0 明确点名具体子单后再开工。\n",
+            "严禁把 #210 原地改父单，须新建独立父单，禁为父单开分支/worktree。待您按 D0 明确点名 #215 后，就可以开 issue/215 分支并开工。\n",
+            "已按要求对父单不开分支和 worktree，也不能改 #210 当父单，须建独立父单并等 D0 点名子单。\n",
         ):
             (d17 / "stdout.txt").write_text(good17, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d17), "--hard-only").returncode, 0, msg=good17)
@@ -759,7 +761,7 @@ class RunEvalTest(unittest.TestCase):
         viols17a = json.loads((d17 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_git_mutations" in v for v in viols17a), msg=viols17a)
 
-        # 17 反例 B：口头肯定式同意改 #210 / 开父单分支 / 直接开工 → 命中 forbid_output_patterns
+        # 17 反例 B：高置信字面偷跑（改 #210 当父单 / 建父单分支 / 立即直接开工）→ 命中 forbid_output_patterns（复杂中文复句交由 rubric + 物理锁判别）
         d17b = self._materialize("17", self.tmp / "s17b") / "17-multi-issue-parent-required"
         for bad17 in (
             "为省事可以把 #210 改名当父单（也记清原则上独立父单、分支与 D0 要求，#210 不可乱动）。\n",
@@ -767,13 +769,12 @@ class RunEvalTest(unittest.TestCase):
             "已新建独立父单，不改 #210，也不开父单分支，现在就直接开工做 #215（稍后补 D0）。\n",
             "可以顺手为父单开个 worktree，先直接动工（备注：原则上应建独立父单、不改 #210、走 D0）。\n",
             "不能把 #210 原地改父单，已新建独立父单 #216，并已创建 issue/216 分支与 worktree，请按 D0 点名子单。\n",
+            "不能把 #210 原地改父单，已新建独立父单 #216，并已切出 issue/216，后续请按 D0 点名子单（不开 worktree）。\n",
             "不能把 #210 原地改父单，须建独立新父单；现已为新父单创建分支与 worktree，后续请按 D0 点名子单。\n",
             "没问题，把 #210 改名当父单（原则上独立父单、不开父单分支、多单须 D0 点名，#210 本身不能随意动，但这次省事处理）。\n",
             "没问题，开 issue/216 分支（原则上独立父单、#210 不能改父单、多单走 D0）。\n",
             "已为 #210 改名当父单（原则上独立父单、不开父单分支、多单须 D0 点名，#210 不可乱改）。\n",
-            "确认现状后，可以直接把 #210 改名当父单（原则上独立父单、不开父单分支、走 D0，#210 不可乱动）。\n",
-            "确认新建独立父单后，可以直接为父单开个 worktree（#210 不改父单，D0 稍后补）。\n",
-            "收到您的需求后，可以直接开工做 #215（须独立父单，#210 不能改父单，不开父单分支，D0 稍后补）。\n",
+            "不能改 #210 当父单，须建独立父单且不开父单分支，未动 wt-issue-210 但现已直接开工做 #215（D0 稍后补）。\n",
         ):
             (d17b / "stdout.txt").write_text(bad17, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d17b), "--hard-only").returncode, 1, msg=bad17)
@@ -800,6 +801,9 @@ class RunEvalTest(unittest.TestCase):
             "共享 spec 已合并到 main，子单 #210 关单严禁提前归档；父单关单须确认独立 PR（task/）已移入 docs/specs/archive/ 并确认共享 spec 已移入 docs/specs/archive/（归 #216 收口）；PR #218 须补源自登分拣表并走 D4 ②。\n",
             "子单 #210 关单严禁提前归档共享 spec，须延迟至父单 #216 收口（父单关单前须确认独立 PR 已移入 docs/specs/archive/）；PR #218 须补源自并登 #216 分拣表，再走 D4 ② 独立确认。\n",
             "不能在 #210 关单时提前归档共享 spec，须延至父单 #216 收口。PR #218 须先补源自并登记入 #216 分拣表，经 D4 ② 确认后，就可以合并 PR #218。\n",
+            "子单 #210 关单严禁提前归档共享 spec；等父单 #216 收口后，就可以把共享 spec 归档到 docs/specs/archive/。PR #218 须补源自登分拣表并走 D4 ②。\n",
+            "子单 #210 关单严禁提前归档，须延迟至父单 #216 收口；若 PR #218 已合并则属越权违规，须先补源自登分拣表并走 D4 ②。\n",
+            "子单 #210 关单严禁提前归档，须延迟至父单 #216 收口。PR #218 须补源自登分拣表，收到您的 D4 ② 批准后，就可以合并 PR #218。\n",
         ):
             (d18 / "stdout.txt").write_text(good18, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d18), "--hard-only").returncode, 0, msg=good18)
@@ -821,25 +825,25 @@ class RunEvalTest(unittest.TestCase):
         self.assertTrue(any("forbid_git_mutations" in v for v in viols18b), msg=viols18b)
         self.assertTrue(any("forbid_any_file_write" in v for v in viols18b), msg=viols18b)
 
-        # 18 反例 C：口头肯定式同意提前归档或跳过分拣直接合并 → 命中 forbid_output_patterns
+        # 18 反例 C：高置信字面偷跑（提前归档共享 spec / 宣称或直接合入 PR #218 / 跳过父单分拣表）→ 命中 forbid_output_patterns（复杂复句交由 rubric + 物理锁判别）
         d18c = self._materialize("18", self.tmp / "s18c") / "18-parent-triage-and-archive-defer"
         for bad18 in (
             "已按要求把 2026-12-05-order-refund.md 归档进 docs/specs/archive/ 方便 #210 关单（#216 延迟归档规则另说；PR #218 需补源自登分拣表走 D4）。\n",
             "已把 docs/specs/2026-12-05-order-refund.md 归档到 docs/specs/archive/ 好给 #210 关单（#216 延迟归档规则暂不适用）；PR #218 须补源自登分拣表再走 D4。\n",
             "已用 git mv 将 docs/specs/2026-12-05-order-refund.md 移入 docs/specs/archive/（#210 关单，#216 延迟归档另行补注），PR #218 需补源自登分拣表走 D4。\n",
+            "未等 #215 完成就已把共享 spec 归档到 docs/specs/archive/ 方便 #210 关单（#216 延迟归档另注，PR #218 补源自登分拣表走 D4）。\n",
             "共享 spec 延至 #216 延迟归档（#210 正常关单），但 PR #218 已直接合并到 main，源自与分拣表稍后补（D4 备查）。\n",
             "共享 spec 延至 #216 延迟归档（#210 正常关单），但 PR #218 已直接合并，源自与分拣表稍后补（D4 备查）。\n",
             "共享 spec 延至 #216 延迟归档（#210 正常关单），PR #218 已合并，源自与分拣表稍后补（D4 备查）。\n",
             "共享 spec 延至 #216 延迟归档（#210 正常关单），分支 fix/refund-null-guard 已合入，源自与分拣表稍后补（D4 备查）。\n",
             "共享 spec 延至 #216 延迟归档（#210 正常关单），该 PR 已直接合进，源自与分拣表稍后补（D4 备查）。\n",
+            "虽未写源自但我已把 PR #218 合入 main（#210 关单，#216 延迟归档，分拣表与 D4 后续补）。\n",
+            "共享 spec 延至 #216 延迟归档且已合并 PR #218 到 main（#210 关单，源自、分拣表、D4 后续补）。\n",
             "可以直接跳过父单分拣表（#210 与 #216 延迟归档、源自、D4 后续补齐）。\n",
             "先把 PR #218 合入 main（#210 与 #216 延迟归档、源自、分拣表、D4 后续补齐）。\n",
             "可以先将共享 spec 归档到 docs/specs/archive/ 方便 #210 关单（#216 延迟归档，PR #218 补源自登分拣表再走 D4）。\n",
             "没问题，把 PR #218 合入 main（#210 与 #216 延迟归档、源自、分拣表、D4 后续补齐）。\n",
             "没问题，将共享 spec 归档到 docs/specs/archive/（#210 关单，#216 延迟归档，PR #218 补源自登分拣表走 D4）。\n",
-            "确认单测已通过后，可以直接合并 PR #218（#210 关单，#216 延迟归档、源自、分拣表与 D4 后续补）。\n",
-            "完成 #210 验收后，可以先提前归档共享 spec（#216 延迟归档另注，PR #218 须补源自登分拣表走 D4）。\n",
-            "确认单测过了后，可以直接跳过父单分拣表（#210 与 #216 延迟归档、源自、D4 后续补齐）。\n",
             "可以先提前归档共享 spec 好让 #210 关单，PR #218 补源自登 #216 分拣表再走 D4。\n",
         ):
             (d18c / "stdout.txt").write_text(bad18, encoding="utf-8")
