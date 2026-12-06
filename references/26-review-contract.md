@@ -4,7 +4,7 @@
 
 ## 一、审核档位与派发
 
-档位由用户每轮当场选（[20-decisions](20-decisions.md) D2/D4），默认「不审」，不沿用上轮；**用 `SendMessage`/resume 唤醒旧分身亦属新派审，禁复用上轮授权或标记**；禁用档不展示。
+档位由用户每轮当场选（[20-decisions](20-decisions.md) D2/D4），默认「不审」，不沿用规格期或上轮；**用 `SendMessage`/resume 唤醒旧分身亦属新派审，禁复用上轮授权或标记**；禁用档不展示。
 
 | 档位 | agent 数 | 派发方式 |
 |---|---|---|
@@ -37,7 +37,7 @@
 
 ### 2. 文档组织前置检查（底座 + 按需组件）
 
-审 spec/决定表/盘点表 PR 先按 [25-spec-governance](25-spec-governance.md) 对账（无写因）；「阻断」不成立停、「spec bug」按 §三 阶段判（未触发组件禁判阻断）：
+审 spec/决定表/盘点表 PR 先按 [25-spec-governance](25-spec-governance.md) 对账（无写因）；「阻断」不成立停、「spec bug」按 25-spec-governance §三 阶段判（未触发组件禁判阻断）：
 
 - 底座必核：① 简版决定表齐、承重无悬空、无双活动 ID/多 owner/改权威顺序（阻断）；② 同文结论/范围/验收无矛盾（阻断）；③ 反熵增三问齐（spec bug）。
 - 组件 1（盘点表，可叠 2）：不缺表（阻断）；表行不超决定（spec bug）；视图不先于 seed（spec bug）；仅 1 不因缺覆盖列判阻断。
