@@ -44,7 +44,7 @@
   - 文档治理合规（[25-spec-governance](25-spec-governance.md)）：守精简底座，触发组件 1/2 按需补齐（中途 §五 升格）；组件 3 按 [change-protocol](30-playbooks/change-protocol.md) 交 manifest 验绿。
   - 审核与修订按 D2 与 [26-review-contract](26-review-contract.md) 完成；文档检查跑绿（本 diff 引入红已修）。
 - **证据**：spec（含三问终稿）、决定表、盘点表对账（组件 1）、承重例子、manifest 校验（组件 3）、审核修订记录、文档检查。
-- **出口**：spec 合并（D3）+ 建执行 issue + 停等 D0 明确委托。
+- **出口**：spec 合并（D3）+ 建执行 issue（多单必建父单，见 [parent-issue](30-playbooks/parent-issue.md)）+ 停等 D0 明确委托。
 
 ### 交付
 
@@ -53,7 +53,7 @@
   - 有 issue：分支验收通过、四类满足（或不适用及理由）；staging 线另须合入预演绿且无未合实现 PR。
   - 无 issue（直接干）：可判验收通过；有测试环境部署 PR 分支验收，无写理由。
   - 有冻结盘点表仅交付表内行；表外新增按 [25-spec-governance](25-spec-governance.md) §二 路由。
-  - **竣工回写（开 spec）**：整单出口（最终 `D4 ②`/`D5`）与关单前按最终实现回写唯一现状文档并核销减法（未清理转遗留须用户确认，禁单方跳过）；多 PR 中间子 PR 仅核本 PR 并注明剩余归整单出口（有页面见 [ui-handoff](30-playbooks/ui-handoff.md) §三–§四；关单归档见 [15-records](15-records.md) §五）。
+  - **竣工回写（开 spec）**：整单出口（最终 `D4 ②`/`D5`）与关单前按最终实现回写唯一现状文档并核销减法（未清理转遗留须用户确认，禁单方跳过）；多 PR 中间子 PR 仅核本 PR 并注明剩余归整单出口（有页面见 [ui-handoff](30-playbooks/ui-handoff.md) §三–§四；关单归档见 [15-records](15-records.md) §五；多单总核销见 `parent-issue` §四）。
   - **竣工回写（直接干）**：纯内部 bugfix/重构零额外文书税；仅改对外行为/命令/架构/接口/README 时 `D4 ②` 前同步唯一现状 owner（看似触及无需更新一句说明）。
   - 采用 `release` 候选就绪且四类已核；未采用验收即完。文档改跑文档检查；替换式变更按 [change-protocol](30-playbooks/change-protocol.md) 验绿。
 - **证据**：PR、构建验收、四类、竣工回写、预演（staging）、worktree/锁、审核修订、文档检查、表行与 manifest（如适用）。

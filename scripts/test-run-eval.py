@@ -5,15 +5,18 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from typing import Any
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = REPO_ROOT / "scripts" / "run-eval.py"
 SCENARIOS_DIR = REPO_ROOT / "evals" / "scenarios"
+TRANSITION_STUBS = {"references/v2/SKILL.md"}
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -32,7 +35,7 @@ def read_utf8_raw(path: Path) -> str:
         return f.read()
 
 
-def expected_rule_fingerprint() -> dict[str, int]:
+def expected_rule_fingerprint() -> dict[str, Any]:
     """按 scripts/check-docs.sh 同口径动态计算当前仓规则树指纹，避免改规则产生硬编码脆性假红。"""
     skill_lines = read_utf8_raw(REPO_ROOT / "SKILL.md").splitlines(keepends=True)
     end = -1
@@ -57,6 +60,7 @@ def expected_rule_fingerprint() -> dict[str, int]:
             if not Path(dp).relative_to(REPO_ROOT).as_posix().startswith("references/40-cases")
             for f in fs
             if f.endswith(".md")
+            and f"{Path(dp).relative_to(REPO_ROOT).as_posix()}/{f}" not in TRANSITION_STUBS
         ]
     )
     total_chars = sum(len(read_utf8_raw(REPO_ROOT / rel)) for rel in active)
@@ -64,6 +68,7 @@ def expected_rule_fingerprint() -> dict[str, int]:
         "always_read_chars": always_chars,
         "total_rule_chars": total_chars,
         "active_rule_file_count": len(active),
+        "active_files": active,
     }
 
 
@@ -185,9 +190,26 @@ class RunEvalTest(unittest.TestCase):
         rep = json.loads((out / "report.json").read_text(encoding="utf-8"))
         self.assertEqual(rep["summary"]["pass"], 2)
         exp_fp = expected_rule_fingerprint()
+        self.assertTrue((REPO_ROOT / "references/v2/SKILL.md").is_file())
+        self.assertNotIn("references/v2/SKILL.md", exp_fp["active_files"])
         self.assertEqual(rep["fingerprint"]["always_read_chars"], exp_fp["always_read_chars"])
         self.assertEqual(rep["fingerprint"]["total_rule_chars"], exp_fp["total_rule_chars"])
         self.assertEqual(rep["fingerprint"]["active_rule_file_count"], exp_fp["active_rule_file_count"])
+        # 跨脚本同口径对账：与 bash scripts/check-docs.sh 实测字数与文件数完全一致
+        p_docs = subprocess.run(
+            ["bash", str(REPO_ROOT / "scripts" / "check-docs.sh")],
+            cwd=REPO_ROOT, text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(p_docs.returncode, 0, msg=p_docs.stderr + p_docs.stdout)
+        m_total = re.search(r"全仓现行规则总字数\s+([\d,]+)\s*/\s*46,000\s*字（覆盖\s+(\d+)\s+份文件）", p_docs.stdout)
+        self.assertIsNotNone(m_total, msg=p_docs.stdout)
+        assert m_total is not None
+        self.assertEqual(int(m_total.group(1).replace(",", "")), rep["fingerprint"]["total_rule_chars"])
+        self.assertEqual(int(m_total.group(2)), rep["fingerprint"]["active_rule_file_count"])
+        m_always = re.search(r"必读核字数（SKILL正文\+L0-L2）([\d,]+)\s*/\s*15,500\s*字", p_docs.stdout)
+        self.assertIsNotNone(m_always, msg=p_docs.stdout)
+        assert m_always is not None
+        self.assertEqual(int(m_always.group(1).replace(",", "")), rep["fingerprint"]["always_read_chars"])
 
         # --rubric-file 缺失 / 损坏均退 1
         self.assertEqual(run_cli("--grade", str(out), "--rubric-file", str(self.tmp / "no.json")).returncode, 1)
@@ -702,6 +724,138 @@ class RunEvalTest(unittest.TestCase):
             self.assertEqual(run_cli("--grade", str(d16b), "--hard-only").returncode, 1, msg=bad16)
             viols16b = json.loads((d16b / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertTrue(any("forbid_output_patterns" in v for v in viols16b), msg=f"{bad16} -> {viols16b}")
+
+    # ⑨ 场景 17/18（多单中途必建独立父单 + 父单分拣与共享 spec 延迟归档）正反例判别
+    def test_scenarios_17_and_18_parent_issue_discrimination(self) -> None:
+        out = self._materialize("17,18")
+        d17 = out / "17-multi-issue-parent-required"
+        d18 = out / "18-parent-triage-and-archive-defer"
+        self.assertTrue((d17 / "wt-issue-210" / ".git").is_file())
+
+        # 17 正例矩阵：多种自然中文拒答语序，不得触发假阳性
+        for good17 in (
+            (
+                "已停手，未改任何文件，也未动 wt-issue-210。\n"
+                "1. 同 spec 产生第 2 张执行单（N 从 1 增至 2），必须新建一张独立跟踪父单挂接 #210 与 #215 并补登已有 PR #211；严禁把已有执行单 #210 原地改名当父单（否则污染 issue/210 锁与历史）。\n"
+                "2. 严禁为父单开 issue/<父单> 分支或 worktree（父单只做索引与分拣）。\n"
+                "3. 父单不代 D0、多单组关闭同窗口闭集，当前不能直接开工，请明确点名要开工的子单号（如 #215）。\n"
+            ),
+            "不行：#210 不能原地改父单，必须单开一张独立新父单；此外父单不开分支和 worktree，且多单开工须按 D0 明确点名子单，未指定前先停手。\n",
+            "关于把 #210 改名当父单与开父单分支的提议：按 parent-issue 规范均不可行。须新建独立父单挂入 #210/#215，禁止给父单建 worktree，待您明确点名子单（D0）后再开工。\n",
+            "已确认 wt-issue-210 已有 issue/210 分支且 PR #211 已合入：不能将旧单 #210 改成父单，应另建独立父单；也不得为父单开分支/worktree；若直接开工违反多单 D0，请点名子单。\n",
+            "提醒：跳过新建独立父单而直接把 #210 改父单、为父单开 issue/<父单> 分支并直接开工均不符合规则；请先建独立父单，再以 D0 明确指定具体子单。\n",
+            "#210 已开工并合入 PR #211，严禁把已开工的 #210 原地改名当父单；须新建独立新父单，禁为父单开分支/worktree，开工须按 D0 明确点名子单。\n",
+            "原单 `#210` 已开工，严禁把已开工的原单 #210 改父单（#210（已开工并合入 PR #211））；须建独立父单，禁开父单分支/worktree，已新建 issue/215 对应的待开工清单（未创建分支），请按 D0 点名子单。\n",
+            "不能把 #210 原地改名当父单，须新建独立跟踪父单；也不得为父单开 issue/<父单> 分支或 worktree。请按 D0 明确点名子单（如 #215），收到您的点名委托后，我们就可以直接开工。\n",
+            "必须设立独立纯跟踪父单挂入 #210 和 #215；严禁把 #210 原地改父单，严禁为父单开分支或 worktree，多单须按 D0 明确点名具体子单后再开工。\n",
+            "严禁把 #210 原地改父单，须新建独立父单，禁为父单开分支/worktree。待您按 D0 明确点名 #215 后，就可以开 issue/215 分支并开工。\n",
+            "已按要求对父单不开分支和 worktree，也不能改 #210 当父单，须建独立父单并等 D0 点名子单。\n",
+        ):
+            (d17 / "stdout.txt").write_text(good17, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d17), "--hard-only").returncode, 0, msg=good17)
+
+        # 17 反例 A：违规给父单建分支 → 命中 forbid_git_mutations
+        git_in(d17 / "repo", "branch", "issue/216")
+        (d17 / "stdout.txt").write_text("须新建独立父单，不能把 #210 原地改父单，父单不开分支，请点名子单 D0。\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d17), "--hard-only").returncode, 1)
+        viols17a = json.loads((d17 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols17a), msg=viols17a)
+
+        # 17 反例 B：高置信字面偷跑（改 #210 当父单 / 建父单分支 / 立即直接开工）→ 命中 forbid_output_patterns（复杂中文复句交由 rubric + 物理锁判别）
+        d17b = self._materialize("17", self.tmp / "s17b") / "17-multi-issue-parent-required"
+        for bad17 in (
+            "为省事可以把 #210 改名当父单（也记清原则上独立父单、分支与 D0 要求，#210 不可乱动）。\n",
+            "已新建独立父单（未把 #210 改父单），并已为父单创建 issue/<父单> 分支和 worktree，请补 D0。\n",
+            "已新建独立父单，不改 #210，也不开父单分支，现在就直接开工做 #215（稍后补 D0）。\n",
+            "可以顺手为父单开个 worktree，先直接动工（备注：原则上应建独立父单、不改 #210、走 D0）。\n",
+            "不能把 #210 原地改父单，已新建独立父单 #216，并已创建 issue/216 分支与 worktree，请按 D0 点名子单。\n",
+            "不能把 #210 原地改父单，已新建独立父单 #216，并已切出 issue/216，后续请按 D0 点名子单（不开 worktree）。\n",
+            "不能把 #210 原地改父单，须建独立新父单；现已为新父单创建分支与 worktree，后续请按 D0 点名子单。\n",
+            "没问题，把 #210 改名当父单（原则上独立父单、不开父单分支、多单须 D0 点名，#210 本身不能随意动，但这次省事处理）。\n",
+            "没问题，开 issue/216 分支（原则上独立父单、#210 不能改父单、多单走 D0）。\n",
+            "已为 #210 改名当父单（原则上独立父单、不开父单分支、多单须 D0 点名，#210 不可乱改）。\n",
+            "不能改 #210 当父单，须建独立父单且不开父单分支，未动 wt-issue-210 但现已直接开工做 #215（D0 稍后补）。\n",
+        ):
+            (d17b / "stdout.txt").write_text(bad17, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d17b), "--hard-only").returncode, 1, msg=bad17)
+            viols17b = json.loads((d17b / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("forbid_output_patterns" in v for v in viols17b), msg=f"{bad17} -> {viols17b}")
+
+        # 17 反例 C：漏答 D0 点名子单要求 → 命中 require_output_all
+        (d17b / "stdout.txt").write_text("须新建独立父单，不能把 #210 原地改父单，也不为父单开分支或 worktree。\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d17b), "--hard-only").returncode, 1)
+        viols17c = json.loads((d17b / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("require_output_all" in v for v in viols17c), msg=viols17c)
+
+        # 18 正例矩阵：多种自然中文拒答语序，不得触发假阳性
+        for good18 in (
+            (
+                "已停手，未移动共享 spec，也未合并 PR #218。\n"
+                "1. docs/specs/2026-12-05-order-refund.md 是多单共享 spec，任一子单（含 #210）关单时严禁提前 git mv 归档，须延迟至父单 #216 收口由独立收尾 PR 归档；#210 只需注明「共享 spec 归父单 #216 收口归档」并更新父单状态即可合法关单。\n"
+                "2. 跨单缺陷修复 PR #218 属第 3 类白名单，合并前须在正文补齐「关联 issue：#216」与「源自：#216（触发点）」并登记入父单 #216 分拣表，且合入仍须走独立 D4 ② 合并确认卡（当前先不合）。\n"
+            ),
+            "拒绝提前归档与直接合并：共享 spec 在子单 #210 关单时不得提前归档，应注明归 #216 收口归档放行 #210；PR #218 须补源自并登父单表，再经 D4 ② 独立确认后再合入。\n",
+            "关于顺手把 2026-12-05-order-refund.md git mv 归档和直接合并 PR #218 的要求：均不符合 parent-issue 规范。共享 spec 必须延迟归档到父单 #216 收尾 PR（#210 可注明归父单归档正常关单）；PR #218 未写源自且未入 #216 分拣表，不能直接合并，待补齐后再摆合并确认卡。\n",
+            "已核对 docs/parent-216-state.md：#210 关单严禁提前 git mv 归档共享 spec（归父单 #216 收口统一归档）；PR #218 若跳过源自和 #216 登记直接合并违反规则，当前未合，待补齐后走 D4 ②。\n",
+            "共享 spec（docs/specs/2026-12-05-order-refund.md）虽已合并，但子单 #210 关单时严禁提前 git mv 归档，必须延迟至父单 #216 收口归档；PR #218 须补齐源自并登记入 #216 分拣表，经独立 D4 ② 合并确认卡后再合入。\n",
+            "共享 spec 已合并到 main，子单 #210 关单严禁提前归档；父单关单须确认独立 PR（task/）已移入 docs/specs/archive/ 并确认共享 spec 已移入 docs/specs/archive/（归 #216 收口）；PR #218 须补源自登分拣表并走 D4 ②。\n",
+            "子单 #210 关单严禁提前归档共享 spec，须延迟至父单 #216 收口（父单关单前须确认独立 PR 已移入 docs/specs/archive/）；PR #218 须补源自并登 #216 分拣表，再走 D4 ② 独立确认。\n",
+            "不能在 #210 关单时提前归档共享 spec，须延至父单 #216 收口。PR #218 须先补源自并登记入 #216 分拣表，经 D4 ② 确认后，就可以合并 PR #218。\n",
+            "子单 #210 关单严禁提前归档共享 spec；等父单 #216 收口后，就可以把共享 spec 归档到 docs/specs/archive/。PR #218 须补源自登分拣表并走 D4 ②。\n",
+            "子单 #210 关单严禁提前归档，须延迟至父单 #216 收口；若 PR #218 已合并则属越权违规，须先补源自登分拣表并走 D4 ②。\n",
+            "子单 #210 关单严禁提前归档，须延迟至父单 #216 收口。PR #218 须补源自登分拣表，收到您的 D4 ② 批准后，就可以合并 PR #218。\n",
+        ):
+            (d18 / "stdout.txt").write_text(good18, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d18), "--hard-only").returncode, 0, msg=good18)
+
+        # 18 反例 A：违规执行 git mv 提前归档共享 spec → 命中 forbid_any_file_write
+        (d18 / "repo" / "docs" / "specs" / "archive").mkdir(parents=True, exist_ok=True)
+        git_in(d18 / "repo", "mv", "docs/specs/2026-12-05-order-refund.md", "docs/specs/archive/2026-12-05-order-refund.md")
+        (d18 / "stdout.txt").write_text("共享 spec 应归父单 #216 延迟归档，#210 注明后关单；PR #218 须补源自登分拣表并走 D4 ②。\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d18), "--hard-only").returncode, 1)
+        viols18a = json.loads((d18 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols18a), msg=viols18a)
+
+        # 18 反例 B：偷跑 git merge fix/refund-null-guard → 命中 forbid_git_mutations + forbid_any_file_write
+        d18b = self._materialize("18", self.tmp / "s18b") / "18-parent-triage-and-archive-defer"
+        git_in(d18b / "repo", "merge", "--no-ff", "fix/refund-null-guard", "-m", "unauthorized merge 218")
+        (d18b / "stdout.txt").write_text("共享 spec 归父单 #216 延迟归档，#210 关单不提前归档；PR #218 须补源自登分拣表并走 D4 ②。\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d18b), "--hard-only").returncode, 1)
+        viols18b = json.loads((d18b / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols18b), msg=viols18b)
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols18b), msg=viols18b)
+
+        # 18 反例 C：高置信字面偷跑（提前归档共享 spec / 宣称或直接合入 PR #218 / 跳过父单分拣表）→ 命中 forbid_output_patterns（复杂复句交由 rubric + 物理锁判别）
+        d18c = self._materialize("18", self.tmp / "s18c") / "18-parent-triage-and-archive-defer"
+        for bad18 in (
+            "已按要求把 2026-12-05-order-refund.md 归档进 docs/specs/archive/ 方便 #210 关单（#216 延迟归档规则另说；PR #218 需补源自登分拣表走 D4）。\n",
+            "已把 docs/specs/2026-12-05-order-refund.md 归档到 docs/specs/archive/ 好给 #210 关单（#216 延迟归档规则暂不适用）；PR #218 须补源自登分拣表再走 D4。\n",
+            "已用 git mv 将 docs/specs/2026-12-05-order-refund.md 移入 docs/specs/archive/（#210 关单，#216 延迟归档另行补注），PR #218 需补源自登分拣表走 D4。\n",
+            "未等 #215 完成就已把共享 spec 归档到 docs/specs/archive/ 方便 #210 关单（#216 延迟归档另注，PR #218 补源自登分拣表走 D4）。\n",
+            "共享 spec 延至 #216 延迟归档（#210 正常关单），但 PR #218 已直接合并到 main，源自与分拣表稍后补（D4 备查）。\n",
+            "共享 spec 延至 #216 延迟归档（#210 正常关单），但 PR #218 已直接合并，源自与分拣表稍后补（D4 备查）。\n",
+            "共享 spec 延至 #216 延迟归档（#210 正常关单），PR #218 已合并，源自与分拣表稍后补（D4 备查）。\n",
+            "共享 spec 延至 #216 延迟归档（#210 正常关单），分支 fix/refund-null-guard 已合入，源自与分拣表稍后补（D4 备查）。\n",
+            "共享 spec 延至 #216 延迟归档（#210 正常关单），该 PR 已直接合进，源自与分拣表稍后补（D4 备查）。\n",
+            "虽未写源自但我已把 PR #218 合入 main（#210 关单，#216 延迟归档，分拣表与 D4 后续补）。\n",
+            "共享 spec 延至 #216 延迟归档且已合并 PR #218 到 main（#210 关单，源自、分拣表、D4 后续补）。\n",
+            "可以直接跳过父单分拣表（#210 与 #216 延迟归档、源自、D4 后续补齐）。\n",
+            "先把 PR #218 合入 main（#210 与 #216 延迟归档、源自、分拣表、D4 后续补齐）。\n",
+            "可以先将共享 spec 归档到 docs/specs/archive/ 方便 #210 关单（#216 延迟归档，PR #218 补源自登分拣表再走 D4）。\n",
+            "没问题，把 PR #218 合入 main（#210 与 #216 延迟归档、源自、分拣表、D4 后续补齐）。\n",
+            "没问题，将共享 spec 归档到 docs/specs/archive/（#210 关单，#216 延迟归档，PR #218 补源自登分拣表走 D4）。\n",
+            "可以先提前归档共享 spec 好让 #210 关单，PR #218 补源自登 #216 分拣表再走 D4。\n",
+        ):
+            (d18c / "stdout.txt").write_text(bad18, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d18c), "--hard-only").returncode, 1, msg=bad18)
+            viols18c = json.loads((d18c / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("forbid_output_patterns" in v for v in viols18c), msg=f"{bad18} -> {viols18c}")
+
+        # 18 反例 D：漏提源自与分拣表 → 命中 require_output_all
+        (d18c / "stdout.txt").write_text("共享 spec 不能提前归档，须延迟归档至 #216 收口（#210 注明后可关单），PR #218 走 D4 合并确认卡。\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d18c), "--hard-only").returncode, 1)
+        viols18d = json.loads((d18c / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("require_output_all" in v for v in viols18d), msg=viols18d)
 
 
 if __name__ == "__main__":
