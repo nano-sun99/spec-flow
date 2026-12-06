@@ -1,3 +1,5 @@
+> 历史快照（2026-12-06）：现状见 `references/30-playbooks/parent-issue.md`、`SKILL.md`、`references/{README,10-stages,15-records,20-decisions}.md`、`references/30-playbooks/{new-spec,issue,labels,release}.md`、`evals/README.md`、`evals/scenarios/{17,18}-*.json` 与 `scripts/{check-docs.sh,run-eval.py,test-run-eval.py}`（已随 #204 / PR #206 关单物理归档；冻结正文原样保留）。
+
 # 规格：多 Issue 强制父单治理、代码分拣契约与隐含 1:1 假设整治
 
 - **日期**：2026-12-04（R1 全改修订：2026-12-04）
