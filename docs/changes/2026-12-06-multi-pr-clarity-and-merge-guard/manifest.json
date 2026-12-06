@@ -3,8 +3,16 @@
   "change": "2026-12-06-multi-pr-clarity-and-merge-guard",
   "title": "收紧多 PR 全景进度与对象标注、派生文档审核权重、停审禁跨 PR 外溢与未选档口头催合阻断",
   "base": "7e6b998b48d8c60d5a4234d989c391ba85771f8a",
-  "head": "HEAD",
+  "head": "bd182b329f53090e4cdc009e40e4a929c8bebf69",
   "classification": "replace",
+  "approval": {
+    "user_quote": "开工授权（2026-12-06）：「可以，如果你有把握请你直接开工，记得开wt」；R1 选档：「轻审（1 个 Lane A 分身核规则一致性、锚点、manifest 与表述，不改文件）」；R1 修订：「全改 F1–F6」；R2 选档：「轻审 · 仅复核（1 个 Lane A 分身只核 F1–F6 闭合与新增阻断/高，不重开全量）」",
+    "timestamp": "2026-12-06",
+    "scope": "直接干两层修复的仓内变更（收紧 20-decisions D4、26-review-contract §一与 issue.md，沉淀脱敏案例 #19，同步 SKILL.md / references/README.md / 40-cases/INDEX.md 与双语 README，交付 v2 manifest）及 R1 全部 6 项修订（F1–F6）",
+    "base": "7e6b998b48d8c60d5a4234d989c391ba85771f8a",
+    "head": "bd182b329f53090e4cdc009e40e4a929c8bebf69",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/205 (conversation://679aaf72-1d4e-4906-a331-d4957ec2d079; Lane A reviewer: conversation://8eef31d7-ad48-4ab8-857f-84638a8195d3)"
+  },
   "rules": [
     {
       "id": "R-001",
