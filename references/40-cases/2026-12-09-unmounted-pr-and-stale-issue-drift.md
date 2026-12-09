@@ -14,6 +14,6 @@
   - 单向「关联 issue：`#N`」不足以防孤儿 PR，必须配对「开 PR 即同步登原 issue 正文 PR 表（多单同步父单表）」的持久化落点；
   - 多单场景下不仅白名单组级 PR，**子单实施 PR 与分拣 pick PR 均须于 `D4 ①a` 前完成双向挂载**，合并后同轮补齐 merge SHA 与阶段状态才算完成；
   - 针对高遗忘率环节，客户端侧可辅以轻量钩子在 `gh pr create`/`gh pr merge` 时核验挂载与回写（规则本体仍在 `spec-flow`，客户端钩子属宿主按需配套）。
-- **影响提议**：提议将 PR 双向挂载与四节点 issue 同轮回写收归 `15-records.md` §三唯一正文，在 `20-decisions.md` D4/D5/D6 增设一跳硬检查，在 `SKILL.md` 与 `references/README.md` 修正必读触达条件，在 `issue.md` / `parent-issue.md` / `release.md` 对齐一跳指针并新增 Eval 21。本案例仅作事实叙述与提议，本身不构成规则或授权依据。
+- **影响提议**：提议将 PR 双向挂载与四节点 issue 同轮回写收归 `15-records.md` §三唯一正文，在 `20-decisions.md` D4/D5/D6 增设一跳硬检查，在 `SKILL.md` 与 `references/README.md` 修正必读触达条件，在 `issue.md` / `parent-issue.md` / `release.md` / `labels.md` 对齐一跳指针并新增 Eval 21。本案例仅作事实叙述与提议，本身不构成规则或授权依据。
 - **用户是否批准偏离**：是。用户于 2026-12-09 在复盘根因后明确批准「规则提进必读层 + Eval + 本机钩子双轨」方案并在独立 worktree 提 PR。
-- **被哪条规则覆盖 / superseded_by**：覆盖于 `15-records.md`（§一 #4 / §三）、`20-decisions.md`（D4/D5/D6）、`SKILL.md`、`references/README.md` 与 `parent-issue.md`（§二）；superseded_by：无。
+- **被哪条规则覆盖 / superseded_by**：覆盖于 `15-records.md`（§一 #4 / §三）、`20-decisions.md`（D4/D5/D6）、`SKILL.md`、`references/README.md`、`parent-issue.md`（§二）与 `labels.md`（§一）；superseded_by：无。

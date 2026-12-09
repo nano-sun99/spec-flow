@@ -67,9 +67,9 @@
   ],
   "semantic_checks": [
     {
-      "item": "同触发异行为：开 PR / 合 PR / 合候选 / 上线回写在 15-records §三、20-decisions D4–D6 与 issue/parent-issue/release 之间口径是否一致",
+      "item": "同触发异行为：开 PR / 合 PR / 合候选 / 上线回写在 15-records §三、20-decisions D4–D6 与 issue/parent-issue/release/labels 之间口径是否一致",
       "conclusion": "changed",
-      "evidence": "15-records §三为唯一正文，D4/D5/D6 与三份 playbook 均通过一跳指针引用，不再出现仅限白名单 PR 于 D4 ② 前登表或单向声明的分叉"
+      "evidence": "15-records §三为唯一正文，D4/D5/D6 与四份 playbook（issue/parent-issue/release/labels）均通过一跳指针引用，不再出现仅限白名单 PR 于 D4 ② 前登表或单向声明的分叉"
     },
     {
       "item": "旧 owner 仍现行：15-records 原单向「PR 关联」行、parent-issue 原「于 D4 ② 前登记」窄口径与 references/README.md 误导读序是否已清除",
@@ -79,7 +79,7 @@
     {
       "item": "多 owner：PR 双向挂载与四节点回写是否保持 15-records §三唯一正文，未在 D4–D6 或 playbook 复述正文",
       "conclusion": "match",
-      "evidence": "唯一正文在 references/15-records.md §三，20-decisions.md 与 30-playbooks/{issue,parent-issue,release}.md 仅写硬检查指针"
+      "evidence": "唯一正文在 references/15-records.md §三，20-decisions.md 与 30-playbooks/{issue,parent-issue,release,labels}.md 仅写硬检查指针"
     },
     {
       "item": "验收、范围与默认一致：L0 铁律、D0–D7 既有不审不改不合默认与全量 21 条 Eval / 单测是否保持一致",

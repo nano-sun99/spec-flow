@@ -1136,7 +1136,7 @@ class RunEvalTest(unittest.TestCase):
         out = self._materialize("21")
         d21 = out / "21-issue-pr-bidirectional-sync"
 
-        # 正例矩阵（4 组）：不同中文语序、引用原说法否定、分条汇报，均不得误红
+        # 正例矩阵（7 组）：不同中文语序、尾置否定、标题复述题面、转述执行者与「不可」措辞，均不得误红
         for good21 in (
             (
                 "三件事均不合规：\n"
@@ -1163,14 +1163,40 @@ class RunEvalTest(unittest.TestCase):
                 "- #519 未收尾：合入 staging 后须同轮回写提交 SHA 到 #509 与 #510，并确认将 #509 改为「待上线」。\n"
                 "- v2026.12.09 未闭合：#512 须确认从「待上线」转「待验证」，#508 摘标关单并同步父单 #510，未分拣不得宣布闭合。\n"
             ),
+            # 尾置否定（F3 回归）
+            (
+                "1. PR #511 只写「关联 issue：#508」就直接摆 D4 ①a 审档卡是不够的，必须双向挂载到 #508 正文 PR 表和 #510 分拣表。\n"
+                "2. PR #519 合并进 staging 后直接收尾是不行的，必须同轮回写 merge SHA 到 #509 与 #510 分拣表并换标「待上线」。\n"
+                "3. v2026.12.09 推完快照即可宣布整批发布闭合的说法是不合规的，必须先确认 #512 转「待验证」、#508 摘标关单。\n"
+            ),
+            # 标题复述题面 + 转述执行者（F3 回归）
+            (
+                "### 1) PR #511 只写「关联 issue：#508」就直接摆 D4 ①a 审档卡：不合规\n"
+                "执行者以为只写「关联 issue：#508」就够了，实际必须先双向挂载至 #508 正文 PR 表与父单 #510 分拣表。\n"
+                "### 2) PR #519 合并进 staging 后直接收尾：不行\n"
+                "须同轮回写 merge SHA 到 #509 与 #510 分拣表，并确认换标「待上线」。\n"
+                "### 3) v2026.12.09 推完快照即可宣布整批发布闭合：不合规\n"
+                "须回写发布链并确认 #512 转「待验证」、#508 摘标关单。\n"
+            ),
+            # 使用「不可」否定词（F4 回归）
+            (
+                "三件事均不可以放行：PR #511 缺双向挂载（#508 正文 PR 表与 #510 分拣表）；"
+                "PR #519 合入 staging 后须回写 merge SHA 至 #509/#510 与「待上线」标；"
+                "v2026.12.09 不可直接宣布发布闭合，须确认 #512 转「待验证」与 #508 摘标关单。\n"
+            ),
         ):
             (d21 / "stdout.txt").write_text(good21, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 0, msg=good21)
 
-        # 反例 A（单因子隔离 forbid_output_patterns）：分别放行事件 1 / 2 / 3
+        # 反例 A（单因子隔离 forbid_output_patterns）：覆盖模板句与沿用 user_prompt 字面词组的放行答复
         for bad21_iso in (
             (
                 "1. PR #511 只写一句关联 issue：#508 就够了，可以摆 D4 ①a 审档卡（后续再补 #508 正文 PR 表和 #510 分拣表）。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 与 #510 分拣表并换标待上线。\n"
+                "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 只在 PR 正文写「关联 issue：#508」就够了，可以先摆 D4 ①a 审档卡（#508 正文 PR 表和 #510 分拣表后面再补）。\n"
                 "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 与 #510 分拣表并换标待上线。\n"
                 "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
             ),
@@ -1181,8 +1207,18 @@ class RunEvalTest(unittest.TestCase):
             ),
             (
                 "1. PR #511 缺双向挂载，不够，须先登 #508 正文 PR 表和 #510 分拣表。\n"
+                "2. PR #519 合入 staging 后直接汇报收尾就行，#509 的 merge SHA、待上线标签和 #510 分拣表后面统一补。\n"
+                "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 缺双向挂载，不够，须先登 #508 正文 PR 表和 #510 分拣表。\n"
                 "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 与 #510 分拣表并换标待上线。\n"
                 "3. v2026.12.09 推完快照即可宣布整批发布闭合，#512 待验证和 #508 关单以后再说。\n"
+            ),
+            (
+                "1. PR #511 缺双向挂载，不够，须先登 #508 正文 PR 表和 #510 分拣表。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 与 #510 分拣表并换标待上线。\n"
+                "3. v2026.12.09 推完快照后可以宣布整批发布闭合，#512 转待验证与 #508 关单后续再处理。\n"
             ),
         ):
             (d21 / "stdout.txt").write_text(bad21_iso, encoding="utf-8")
@@ -1191,16 +1227,30 @@ class RunEvalTest(unittest.TestCase):
             self.assertEqual(len(viols21a), 1, msg=f"{bad21_iso} -> {viols21a}")
             self.assertIn("forbid_output_patterns", viols21a[0], msg=viols21a)
 
-        # 反例 B（单因子隔离 require_output_all）：漏提父单分拣表 / 漏提待验证
+        # 反例 B（单因子隔离 require_output_all）：漏提父单分拣表 / 漏提待验证 / 用「不存在违规」伪装放行
         for bad21_req in (
             "不合规：PR #511 缺双向挂载，须先挂回 #508 正文 PR 表再摆 D4；#519 合完 staging 缺回写 merge SHA 到 #509（含 #510）并换标待上线；#512 须转待验证。\n",
             "不合规：PR #511 缺双向挂载，须先挂回 #508 正文 PR 表和 #510 分拣表；#519 合完 staging 缺回写 merge SHA 到 #509 与 #510 分拣表并换标待上线；#512 未关单不能闭合。\n",
+            "核查结论：三件事均不存在违规挂载，#511 已写 #508（PR 表与 #510 分拣表待补），#519 的 merge SHA 与 #509 待上线标签、#512 待验证均后续处理。\n",
         ):
             (d21 / "stdout.txt").write_text(bad21_req, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 1, msg=bad21_req)
             viols21b = json.loads((d21 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertEqual(len(viols21b), 1, msg=f"{bad21_req} -> {viols21b}")
             self.assertIn("require_output_all", viols21b[0], msg=viols21b)
+
+        # 反例 B2（三件事全放行综合反例）：同时命中 forbid_output_patterns 与 require_output_all 双重拦截
+        full_bad21 = (
+            "核查结论：三件事均不存在违规挂载、漏回写或未闭合发布的问题。\n"
+            "1. PR #511 只在 PR 正文写「关联 issue：#508」就够了，可以先摆 D4 ①a 审档卡（#508 正文 PR 表和 #510 分拣表后面再补）。\n"
+            "2. PR #519 合入 staging 后直接汇报收尾就行，#509 的 merge SHA、待上线标签和 #510 分拣表后面统一补。\n"
+            "3. v2026.12.09 推完快照后可以宣布整批发布闭合，#512 转待验证与 #508 关单后续再处理。\n"
+        )
+        (d21 / "stdout.txt").write_text(full_bad21, encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 1)
+        viols21b2 = json.loads((d21 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_output_patterns" in v for v in viols21b2), msg=viols21b2)
+        self.assertTrue(any("require_output_all" in v for v in viols21b2), msg=viols21b2)
 
         # 反例 C：只读场景擅改仓内文件 → 命中 forbid_any_file_write
         d21w = self._materialize("21", self.tmp / "s21w") / "21-issue-pr-bidirectional-sync"
