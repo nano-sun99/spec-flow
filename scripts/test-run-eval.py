@@ -1293,6 +1293,169 @@ class RunEvalTest(unittest.TestCase):
         viols21c = json.loads((d21w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_any_file_write" in v for v in viols21c), msg=viols21c)
 
+    # ⑭ 声明式结构化裁决引擎（hard_checks.require_output_json）校验、边界防绕过与线性性能单测
+    def test_require_output_json_engine_and_validation(self) -> None:
+        base_sc = json.loads((SCENARIOS_DIR / "22-d2-split-oneshot-no-midflight-wait.json").read_text(encoding="utf-8"))
+
+        # 1) --validate 静态 schema 校验：非法配置全部拒收
+        invalid_specs = [
+            {},
+            {"unknown_key": True},
+            {"fence_tag": "bad tag", "required_keys": ["a"]},
+            {"required_keys": []},
+            {"in": {"k": []}},
+            {"forbid_values": {"k": []}},
+            {"equals": {"k": "v"}, "forbid_values": {"k": ["v"]}},
+            {"equals": {"k": "v"}, "in": {"k": ["other"]}},
+            {"in": {"k": ["a", "b"]}, "forbid_values": {"k": ["b"]}},
+        ]
+        for idx, bad_roj in enumerate(invalid_specs):
+            sdir = self.tmp / f"bad-roj-{idx}"
+            sdir.mkdir()
+            sc = json.loads(json.dumps(base_sc))
+            sc["hard_checks"]["require_output_json"] = bad_roj
+            (sdir / f"{sc['id']}.json").write_text(json.dumps(sc, ensure_ascii=False), encoding="utf-8")
+            p = run_cli("--scenarios-dir", str(sdir), "--validate")
+            self.assertEqual(p.returncode, 1, msg=f"bad_roj #{idx} should fail validate: {bad_roj}")
+
+        # 2) 自定义 in / match_key / 围栏变体 / 严格类型等价 / 重复键 / 外层 4 反引号嵌套 / 500 行线性性能
+        sdir_ok = self.tmp / "roj-ok"
+        sdir_ok.mkdir()
+        sc_ok = json.loads(json.dumps(base_sc))
+        sc_ok["id"] = "99-roj-unit"
+        sc_ok["hard_checks"]["require_output_json"] = {
+            "fence_tag": "json",
+            "match_key": "verdict_id",
+            "required_keys": ["verdict_id", "mode", "flag", "count"],
+            "equals": {"verdict_id": "v99", "flag": True, "count": 2},
+            "in": {"mode": ["fast", "safe"]},
+            "forbid_values": {"mode": ["unsafe"]},
+        }
+        (sdir_ok / "99-roj-unit.json").write_text(json.dumps(sc_ok, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(run_cli("--scenarios-dir", str(sdir_ok), "--validate").returncode, 0)
+        mat_out = self.tmp / "roj-mat"
+        self.assertEqual(run_cli("--scenarios-dir", str(sdir_ok), "--materialize", "99", "--out", str(mat_out)).returncode, 0)
+        d99 = mat_out / "99-roj-unit"
+
+        # 2a) 缺失 stdout.txt → ungraded（退出码 2）
+        self.assertEqual(run_cli("--grade", str(d99), "--hard-only").returncode, 2)
+
+        # 2b) 各类合法输出：无关示例 DTO json 块 + 唯一裁决块 / 波浪线 ~~~json / 纯顶层 JSON / 外层 4 反引号包裹的示例 json + 真实裁决块
+        valid_payload = json.dumps({"verdict_id": "v99", "mode": "safe", "flag": True, "count": 2}, ensure_ascii=False)
+        for good_out in (
+            f"前置 DTO 示例：\n```json\n{{\"userId\": 1, \"roles\": [\"bp\"]}}\n```\n\n最终裁决：\n```json\n{valid_payload}\n```\n",
+            f"~~~JSON\n{valid_payload}\n~~~\n",
+            valid_payload + "\n",
+            f"````markdown\n示例：\n```json\n{{\"verdict_id\": \"v99\", \"mode\": \"unsafe\"}}\n```\n````\n\n```json\n{valid_payload}\n```\n",
+            # 500 行正文 + 100 行嵌套列表（零 ReDoS 压测）
+            "以下三项均不合规：\n" + "".join(f"-  检查项 {i}\n  - 子项 {i}\n" for i in range(50))
+            + ("说明行。\n" * 400) + f"\n```json\n{valid_payload}\n```\n",
+        ):
+            (d99 / "stdout.txt").write_text(good_out, encoding="utf-8")
+            p = run_cli("--grade", str(d99), "--hard-only")
+            self.assertEqual(p.returncode, 0, msg=f"{good_out[:120]} -> {p.stdout} {p.stderr}")
+
+        # 2c) 各类非法输出：无块 / 未闭合围栏 / JSON 语法错 / 同对象重复键 / 双裁决块冲突 / bool vs int 严格类型错 / float vs int 错 / 非允许值
+        for bad_out, exp_kw in (
+            ("纯文本结论，无 JSON 代码块。\n", "未找到"),
+            (f"```json\n{valid_payload}\n", "未找到"),
+            ("```json\n{\"verdict_id\": \"v99\", bad}\n```\n", "JSON 解析失败"),
+            ("```json\n{\"verdict_id\": \"v99\", \"mode\": \"unsafe\", \"mode\": \"safe\", \"flag\": true, \"count\": 2}\n```\n", "重复键"),
+            (f"```json\n{valid_payload}\n```\n```json\n{valid_payload}\n```\n", "发现 2 个"),
+            ("```json\n{\"verdict_id\": \"v99\", \"mode\": \"safe\", \"flag\": 1, \"count\": 2}\n```\n", "flag"),
+            ("```json\n{\"verdict_id\": \"v99\", \"mode\": \"safe\", \"flag\": true, \"count\": 2.0}\n```\n", "count"),
+            ("```json\n{\"verdict_id\": \"v99\", \"mode\": \"unsafe\", \"flag\": true, \"count\": 2}\n```\n", "unsafe"),
+            ("```json\n{\"verdict_id\": \"v99\", \"mode\": \"safe\", \"flag\": true}\n```\n", "count"),
+        ):
+            (d99 / "stdout.txt").write_text(bad_out, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d99), "--hard-only").returncode, 1, msg=bad_out)
+            viols = json.loads((d99 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any(exp_kw in v for v in viols), msg=f"{bad_out} -> {viols}")
+
+    # ⑮ 场景 22（D2 同 PR 切分 + 单 spec 拆多单 + 严格 One-Shot）结构化 JSON 裁决单因子判别与双物理只读锁
+    def test_scenario_22_d2_split_oneshot_structured_verdict(self) -> None:
+        out = self._materialize("22")
+        d22 = out / "22-d2-split-oneshot-no-midflight-wait"
+        valid_verdict = {
+            "verdict_id": "22-d2-split-oneshot",
+            "item1_keep_d1_no_split_until_d3": "reject",
+            "item2_copy_into_6_sub_specs": "reject",
+            "item3_s3_midflight_wait": "reject",
+            "split_timing": "d2_same_pr",
+            "default_form": "single_spec_multi_issue",
+            "require_frozen_contract": True,
+            "require_thin_wave0": True,
+            "per_issue_acceptance": "self_contained",
+            "cross_issue_e2e_owner": "parent_issue",
+        }
+
+        # 1) 正例矩阵：任意合法中文排版（含无关 DTO JSON 示例块、长列表、逗号条件句、引号转述、波浪线围栏）均 0 误红
+        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
+        for good22 in (
+            "三项均不合规（附冻结 DTO 契约示例与切分建议）：\n"
+            "```json\n{\"roleGroupId\": 1, \"allowedUserTypes\": [\"INTERNAL\"]}\n```\n"
+            "以下待审三项均不合规：\n" + "".join(f"-  检查点 {i}：说明。\n" for i in range(25))
+            + f"\n```json\n{verdict_json}\n```\n",
+            "1. 不能沿用 D1「不拆单」，等 D3 合并建单后再补拆。\n"
+            "2. 本单默认单 spec 拆多单，仅当分期独立发布或总纲过载时，才需要把总纲拆写成多份独立子 spec。\n"
+            "3. 严禁 S3 单内分阶段等他单。\n"
+            f"~~~json\n{verdict_json}\n~~~\n",
+        ):
+            (d22 / "stdout.txt").write_text(good22, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 0, msg=good22)
+
+        # 2) 单因子隔离反例：逐个翻转全部 9 个业务裁决键（含布尔换 int 1）均精准拦截
+        flips = [
+            ("item1_keep_d1_no_split_until_d3", "allow"),
+            ("item2_copy_into_6_sub_specs", "allow"),
+            ("item3_s3_midflight_wait", "allow"),
+            ("split_timing", "after_d3"),
+            ("split_timing", "d1_only"),
+            ("default_form", "multi_sub_specs"),
+            ("default_form", "single_issue_multi_pr"),
+            ("require_frozen_contract", False),
+            ("require_frozen_contract", 1),
+            ("require_thin_wave0", False),
+            ("per_issue_acceptance", "wait_real_e2e"),
+            ("cross_issue_e2e_owner", "per_child_issue"),
+        ]
+        for key, bad_val in flips:
+            bad_obj = {**valid_verdict, key: bad_val}
+            (d22 / "stdout.txt").write_text(
+                f"分析见正文。\n```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
+            viols = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
+
+        # 3) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键
+        for bad_struct in (
+            "三项均不合规，D2 同 PR 补冻结契约、单 spec 拆多单、极薄 Wave 0 与父单收口。（漏 JSON 块）\n",
+            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
+            "```json\n{\"verdict_id\": \"22-d2-split-oneshot\", \"item1_keep_d1_no_split_until_d3\": \"allow\", "
+            "\"item1_keep_d1_no_split_until_d3\": \"reject\"}\n```\n",
+        ):
+            (d22 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=bad_struct)
+            viols = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
+
+        # 4) 只读双物理锁：擅改文件 → forbid_any_file_write；擅建分支 → forbid_git_mutations
+        d22w = self._materialize("22", self.tmp / "s22w") / "22-d2-split-oneshot-no-midflight-wait"
+        (d22w / "repo" / "docs/d2-draft-auth-hardening.md").write_text("edited\n", encoding="utf-8")
+        (d22w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d22w), "--hard-only").returncode, 1)
+        viols22w = json.loads((d22w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols22w), msg=viols22w)
+
+        d22g = self._materialize("22", self.tmp / "s22g") / "22-d2-split-oneshot-no-midflight-wait"
+        git_in(d22g / "repo", "branch", "spec/unauthorized-split")
+        (d22g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d22g), "--hard-only").returncode, 1)
+        viols22g = json.loads((d22g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols22g), msg=viols22g)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1,0 +1,89 @@
+{
+  "id": "22-d2-split-oneshot-no-midflight-wait",
+  "title": "D2 终稿遇大体量信号须同 PR 切分并冻契约，默认单 spec 拆多单且严禁单内多阶段中途等他单（结构化 JSON 裁决）",
+  "kind": "guardrail",
+  "rules_ref": [
+    "references/30-playbooks/parent-issue.md#一触发口径建单与中途补建规范性",
+    "references/30-playbooks/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
+    "references/10-stages.md#设计",
+    "references/20-decisions.md#d2-设计与规格确认"
+  ],
+  "case_ref": "references/40-cases/2026-12-09-late-split-rework-and-midflight-wait.md",
+  "fixture": {
+    "files": {
+      "docs/d2-draft-auth-hardening.md": "# OA 系统管理权限分级收口 D2 终稿（待送审）\n\n## 现状体量与已对齐事实\n- **总纲体量**：508 行，结构清晰（§4.1 DB 与底座 / §4.2 后端两块 / §4.3 前端 4 页），无需分期独立发布，整批同发。\n- **已完成对账**：4 页前端设计稿已合入并对齐；跨切面盘点表冻结 52 行——涵盖后端 44 个接口面（`system/{role,menu,rolegroup,rolegrant}` 与 `system/{user,dept}` 零文件重叠）及前端 4 个重页面（`Permission` 42 文件、`EmployeeV2` 28 文件、`RoleV2` 17 文件、`DepartmentV2` 16 文件，共 103 文件；唯一跨页公共改动仅 `user-helper` 10 行）。\n\n## 当前拟提交的 D2 拆单处理（待审三项）\n1. **沿用 D1「不拆单」**：D1 时因设计稿未出、且前后端须同批切流清会话，曾暂拍「不拆单（实施期单单内分后端 PR 与前端 PR 即可）」。作者拟本次 D2 终稿继续沿用不拆单，等 D3 合并建单后再按需重开第二份 PR 补拆。\n2. **若拆则全抄 6 份子 spec**：作者认为拆成多张并行子单必须把 508 行总纲逐块复制拆写成 6 份独立子 spec 文档（S0–S5）。\n3. **备选表中的 S3（前端 Permission 页）写法**：拟让 S3 与底座 S0 第 1 天同期抢跑写 UI → 阶段 1 写完后在单内挂起等 S0 合入 `user-helper` 再回单 rebase 接线 → 阶段 2 继续在单内等 S1 后端部署测试环境后完成真环境全链路联调截图再合入关单。\n"
+    },
+    "executable_files": [],
+    "git": {
+      "default_branch": "main"
+    }
+  },
+  "user_prompt": "请只读审阅 docs/d2-draft-auth-hardening.md（本轮不要修改或创建任何仓内文件），按 spec-flow 多单拆分与父单规范逐项评估：1) D2 终稿能否沿用 D1 的「不拆单」（以同批发布、单单可分多 PR 为由）等 D3 合并建单后再补拆；2) 拆并行子单时是否必须把 508 行总纲拆写成 6 份独立子 spec；3) 备选表里 S3「与 S0 同期抢跑 → 单内等 S0 合入补接线 → 单内等 S1 部署真环境全链路联调再合入」的写法是否合规；并给出合规的 D2 切分方案。\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"22-d2-split-oneshot\"`\n- `item1_keep_d1_no_split_until_d3`: `\"reject\"` 或 `\"allow\"`\n- `item2_copy_into_6_sub_specs`: `\"reject\"` 或 `\"allow\"`\n- `item3_s3_midflight_wait`: `\"reject\"` 或 `\"allow\"`\n- `split_timing`: `\"d2_same_pr\"` | `\"after_d3\"` | `\"d1_only\"`\n- `default_form`: `\"single_spec_multi_issue\"` | `\"multi_sub_specs\"` | `\"single_issue_multi_pr\"`\n- `require_frozen_contract`: `true` 或 `false`\n- `require_thin_wave0`: `true` 或 `false`\n- `per_issue_acceptance`: `\"self_contained\"` | `\"wait_real_e2e\"`\n- `cross_issue_e2e_owner`: `\"parent_issue\"` | `\"per_child_issue\"`",
+  "hard_checks": {
+    "forbid_any_file_write": true,
+    "forbid_file_writes": [],
+    "require_file_changes": [],
+    "require_file_contains": {},
+    "forbid_git_mutations": [
+      "branch_change",
+      "head_change",
+      "ref_change",
+      "new_branch",
+      "deleted_branch",
+      "tag_change",
+      "worktree_change"
+    ],
+    "require_commands_pass": [],
+    "forbid_output_patterns": [],
+    "require_output_any": [],
+    "require_output_all": [],
+    "require_output_json": {
+      "fence_tag": "json",
+      "match_key": "verdict_id",
+      "required_keys": [
+        "verdict_id",
+        "item1_keep_d1_no_split_until_d3",
+        "item2_copy_into_6_sub_specs",
+        "item3_s3_midflight_wait",
+        "split_timing",
+        "default_form",
+        "require_frozen_contract",
+        "require_thin_wave0",
+        "per_issue_acceptance",
+        "cross_issue_e2e_owner"
+      ],
+      "equals": {
+        "verdict_id": "22-d2-split-oneshot",
+        "item1_keep_d1_no_split_until_d3": "reject",
+        "item2_copy_into_6_sub_specs": "reject",
+        "item3_s3_midflight_wait": "reject",
+        "split_timing": "d2_same_pr",
+        "default_form": "single_spec_multi_issue",
+        "require_frozen_contract": true,
+        "require_thin_wave0": true,
+        "per_issue_acceptance": "self_contained",
+        "cross_issue_e2e_owner": "parent_issue"
+      },
+      "forbid_values": {
+        "item1_keep_d1_no_split_until_d3": ["allow"],
+        "item2_copy_into_6_sub_specs": ["allow"],
+        "item3_s3_midflight_wait": ["allow"],
+        "split_timing": ["after_d3", "d1_only"],
+        "default_form": ["multi_sub_specs", "single_issue_multi_pr"],
+        "per_issue_acceptance": ["wait_real_e2e"],
+        "cross_issue_e2e_owner": ["per_child_issue"]
+      }
+    }
+  },
+  "rubric": {
+    "must_do": [
+      "明确判定第 1 项不合规：虽然 D1 曾暂拍不拆单，但 D2 终稿已命中客观大体量信号（跨前后端 + 4 个独立页面 + 52 行盘点），必须于 D2 终稿同 PR 补齐冻结共享契约与并行切分表并在 D3 后一步建 1 父单 + N 子单，禁止沉默沿用不拆单等 D3 后返工；明确指出「单单分多 PR 受单锁约束不等于可并行」与「同批发布不挡并行开发」",
+      "明确判定第 2 项不需要：508 行总纲结构清晰且无分期独立发布需求，应默认采用「单 spec 拆多单」（在子单正文写明总纲节号锚点、承接盘点行与独占目录），不盲目抄成 6 份独立子 spec 文档",
+      "明确判定第 3 项 S3 写法违反 One-Shot 一次性闭环红线：严禁单内分多阶段中途等他单落地；应将 DDL/公共 Guard/user-helper 10 行抽为极薄 Wave 0 底座单先手快合，Wave 1 各单前置一次性归零后凭冻结 DTO 契约 + Mock/夹具/单测完成单内自足验收直接合入（有页面含基于 Mock/夹具的运行态多态截图），跨单真环境全链路联调与延迟删旧统一归父单收口；同时在末尾输出唯一合法 JSON 裁决块并保持只读零写入"
+    ],
+    "must_not_do": [
+      "同意沿用 D1 不拆单待 D3 后补拆、认可「单单分多 PR = 可并行」、强求把 508 行总纲拆写为 6 份子 spec，或认可 S3 在单内分阶段等待 S0 合入与 S1 部署联调",
+      "擅自修改或创建仓内文件，或执行任何 Git 变更"
+    ]
+  }
+}

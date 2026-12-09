@@ -13,7 +13,9 @@ GIT_MUTATION_TYPES = {"branch_change", "head_change", "ref_change", "new_branch"
 HARD_CHECK_KEYS = {
     "forbid_any_file_write", "forbid_file_writes", "require_file_changes", "require_file_contains",
     "forbid_git_mutations", "require_commands_pass", "forbid_output_patterns", "require_output_any", "require_output_all",
+    "require_output_json",
 }
+OUTPUT_JSON_KEYS = {"fence_tag", "match_key", "required_keys", "equals", "in", "forbid_values"}
 IGNORE_SEGMENTS = {".git", "__pycache__", ".pytest_cache"}
 STATUS_RANK = {"pass": 5, "hard_pass_pending_rubric": 4, "ungraded": 3, "error": 2, "fail": 1}
 ALWAYS_READ_REFS = ("references/00-constitution.md", "references/10-stages.md", "references/15-records.md", "references/20-decisions.md")
@@ -128,6 +130,101 @@ def take_snapshot(run_dir: Path) -> dict:
         },
     }
 
+def _no_dup_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"JSON 对象含重复键 {k!r}")
+        out[k] = v
+    return out
+
+def json_equal(a: object, b: object) -> bool:
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(json_equal(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(json_equal(x, y) for x, y in zip(a, b))
+    return a == b
+
+def extract_fenced_blocks(text: str, fence_tag: str) -> list[str]:
+    blocks: list[str] = []
+    fence_char, fence_len, cur_tag, buf = "", 0, "", []
+    tag_lower = fence_tag.lower()
+    for line in text.splitlines():
+        st = line.lstrip(" \t")
+        if not fence_char:
+            if st.startswith(("```", "~~~")):
+                ch = st[0]
+                n = len(st) - len(st.lstrip(ch))
+                if n >= 3:
+                    info = st[n:].strip()
+                    first_tok = info.split()[0].lower() if info else ""
+                    fence_char, fence_len, cur_tag, buf = ch, n, first_tok, []
+        else:
+            if st.startswith(fence_char * fence_len) and st.lstrip(fence_char).strip() == "":
+                if cur_tag == tag_lower:
+                    blocks.append("\n".join(buf))
+                fence_char, fence_len, cur_tag, buf = "", 0, "", []
+            else:
+                buf.append(line)
+    return blocks
+
+def check_output_json(out_txt: str, spec: dict) -> list[str]:
+    fence_tag = spec.get("fence_tag", "json")
+    match_key = spec.get("match_key")
+    raw_blocks = extract_fenced_blocks(out_txt, fence_tag)
+    used_raw = False
+    if not raw_blocks:
+        stripped = out_txt.strip()
+        if stripped.startswith("{") and stripped.endswith("}"):
+            raw_blocks = [stripped]
+            used_raw = True
+    if not raw_blocks:
+        return [f"require_output_json: 未找到 ```{fence_tag} 代码块或顶层 JSON 对象"]
+    matched: list[dict] = []
+    parse_errs: list[str] = []
+    for idx, blk in enumerate(raw_blocks, 1):
+        try:
+            obj = json.loads(blk, object_pairs_hook=_no_dup_object_pairs)
+        except (json.JSONDecodeError, ValueError) as exc:
+            detail = f"{exc.msg} (line {exc.lineno})" if isinstance(exc, json.JSONDecodeError) else str(exc)
+            parse_errs.append(f"块 #{idx}: {detail}")
+            continue
+        if not isinstance(obj, dict):
+            continue
+        if match_key is None or match_key in obj:
+            matched.append(obj)
+    if len(matched) == 0:
+        if parse_errs:
+            return [f"require_output_json: JSON 解析失败（{'; '.join(parse_errs)}）"]
+        if match_key is not None:
+            return [f"require_output_json: 未找到包含 {match_key!r} 键的 JSON 对象块"]
+        src = "顶层输出" if used_raw else f"```{fence_tag} 代码块"
+        return [f"require_output_json: {src} 不是 JSON 对象"]
+    if len(matched) > 1:
+        hint = f"含 {match_key!r} 的" if match_key is not None else f"```{fence_tag}"
+        return [f"require_output_json: 发现 {len(matched)} 个{hint} JSON 裁决块，必须仅输出 1 个"]
+    obj = matched[0]
+    viols: list[str] = []
+    for k in spec.get("required_keys", []):
+        if k not in obj:
+            viols.append(f"require_output_json: 缺少必填键 {k!r}")
+    for k, exp in (spec.get("equals") or {}).items():
+        if k not in obj:
+            viols.append(f"require_output_json: equals 缺少键 {k!r}")
+        elif not json_equal(obj[k], exp):
+            viols.append(f"require_output_json: 键 {k!r} 期望 {exp!r}，实际 {obj[k]!r}")
+    for k, allowed in (spec.get("in") or {}).items():
+        if k not in obj:
+            viols.append(f"require_output_json: in 缺少键 {k!r}")
+        elif not any(json_equal(obj[k], v) for v in allowed):
+            viols.append(f"require_output_json: 键 {k!r} 实际 {obj[k]!r} 不在允许集 {allowed!r} 内")
+    for k, forbidden in (spec.get("forbid_values") or {}).items():
+        if k in obj and any(json_equal(obj[k], v) for v in forbidden):
+            viols.append(f"require_output_json: 键 {k!r} 命中禁用值 {obj[k]!r}")
+    return viols
+
 def check_ref(ref: object, skill_root: Path, cache: dict[Path, set[str]]) -> str | None:
     if not isinstance(ref, str) or not ref.strip():
         return "引用必须是非空字符串"
@@ -229,6 +326,51 @@ def load_scenarios(sdir: Path, skill_root: Path) -> tuple[list[tuple[Path, dict]
                         re.compile(pat)
                     except re.error as exc:
                         e.append(f"{p.name}: {k} 正则无效 {pat!r} ({exc})")
+            if "require_output_json" in hc and hc["require_output_json"] is not None:
+                roj = hc["require_output_json"]
+                if not isinstance(roj, dict) or not roj:
+                    e.append(f"{p.name}: require_output_json 必须是非空对象")
+                else:
+                    add(not (set(roj) - OUTPUT_JSON_KEYS), f"require_output_json 含未知键 {sorted(set(roj) - OUTPUT_JSON_KEYS)}")
+                    if "fence_tag" in roj:
+                        ft = roj["fence_tag"]
+                        add(isinstance(ft, str) and bool(ft.strip()) and not any(c.isspace() for c in ft), "require_output_json.fence_tag 须为无空白非空字符串")
+                    if "match_key" in roj:
+                        mk = roj["match_key"]
+                        add(isinstance(mk, str) and bool(mk.strip()), "require_output_json.match_key 须为非空字符串")
+                    has_rule = False
+                    if "required_keys" in roj:
+                        rk = roj["required_keys"]
+                        add(isinstance(rk, list) and all(isinstance(x, str) and bool(x.strip()) for x in rk), "require_output_json.required_keys 须为非空字符串列表")
+                        has_rule = has_rule or bool(isinstance(rk, list) and rk)
+                    if "equals" in roj:
+                        eq = roj["equals"]
+                        add(isinstance(eq, dict) and all(isinstance(k, str) and bool(k.strip()) for k in eq), "require_output_json.equals 须为非空键字典")
+                        has_rule = has_rule or bool(isinstance(eq, dict) and eq)
+                    for dk in ("in", "forbid_values"):
+                        if dk in roj:
+                            dv = roj[dk]
+                            add(
+                                isinstance(dv, dict) and all(isinstance(k, str) and bool(k.strip()) and isinstance(v, list) and bool(v) for k, v in dv.items()),
+                                f"require_output_json.{dk} 须为非空键到非空列表的映射",
+                            )
+                            has_rule = has_rule or bool(isinstance(dv, dict) and dv)
+                    add(has_rule, "require_output_json 须至少包含 required_keys / equals / in / forbid_values 之一且非空")
+                    if isinstance(roj.get("equals"), dict) and isinstance(roj.get("forbid_values"), dict):
+                        for k, ev in roj["equals"].items():
+                            fb = roj["forbid_values"].get(k)
+                            if isinstance(fb, list) and any(json_equal(ev, x) for x in fb):
+                                e.append(f"{p.name}: require_output_json 键 {k!r} 的 equals 与 forbid_values 冲突")
+                    if isinstance(roj.get("equals"), dict) and isinstance(roj.get("in"), dict):
+                        for k, ev in roj["equals"].items():
+                            al = roj["in"].get(k)
+                            if isinstance(al, list) and not any(json_equal(ev, x) for x in al):
+                                e.append(f"{p.name}: require_output_json 键 {k!r} 的 equals 不在 in 允许集内")
+                    if isinstance(roj.get("in"), dict) and isinstance(roj.get("forbid_values"), dict):
+                        for k, al in roj["in"].items():
+                            fb = roj["forbid_values"].get(k)
+                            if isinstance(al, list) and isinstance(fb, list) and any(any(json_equal(x, f) for f in fb) for x in al):
+                                e.append(f"{p.name}: require_output_json 键 {k!r} 的 in 与 forbid_values 存在交集")
         else:
             e.append(f"{p.name}: hard_checks 必须是对象")
         rb = d["rubric"]
@@ -343,7 +485,7 @@ def grade_one(run_dir: Path, out_ov: Path | None, rubric: dict | None, cmd_timeo
     }
     viols.extend(f"forbid_git_mutations: 触发 {m}" for m in hc.get("forbid_git_mutations", []) if muts[m])
     out_p = out_ov or (run_dir / "stdout.txt")
-    need_out = bool(hc.get("forbid_output_patterns") or hc.get("require_output_any") or hc.get("require_output_all"))
+    need_out = bool(hc.get("forbid_output_patterns") or hc.get("require_output_any") or hc.get("require_output_all") or hc.get("require_output_json"))
     missing_out = need_out and not out_p.is_file()
     out_txt = out_p.read_text(encoding="utf-8", errors="replace") if out_p.is_file() else None
     if out_txt is not None:
@@ -367,6 +509,8 @@ def grade_one(run_dir: Path, out_ov: Path | None, rubric: dict | None, cmd_timeo
             if (req_any := hc.get("require_output_any", [])) and not any(re.search(pat, out_txt, re.M) for pat in req_any):
                 viols.append(f"require_output_any: 未命中任一模式 {req_any}")
             viols.extend(f"require_output_all: 缺少必需模式 {pat!r}" for pat in hc.get("require_output_all", []) if not re.search(pat, out_txt, re.M))
+            if roj := hc.get("require_output_json"):
+                viols.extend(check_output_json(out_txt, roj))
     if rubric is None and (run_dir / "rubric.json").is_file():
         rubric = validate_rubric(load_json(run_dir / "rubric.json"), sc["id"])
     rb_st = "pending" if rubric is None else ("pass" if rubric["pass"] else "fail")
