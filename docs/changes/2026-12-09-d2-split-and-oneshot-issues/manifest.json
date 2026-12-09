@@ -3,10 +3,18 @@
   "change": "2026-12-09-d2-split-and-oneshot-issues",
   "title": "确立两段式 D1→D2 拆分时机、默认单 spec 拆多单与严格 One-Shot 闭环，新增声明式 require_output_json 评测能力、Case 22 与结构化 Eval 22",
   "base": "1583732ffd91a2c01ae132d743b3802f63811458",
-  "head": "HEAD",
+  "head": "aae14e44023b385cf99ba22dba39bf08a0a8fedf",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "批准 A1/A2/A3 与计划卡；PR #211 R1 确认 D3 改旧补契约与替代关单禁提前归档、R3 选重画（关 #211 开新 PR #212 + run-eval.py 声明式 require_output_json）；PR #212 R1 重审、R1 全改 G1–G10、R2 轻审仅复核 10/10 闭合且 0 新增发现",
+    "timestamp": "2026-12-09",
+    "scope": "PR #212：两段式 D1→D2 拆分时机、默认单 spec 拆多单、D3 后未开工走 D3 改旧补契约与替代关单禁提前归档、严格 One-Shot 闭环（极薄 Wave 0 + 分层验收 + 6 列父单块 ②）、run-eval.py 声明式 require_output_json 引擎、Case 22、Eval 20/22 与确定性单测（不动 L0 铁律与 D0–D7 类型）",
+    "base": "1583732ffd91a2c01ae132d743b3802f63811458",
+    "head": "aae14e44023b385cf99ba22dba39bf08a0a8fedf",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/212#issuecomment-7544797277"
+  },
   "rules": [
     {
       "id": "R-001",
@@ -60,7 +68,7 @@
           "match": "拆/不拆决定进 D1",
           "reason": "2026-11-13 v2 B1 历史处置表冻结快照，仅作历史追溯非现行规则",
           "reviewer": "review-agent",
-          "review_ref": "PR #212 R1",
+          "review_ref": "PR #212 R1-R2",
           "count": 1
         }
       ]
@@ -105,7 +113,7 @@
     {
       "item": "旧 owner 仍现行：旧「拆/不拆」「全串行 D1 举证」「D1 定多单于 D3 合并后」、父单块 ② 旧 4 列名「可并行组/开工依赖/合入依赖/发布依赖」、Case 20 索引旧词与旧 21 计数是否已清理",
       "conclusion": "changed",
-      "evidence": "6 组 scans[] 在现行规则、导航、40-cases/INDEX.md、双语 README 与 evals/README.md 零违规残留（仅 docs/rebuild/inventory.md:30 历史快照按 PR #212 R1 审核 allow count=1 显式留存）；evals/scenarios/*.json 已另经 git grep 核实零残留并通过 run-eval.py --validate"
+      "evidence": "6 组 scans[] 在现行规则、导航、40-cases/INDEX.md、双语 README 与 evals/README.md 零违规残留（仅 docs/rebuild/inventory.md:30 历史快照按 PR #212 R1-R2 审核 allow count=1 显式留存）；evals/scenarios/*.json 已另经 git grep 核实零残留并通过 run-eval.py --validate"
     },
     {
       "item": "多 owner：两段拆分时机、默认单 spec 拆多单、One-Shot、极薄 Wave 0 与分层验收是否保持 parent-issue §一–§二唯一正文，无他处复述",
