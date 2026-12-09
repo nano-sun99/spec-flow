@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "change": "2026-12-09-d2-split-and-oneshot-issues",
-  "title": "确立两段式 D1→D2 拆分时机、默认单 spec 拆多单与严格 One-Shot 闭环（极薄 Wave 0 + 分层验收），补齐 Case 22 与 Eval 22",
+  "title": "确立两段式 D1→D2 拆分时机、默认单 spec 拆多单与严格 One-Shot 闭环（极薄 Wave 0 + 分层验收），对齐 D3 后改旧补拆与 Eval 20/22",
   "base": "1583732ffd91a2c01ae132d743b3802f63811458",
   "head": "HEAD",
   "classification": "replace",
@@ -14,7 +14,7 @@
       "files": [
         "references/30-playbooks/parent-issue.md"
       ],
-      "summary": "将多单拆法由 D1 单点硬判升级为两段式拆分时机（D1 三态初判 + D2 终稿前命中客观大体量信号强制体量复核与同 PR 冻结契约切分）、默认单 spec 拆多单与 D3 后轻量补契约兜底、严格 One-Shot 闭环（禁单内分多阶段等他单 + 极薄 Wave 0 底座快合 + Wave 1 自足验收直合 + 跨单真联调/延迟删旧归父单收口），并将全串行举证挂靠最终定切分闸口（D1 或 D2）",
+      "summary": "将多单拆法由 D1 单点硬判升级为两段式拆分时机（D1 三态初判 + D2 终稿前命中客观大体量信号自动体量复核，确属大体量同 PR 补冻结共享契约与并行切分表且免重走 D1，极小改动写明理由维持单单）、默认单 spec 拆多单、D3 后未开工前改旧补契约（走 D3 确认、刷新依据 SHA、经确认替代关闭原单禁提前归档）、严格 One-Shot 闭环（禁单内分多阶段等他单 + 极薄 Wave 0 底座快合 + Wave 1 自足验收含 ui-handoff 运行态多态截图直合 + 跨单联调/延迟删旧归父单收口），全串行举证挂靠最终定切分闸口（D1 或 D2）并升级父单块 ② 为 6 列",
       "disposition": "replace",
       "status": "done"
     },
@@ -23,9 +23,10 @@
       "type": "replace",
       "files": [
         "references/10-stages.md",
+        "references/15-records.md",
         "references/20-decisions.md"
       ],
-      "summary": "在必读层澄清/D1 改为三态拆分初态（不拆 / 拆子 spec / 待 D2 切分），并在设计/D2 增补体量复核、冻结共享契约与一次性闭环并行切分（含全串行举证）一跳硬检查指针，守住必读核与单文件预算",
+      "summary": "在必读层对齐两段式拆分与 D3 后补拆边界：澄清/D1 改为三态拆分初态（D2 复核定多单不退 D1）、设计/D2 增补体量复核与冻结契约切分（全串行举证）一跳硬检查指针；15-records §四.2 载体表登记「含 D3 后未开工追加契约/切分表走 D3 改旧」，§五明示未开工替代关单禁触发 spec 提前归档",
       "disposition": "replace",
       "status": "done"
     },
@@ -35,7 +36,7 @@
       "files": [
         "references/30-playbooks/new-spec.md"
       ],
-      "summary": "同步新需求走法的 D1 三态初判、D2 终稿同 PR 补冻结共享契约与切分表、默认单 spec 拆多单及 One-Shot 禁单内中途等他单提示（全指 parent-issue 唯一正文）",
+      "summary": "收敛 §二 为单一一跳指针，全量指向 parent-issue §一–§四唯一规范正文，消除条件复述并同步 D1/D2 走法与常见坑",
       "disposition": "replace",
       "status": "done"
     },
@@ -58,14 +59,25 @@
           "file": "docs/rebuild/inventory.md",
           "match": "拆/不拆决定进 D1",
           "reason": "2026-11-13 v2 B1 历史处置表冻结快照，仅作历史追溯非现行规则",
-          "reviewer": "user",
-          "review_ref": "review:2026-12-09-d2-split-and-oneshot-issues-draft",
+          "reviewer": "review-agent",
+          "review_ref": "PR #211 R1",
           "count": 1
         }
       ]
     },
     {
       "query": "全串行\\s*D1\\s*举证|D1 定多单于 D3 合并后"
+    },
+    {
+      "query": "可并行组|开工依赖|合入依赖|发布依赖"
+    },
+    {
+      "query": "可并行组|D1 评估多单拆分",
+      "scope": [
+        "references/40-cases/INDEX.md",
+        "evals/scenarios/"
+      ],
+      "scope_reason": "检查活跃案例索引 references/40-cases/INDEX.md 与 evals/scenarios/ 中已退役父单块 ② 旧列名「可并行组」及旧检索词「D1 评估多单拆分」是否已全部同步"
     },
     {
       "query": "21 条案例|21-case|21 cases",
@@ -87,24 +99,24 @@
   ],
   "semantic_checks": [
     {
-      "item": "同触发异行为：两段式拆分时机（D1 三态初判 → D2 终稿前自动体量复核）在 parent-issue §一、10-stages 澄清/设计、20-decisions D1/D2 与 new-spec §一–§二 之间口径是否一致",
+      "item": "同触发异行为：两段式拆分时机、D3 后改旧补拆与未开工替代关单免归档在 parent-issue §一–§二、10-stages、15-records §四.2/§五、20-decisions D1/D2 与 new-spec 之间口径是否一致",
       "conclusion": "changed",
-      "evidence": "parent-issue §一为唯一规范正文，10-stages、20-decisions D1/D2 与 new-spec 全部改为 D1 三态初态 + D2 终稿同 PR 冻结契约与切分指针，不再仅绑 D1"
+      "evidence": "parent-issue §一–§二为唯一规范正文（含小体量跨端维持单单出口与 ui-handoff §四运行态多态截图指针），15-records §四.2/§五对齐 D3 改旧与替代关单禁提前归档，10-stages/20-decisions/new-spec 一跳联动一致"
     },
     {
-      "item": "旧 owner 仍现行：旧「拆/不拆」二元早判、「全串行 D1 举证」单点口径、「D1 定多单于 D3 合并后」及旧 21 条案例/Eval 计数是否已清理",
+      "item": "旧 owner 仍现行：旧「拆/不拆」「全串行 D1 举证」「D1 定多单于 D3 合并后」、父单块 ② 旧 4 列名「可并行组/开工依赖/合入依赖/发布依赖」、Case 20 索引旧词与旧 21 计数是否已清理",
       "conclusion": "changed",
-      "evidence": "4 组 scans[] 在现行规则、导航、双语 README 与 evals/README.md 零残留（仅 docs/rebuild/inventory.md:30 历史快照按 allow count=1 显式留存）"
+      "evidence": "6 组 scans[] 在现行规则、导航、40-cases/INDEX.md、evals/scenarios/、双语 README 与 evals/README.md 零违规残留（仅 docs/rebuild/inventory.md:30 历史快照按 PR #211 R1 审核 allow count=1 显式留存）"
     },
     {
-      "item": "多 owner：两段拆分时机、默认单 spec 拆多单、One-Shot 禁单内中途等他单、极薄 Wave 0 与分层验收是否保持 parent-issue §一–§二唯一正文，无他处复述",
+      "item": "多 owner：两段拆分时机、默认单 spec 拆多单、One-Shot、极薄 Wave 0 与分层验收是否保持 parent-issue §一–§二唯一正文，无他处复述",
       "conclusion": "match",
-      "evidence": "唯一规范正文位于 references/30-playbooks/parent-issue.md §一–§二，10-stages / 20-decisions / new-spec 仅保留一跳硬检查指针"
+      "evidence": "唯一规范正文位于 references/30-playbooks/parent-issue.md §一–§二，new-spec.md §二已收敛为单一一跳指针，10-stages/15-records/20-decisions 仅保留各自载体与闸口指针"
     },
     {
-      "item": "验收、范围与默认一致：L0 铁律、D0–D7 类型与既有不审不改不合默认、Eval 20 并行拆分与新增 Eval 22 / 单测是否保持一致且无冲突",
-      "conclusion": "match",
-      "evidence": "00-constitution.md 零改动，D0–D7 类型与既有默认不变，Eval 20（三类就绪禁混同）与 Eval 22（D2 同 PR 切分 + 单 spec 拆多单 + One-Shot 闭环）协同互补且全套校验通过"
+      "item": "验收、范围与默认一致：L0 铁律、D0–D7 类型与既有不审不改不合默认、Eval 20 对齐及新增 Eval 22 / 单测是否保持一致且无冲突",
+      "conclusion": "changed",
+      "evidence": "00-constitution.md 零改动，D0–D7 类型与既有默认不变；Eval 20 已补 D2 rules_ref 并对齐父单块 ② 现行 6 列 rubric，Eval 22 正则已完成假阴/假阳加固并补齐全单因子与双物理锁单测（不重跑 Eval 1–21 模型基线）"
     },
     {
       "item": "权限与载体错配：Case 22 是否仅叙述提议不作授权，历史归档与无关 worktree 是否零改动",
@@ -114,11 +126,11 @@
   ],
   "rebuild": {
     "triggered": true,
-    "reason": "将多单拆分由 D1 单点硬判重构为 D1 三态初判 + D2 终稿客观体量复核两段机制，明确默认单 spec 拆多单、D3 后轻量补契约兜底与严格 One-Shot 闭环（极薄 Wave 0 底座快合 + Wave 1 单内自足验收 + 跨单联调归父单收口）",
+    "reason": "将多单拆分由 D1 单点硬判重构为 D1 三态初判 + D2 终稿客观体量复核两段机制，明确默认单 spec 拆多单、D3 后改旧补契约与替代关单免归档边界、严格 One-Shot 闭环（极薄 Wave 0 底座快合 + Wave 1 单内自足验收含 ui-handoff 多态截图 + 跨单联调归父单收口）并升级父单块 ② 为 6 列",
     "old_behaviors": [
       "10-stages / 20-decisions D1 / new-spec / parent-issue 将拆不拆与完整并行波次、全串行举证单点硬绑在信息未齐的 D1，D2 送审前缺少客观体量复核门",
-      "parent-issue 未明确「默认单 spec 拆多单、克制拆多份子 spec」「单单分多 PR 受单锁约束不等于可并行」及 D3 后未开工前轻量补契约兜底",
-      "parent-issue 未禁止单内分多阶段中途等他单，未区分极薄 Wave 0 底座快合、Wave 1 单内自足验收与父单跨单真环境联调收口"
+      "parent-issue 未明确「默认单 spec 拆多单、克制拆多份子 spec」「单单分多 PR 受单锁约束不等于可并行」及 D3 后未开工前走 D3 改旧补契约与替代关单禁提前归档",
+      "parent-issue 未禁止单内分多阶段中途等他单，未区分极薄 Wave 0 底座快合、Wave 1 单内自足验收（含 ui-handoff 运行态多态截图）与父单跨单真环境联调收口，且父单块 ② 仅含旧 4 列"
     ]
   }
 }
