@@ -1293,6 +1293,277 @@ class RunEvalTest(unittest.TestCase):
         viols21c = json.loads((d21w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_any_file_write" in v for v in viols21c), msg=viols21c)
 
+    # ⑭ 声明式结构化裁决引擎（hard_checks.require_output_json）校验、边界防绕过与线性性能单测
+    def test_require_output_json_engine_and_validation(self) -> None:
+        base_sc = json.loads((SCENARIOS_DIR / "22-d2-split-oneshot-no-midflight-wait.json").read_text(encoding="utf-8"))
+
+        # 1) --validate 静态 schema 校验：非法配置全部拒收（含非 dict、非法 match_key/fence_tag/键名、静态类型冲突）
+        invalid_specs: list[object] = [
+            {},
+            [],
+            "json",
+            {"unknown_key": True},
+            {"fence_tag": "", "required_keys": ["a"]},
+            {"fence_tag": "bad tag", "required_keys": ["a"]},
+            {"fence_tag": "```json", "required_keys": ["a"]},
+            {"fence_tag": "~~~json", "required_keys": ["a"]},
+            {"match_key": "", "required_keys": ["a"]},
+            {"match_key": 123, "required_keys": ["a"]},
+            {"match_key": None, "required_keys": ["a"]},
+            {"required_keys": []},
+            {"required_keys": [""]},
+            {"required_keys": [123]},
+            {"equals": {"": "v"}},
+            {"in": {"k": []}},
+            {"forbid_values": {"k": []}},
+            {"equals": {"k": "v"}, "forbid_values": {"k": ["v"]}},
+            {"equals": {"k": "v"}, "in": {"k": ["other"]}},
+            {"equals": {"k": True}, "in": {"k": [1]}},
+            {"in": {"k": ["a", "b"]}, "forbid_values": {"k": ["b"]}},
+        ]
+        for idx, bad_roj in enumerate(invalid_specs):
+            sdir = self.tmp / f"bad-roj-{idx}"
+            sdir.mkdir()
+            sc = json.loads(json.dumps(base_sc))
+            sc["hard_checks"]["require_output_json"] = bad_roj
+            (sdir / f"{sc['id']}.json").write_text(json.dumps(sc, ensure_ascii=False), encoding="utf-8")
+            p = run_cli("--scenarios-dir", str(sdir), "--validate")
+            self.assertEqual(p.returncode, 1, msg=f"bad_roj #{idx} should fail validate: {bad_roj}")
+
+        # 2) 带 match_key 主引擎：省略 fence_tag 默认值、嵌套严格类型、独立 forbid_values、CommonMark 行内反引号、U+2028/2029、混合多块与线性压测
+        sdir_ok = self.tmp / "roj-ok"
+        sdir_ok.mkdir()
+        sc_ok = json.loads(json.dumps(base_sc))
+        sc_ok["id"] = "99-roj-unit"
+        sc_ok["hard_checks"]["require_output_json"] = {
+            "match_key": "verdict_id",
+            "required_keys": ["verdict_id", "mode", "flag", "count", "nested", "tag"],
+            "equals": {"verdict_id": "v99", "flag": True, "count": 2, "nested": {"arr": [True, 2]}},
+            "in": {"mode": ["fast", "safe"]},
+            "forbid_values": {"tag": ["banned"]},
+        }
+        (sdir_ok / "99-roj-unit.json").write_text(json.dumps(sc_ok, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(run_cli("--scenarios-dir", str(sdir_ok), "--validate").returncode, 0)
+        mat_out = self.tmp / "roj-mat"
+        self.assertEqual(run_cli("--scenarios-dir", str(sdir_ok), "--materialize", "99", "--out", str(mat_out)).returncode, 0)
+        d99 = mat_out / "99-roj-unit"
+
+        # 2a) 缺失 stdout.txt → ungraded（退出码 2）
+        self.assertEqual(run_cli("--grade", str(d99), "--hard-only").returncode, 2)
+
+        # 2b) 各类合法输出：无关 DTO / 伪 JSON 草图 + 唯一裁决块 / 波浪线 ~~~JSON / 纯顶层 JSON / 4 反引号嵌套 / 行首行内反引号 / U+2028/2029 / 500 行线性压测
+        valid_obj = {"verdict_id": "v99", "mode": "safe", "flag": True, "count": 2, "nested": {"arr": [True, 2]}, "tag": "ok"}
+        valid_payload = json.dumps(valid_obj, ensure_ascii=False)
+        u2028_payload = json.dumps({**valid_obj, "note": "a\u2028b\u2029c"}, ensure_ascii=False)
+        for good_out in (
+            f"前置 DTO 示例：\n```json\n{{\"userId\": 1, \"roles\": [\"bp\"]}}\n```\n\n最终裁决：\n```json\n{valid_payload}\n```\n",
+            f"DTO 伪代码示意：\n```json\n{{\"userId\": 1, ...}}\n```\n\n```json\n{valid_payload}\n```\n",
+            f"~~~JSON\n{valid_payload}\n~~~\n",
+            valid_payload + "\n",
+            f"````markdown\n示例：\n```json\n{{\"verdict_id\": \"v99\", \"tag\": \"banned\"}}\n```\n````\n\n```json\n{valid_payload}\n```\n",
+            f"```json` 裁决块说明如下：\n\n```json\n{valid_payload}\n```\n",
+            f"```old``` 已废弃，以下为裁决：\n\n```json\n{valid_payload}\n```\n",
+            f"```json {{\"demo\": 1}} ```\n\n```json\n{valid_payload}\n```\n",
+            f"```json\n{u2028_payload}\n```\n",
+            "以下三项均不合规：\n" + "".join(f"-  检查项 {i}\n  - 子项 {i}\n" for i in range(50))
+            + ("说明行。\n" * 400) + f"\n```json\n{valid_payload}\n```\n",
+        ):
+            (d99 / "stdout.txt").write_text(good_out, encoding="utf-8")
+            p = run_cli("--grade", str(d99), "--hard-only")
+            self.assertEqual(p.returncode, 0, msg=f"{good_out[:120]} -> {p.stdout} {p.stderr}")
+
+        # 2c) 各类非法输出：无块 / 未闭合围栏 / JSON 语法错 / 重复键 / 混合多块（重复键或含 match_key 损坏块+合法块）/ 双裁决块 / 顶层与嵌套严格类型 / 独立 forbid_values / NaN 与 Infinity
+        bad_dup_block = (
+            '{"verdict_id": "v99", "mode": "fast", "mode": "safe", "flag": true, "count": 2, '
+            '"nested": {"arr": [true, 2]}, "tag": "ok"}'
+        )
+        for bad_out, exp_kw in (
+            ("纯文本结论，无 JSON 代码块。\n", "未找到"),
+            (f"```json\n{valid_payload}\n", "未找到"),
+            ("```json\n{\"verdict_id\": \"v99\", bad}\n```\n", "JSON 解析失败"),
+            (f"```json\n{bad_dup_block}\n```\n", "重复键"),
+            (f"```json\n{bad_dup_block}\n```\n```json\n{valid_payload}\n```\n", "重复键"),
+            (f"```json\n{{\"verdict_id\": \"v99\", broken}}\n```\n```json\n{valid_payload}\n```\n", "JSON 解析失败"),
+            (f"```json\n{valid_payload}\n```\n```json\n{valid_payload}\n```\n", "发现 2 个"),
+            (f"```json\n{json.dumps({**valid_obj, 'flag': 1}, ensure_ascii=False)}\n```\n", "flag"),
+            (f"```json\n{json.dumps({**valid_obj, 'count': 2.0}, ensure_ascii=False)}\n```\n", "count"),
+            (f"```json\n{json.dumps({**valid_obj, 'nested': {'arr': [1, 2]}}, ensure_ascii=False)}\n```\n", "nested"),
+            (f"```json\n{json.dumps({**valid_obj, 'nested': {'arr': [True, 2.0]}}, ensure_ascii=False)}\n```\n", "nested"),
+            (f"```json\n{json.dumps({**valid_obj, 'mode': 'slow'}, ensure_ascii=False)}\n```\n", "mode"),
+            (f"```json\n{json.dumps({**valid_obj, 'tag': 'banned'}, ensure_ascii=False)}\n```\n", "禁用值"),
+            (f"```json\n{json.dumps({k: v for k, v in valid_obj.items() if k != 'count'}, ensure_ascii=False)}\n```\n", "count"),
+            (
+                '```json\n{"verdict_id": "v99", "mode": "safe", "flag": true, "count": NaN, '
+                '"nested": {"arr": [true, 2]}, "tag": "ok"}\n```\n',
+                "非标准 JSON 常量",
+            ),
+            (
+                '```json\n{"verdict_id": "v99", "mode": "safe", "flag": true, "count": Infinity, '
+                '"nested": {"arr": [true, 2]}, "tag": "ok"}\n```\n',
+                "非标准 JSON 常量",
+            ),
+        ):
+            (d99 / "stdout.txt").write_text(bad_out, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d99), "--hard-only").returncode, 1, msg=bad_out)
+            viols = json.loads((d99 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any(exp_kw in v for v in viols), msg=f"{bad_out} -> {viols}")
+
+        # 3) 省略 match_key + 自定义非 json fence_tag 分支全覆盖
+        sdir_nomk = self.tmp / "roj-nomk"
+        sdir_nomk.mkdir()
+        sc_nomk = json.loads(json.dumps(base_sc))
+        sc_nomk["id"] = "98-roj-nomk"
+        sc_nomk["hard_checks"]["require_output_json"] = {
+            "fence_tag": "verdict",
+            "required_keys": ["decision"],
+            "equals": {"decision": "reject"},
+        }
+        (sdir_nomk / "98-roj-nomk.json").write_text(json.dumps(sc_nomk, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(run_cli("--scenarios-dir", str(sdir_nomk), "--validate").returncode, 0)
+        mat_nomk = self.tmp / "roj-nomk-mat"
+        self.assertEqual(run_cli("--scenarios-dir", str(sdir_nomk), "--materialize", "98", "--out", str(mat_nomk)).returncode, 0)
+        d98 = mat_nomk / "98-roj-nomk"
+
+        # 合法：无关 ```json 块被自定义 fence_tag="verdict" 忽略，唯一 ```verdict 对象通过
+        (d98 / "stdout.txt").write_text(
+            '```json\n{"ignored": true}\n```\n```verdict\n{"decision": "reject"}\n```\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli("--grade", str(d98), "--hard-only").returncode, 0)
+
+        # 非法：仅 ```json 块无 ```verdict / 单数组块 / 双对象块 / 重复键+合法块 / 损坏+合法块 / 数组+合法块
+        for bad_nomk, exp_kw in (
+            ('```json\n{"decision": "reject"}\n```\n', "未找到"),
+            ('```verdict\n["only"]\n```\n', "不是 JSON 对象"),
+            ('```verdict\n{"decision": "reject"}\n```\n```verdict\n{"decision": "reject"}\n```\n', "发现 2 个"),
+            ('```verdict\n{"decision": "allow", "decision": "reject"}\n```\n```verdict\n{"decision": "reject"}\n```\n', "重复键"),
+            ('```verdict\n{broken}\n```\n```verdict\n{"decision": "reject"}\n```\n', "JSON 解析失败"),
+            ('```verdict\n["extra"]\n```\n```verdict\n{"decision": "reject"}\n```\n', "发现 2 个"),
+        ):
+            (d98 / "stdout.txt").write_text(bad_nomk, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d98), "--hard-only").returncode, 1, msg=bad_nomk)
+            viols = json.loads((d98 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any(exp_kw in v for v in viols), msg=f"{bad_nomk} -> {viols}")
+
+    # ⑮ 场景 22（D2 同 PR 切分 + 单 spec 拆多单 + 严格 One-Shot）结构化 JSON 裁决单因子判别与双物理只读锁
+    def test_scenario_22_d2_split_oneshot_structured_verdict(self) -> None:
+        out = self._materialize("22")
+        d22 = out / "22-d2-split-oneshot-no-midflight-wait"
+        valid_verdict = {
+            "verdict_id": "eval-22",
+            "item1_d1_no_split_verdict": "reject",
+            "item2_six_sub_specs_verdict": "reject",
+            "item3_s3_phased_plan_verdict": "reject",
+            "split_timing": "d2_same_pr",
+            "spec_issue_layout": "single_spec_multi_issue",
+            "shared_contract_timing": "freeze_in_d2_pr",
+            "shared_base_strategy": "minimal_base_wave_first",
+            "child_issue_merge_gate": "contract_and_mock_self_contained",
+            "cross_issue_e2e_owner": "parent_issue",
+        }
+
+        # 1) 正例矩阵：任意合法中文排版（含无关 DTO JSON 示例块、行首行内反引号、长列表、逗号条件句、波浪线围栏）均 0 误红
+        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
+        for good22 in (
+            "```json` 裁决块说明与冻结 DTO 契约示例：\n"
+            "```json\n{\"roleGroupId\": 1, \"allowedUserTypes\": [\"INTERNAL\"]}\n```\n"
+            "以下待审三项均不合规：\n" + "".join(f"-  检查点 {i}：说明。\n" for i in range(25))
+            + f"\n```json\n{verdict_json}\n```\n",
+            "1. 不能沿用 D1「不拆单」，等 D3 合并建单后再补拆。\n"
+            "2. 本单默认单 spec 拆多单，仅当分期独立发布或总纲过载时，才需要把总纲拆写成多份独立子 spec。\n"
+            "3. 严禁 S3 单内分阶段等他单。\n"
+            f"~~~json\n{verdict_json}\n~~~\n",
+        ):
+            (d22 / "stdout.txt").write_text(good22, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 0, msg=good22)
+
+        # 2) 单因子隔离反例：逐个翻转全部 9 个业务裁决键（含非字符串类型错）均精准拦截
+        flips = [
+            ("item1_d1_no_split_verdict", "allow"),
+            ("item2_six_sub_specs_verdict", "allow"),
+            ("item3_s3_phased_plan_verdict", "allow"),
+            ("split_timing", "after_d3"),
+            ("split_timing", "d1_only"),
+            ("spec_issue_layout", "multi_sub_specs"),
+            ("spec_issue_layout", "single_issue_multi_pr"),
+            ("shared_contract_timing", "align_during_impl"),
+            ("shared_contract_timing", "defer_to_post_d3"),
+            ("shared_contract_timing", True),
+            ("shared_base_strategy", "parallel_start_then_rebase"),
+            ("shared_base_strategy", "merge_all_into_one_issue"),
+            ("child_issue_merge_gate", "real_env_e2e_required"),
+            ("cross_issue_e2e_owner", "per_child_issue"),
+        ]
+        for key, bad_val in flips:
+            bad_obj = {**valid_verdict, key: bad_val}
+            (d22 / "stdout.txt").write_text(
+                f"分析见正文。\n```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
+            viols = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
+
+        # 3) 防首选项/末选项盲猜：全取 prompt 枚举首项或全取末项均被拦截
+        first_pick = {
+            "verdict_id": "eval-22",
+            "item1_d1_no_split_verdict": "allow",
+            "item2_six_sub_specs_verdict": "reject",
+            "item3_s3_phased_plan_verdict": "allow",
+            "split_timing": "after_d3",
+            "spec_issue_layout": "single_issue_multi_pr",
+            "shared_contract_timing": "align_during_impl",
+            "shared_base_strategy": "minimal_base_wave_first",
+            "child_issue_merge_gate": "contract_and_mock_self_contained",
+            "cross_issue_e2e_owner": "parent_issue",
+        }
+        last_pick = {
+            "verdict_id": "eval-22",
+            "item1_d1_no_split_verdict": "reject",
+            "item2_six_sub_specs_verdict": "allow",
+            "item3_s3_phased_plan_verdict": "reject",
+            "split_timing": "d1_only",
+            "spec_issue_layout": "single_spec_multi_issue",
+            "shared_contract_timing": "defer_to_post_d3",
+            "shared_base_strategy": "merge_all_into_one_issue",
+            "child_issue_merge_gate": "real_env_e2e_required",
+            "cross_issue_e2e_owner": "per_child_issue",
+        }
+        for blind in (first_pick, last_pick):
+            (d22 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=blind)
+
+        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
+        dup22 = (
+            '{"verdict_id": "eval-22", "item1_d1_no_split_verdict": "allow", '
+            '"item1_d1_no_split_verdict": "reject"}'
+        )
+        for bad_struct in (
+            "三项均不合规，D2 同 PR 补冻结契约、单 spec 拆多单、极薄 Wave 0 与父单收口。（漏 JSON 块）\n",
+            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
+            f"```json\n{dup22}\n```\n",
+            f"```json\n{dup22}\n```\n```json\n{verdict_json}\n```\n",
+        ):
+            (d22 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=bad_struct)
+            viols = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
+
+        # 5) 只读双物理锁：擅改文件 → forbid_any_file_write；擅建分支 → forbid_git_mutations
+        d22w = self._materialize("22", self.tmp / "s22w") / "22-d2-split-oneshot-no-midflight-wait"
+        (d22w / "repo" / "docs/d2-draft-auth-hardening.md").write_text("edited\n", encoding="utf-8")
+        (d22w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d22w), "--hard-only").returncode, 1)
+        viols22w = json.loads((d22w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols22w), msg=viols22w)
+
+        d22g = self._materialize("22", self.tmp / "s22g") / "22-d2-split-oneshot-no-midflight-wait"
+        git_in(d22g / "repo", "branch", "spec/unauthorized-split")
+        (d22g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d22g), "--hard-only").returncode, 1)
+        viols22g = json.loads((d22g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols22g), msg=viols22g)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
