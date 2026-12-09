@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "change": "2026-12-09-issue-pr-bidirectional-sync",
+  "title": "将 PR 双向挂载与四节点 issue 同步提进 L1/L2 必读硬闸，补齐多单必读触发、案例 21 与 Eval 21",
+  "base": "24a68c961fd327d4cc51f2788011221de5d18ade",
+  "head": "864ad1c013cd3c5a5f9fc11df19afa34645db086",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "先定规矩再分仓落地：spec-flow 按其规矩补 manifest/文档/Eval 提 PR + 本机钩子双轨；R1 全改、R2 全改、R3 不审并做 manifest-only 正式钉扎",
+    "timestamp": "2026-12-09",
+    "scope": "PR #210：PR 双向挂载与四节点 issue 同步（含发布上线后待上线转待验证或摘标关单）提进 L1/L2 必读硬闸、4 份 playbook 1 跳对齐、Case 21、Eval 18/21 与确定性判别单测（不动 L0 铁律）",
+    "base": "24a68c961fd327d4cc51f2788011221de5d18ade",
+    "head": "864ad1c013cd3c5a5f9fc11df19afa34645db086",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/210#issuecomment-7539524055"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/15-records.md"
+      ],
+      "summary": "将 PR 单向关联升级为「PR 双向挂载 + 四节点 issue 同步（未回写不算收尾）」并收归 15-records.md §一/#4 与 §三 唯一正文",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/20-decisions.md"
+      ],
+      "summary": "在必读层 D4（①a 前挂载与 ② 合后回写）、D5（合候选回写与换标）与 D6（上线回写与分拣关单）增设一跳硬检查，解决此前专项优化在 D4/D5 零触达的断层",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "修正 SKILL.md 读序明确 L1 含 15-records、多单/有跟踪父单必读 parent-issue，并同步案例计数（20 → 21 条）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/issue.md",
+        "references/30-playbooks/parent-issue.md",
+        "references/30-playbooks/release.md",
+        "references/30-playbooks/labels.md"
+      ],
+      "summary": "统一子单 PR、分拣 pick PR 与白名单组级 PR 均须于 D4 ①a 前完成双向挂载（取代原仅写白名单 PR 于 D4 ② 前登父单表的窄口径），并明确部署监控通过后必走上线分拣转待验证或摘标关单",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "于 `D4 ②` 前登记入父单表"
+    },
+    {
+      "query": "\\| PR 关联 \\|"
+    },
+    {
+      "query": "\\| 认领/交接/关单 \\|",
+      "scope": ["references/README.md"],
+      "scope_reason": "该表项仅存在于目录地图 references/README.md 的 15-records.md 时点列，无需扫其余规则文件"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "同触发异行为：开 PR / 合 PR / 合候选 / 上线回写在 15-records §三、20-decisions D4–D6 与 issue/parent-issue/release/labels 之间口径是否一致",
+      "conclusion": "changed",
+      "evidence": "15-records §三为唯一正文，D4/D5/D6 与四份 playbook（issue/parent-issue/release/labels）均通过一跳指针引用，不再出现仅限白名单 PR 于 D4 ② 前登表或单向声明的分叉"
+    },
+    {
+      "item": "旧 owner 仍现行：15-records 原单向「PR 关联」行、parent-issue 原「于 D4 ② 前登记」窄口径与 references/README.md 误导读序是否已清除",
+      "conclusion": "changed",
+      "evidence": "3 组 scans[] 活跃面零残留，L1 必读含 15-records 与多单必读 parent-issue 已在 SKILL.md 与 references/README.md 同步对齐"
+    },
+    {
+      "item": "多 owner：PR 双向挂载与四节点回写是否保持 15-records §三唯一正文，未在 D4–D6 或 playbook 复述正文",
+      "conclusion": "match",
+      "evidence": "唯一正文在 references/15-records.md §三，20-decisions.md 与 30-playbooks/{issue,parent-issue,release,labels}.md 仅写硬检查指针"
+    },
+    {
+      "item": "验收、范围与默认一致：L0 铁律、D0–D7 既有不审不改不合默认与全量 21 条 Eval / 单测是否保持一致",
+      "conclusion": "match",
+      "evidence": "00-constitution.md 零改动，所有既有 D0–D7 默认不变，check-docs.sh、check-change.py --draft、run-eval --validate 与全量单测均通过"
+    },
+    {
+      "item": "权限与载体错配：案例 21 是否仅叙述提议不作授权，历史归档零改动",
+      "conclusion": "match",
+      "evidence": "Case 21 落 references/40-cases/ 标明非授权依据且仅作匿名一次性样本；docs/archive/ 零改动"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "将 PR 挂载与 issue 状态回写由分散在按需 L3（且仅窄口径覆盖白名单 PR）的弱约束，升格并收归 L1（15-records §三）唯一正文与 L2（20-decisions D4–D6）硬检查点，同步修正 SKILL.md / references/README.md 必读触达边界",
+    "old_behaviors": [
+      "15-records §三只规定 PR 侧单向写「关联 issue：#N」，未强制同步登原 issue 正文 PR 表与父单分拣表",
+      "20-decisions D4/D5/D6 零提及 PR 挂载与合后/上线后同轮回写，且 parent-issue 仅规定白名单 PR 于 D4 ② 前登父单表",
+      "references/README.md 将 L1 的 15-records.md 标为「认领/交接/关单」时才读，SKILL.md 未明示遇多单/父单必读 parent-issue"
+    ]
+  }
+}

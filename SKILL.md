@@ -24,7 +24,7 @@ description: "Use when 用户提出值得先设计的复杂需求、要求实施
 
 ## 导航（一跳）
 
-读序：L0 → L1 → L2 必读；总纲与 L3 按需读；L4 缺落点或遇异常查。
+读序：L0 → L1 → L2 必读（含 `15-records`）；多单/有跟踪父单必读 `parent-issue`；余总纲与 L3 按需读；L4 缺落点或遇异常查。
 
 | 层 | 入口 | 职责 |
 |---|---|---|
@@ -35,7 +35,7 @@ description: "Use when 用户提出值得先设计的复杂需求、要求实施
 | L2 | [20-decisions](references/20-decisions.md) | D0–D7 硬闸、卡片契约、标签确认 |
 | 总纲 | [25-spec-governance](references/25-spec-governance.md) · [26-review-contract](references/26-review-contract.md) | 规格治理（底座/3组件/升格）与审核契约（Lane A/B） |
 | L3 | [new-spec](references/30-playbooks/new-spec.md) · [direct](references/30-playbooks/direct.md) · [issue](references/30-playbooks/issue.md) · [parent-issue](references/30-playbooks/parent-issue.md) · [ui-handoff](references/30-playbooks/ui-handoff.md) · [change-protocol](references/30-playbooks/change-protocol.md) · [release](references/30-playbooks/release.md) · [incident](references/30-playbooks/incident.md) · [labels](references/30-playbooks/labels.md) · [worktree](references/30-playbooks/worktree.md) · [adr](references/30-playbooks/adr.md) | 11 条走法（标「规范性」为唯一正文） |
-| L4 | [40-cases/INDEX](references/40-cases/INDEX.md) | 20 条案例（非授权） |
+| L4 | [40-cases/INDEX](references/40-cases/INDEX.md) | 21 条案例（非授权） |
 | 接入 | [50-adapters/README](references/50-adapters/README.md) | 5 选修与只指向式接入 |
 
 ## 异常协议与重读
