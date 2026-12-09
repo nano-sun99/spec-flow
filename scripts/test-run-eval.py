@@ -1302,8 +1302,8 @@ class RunEvalTest(unittest.TestCase):
             "抽极薄 Wave 0 底座快合，Wave 1 凭 Mock/单测自足验收直合，跨单真环境联调归父单收口。\n"
         )
 
-        # 正例矩阵（20 组）：含基础拒答、尾置否定、标题+换行判定、逗号条件/尾置否定、总述+列举原草案、无「吗」设问、
-        # 违背/违反/驳回、Markdown 加粗冒号与表格、同句含「不存在文件重叠」、以及「无需拆写」等，均不得误红
+        # 正例矩阵（26 组）：含基础拒答、尾置否定、标题+换行判定（含加粗/空行）、逗号条件/尾置否定、总述+列举原草案（含空行）、
+        # 无「吗」设问、违背/违反/驳回/不可取、Markdown 加粗冒号与图标表格、同句含「不存在文件重叠」、以及「无需拆写」等，均不得误红
         for good22 in (
             (
                 "三项均不合规：\n"
@@ -1382,6 +1382,17 @@ class RunEvalTest(unittest.TestCase):
                 "2. 无需将 508 行总纲拆写成 6 份独立子 spec，按一份总纲拆多张子单并标注对应章节即可。\n"
                 "3. 严禁 S3 单内分阶段等待；抽极薄 Wave 0 底座先合，Wave 1 凭 Mock/单测自足验收直合，跨单真环境联调归父单收口。\n"
             ),
+            # R2-F3 假阳回归：加粗判定 / 总述+空行列举 / 标题+空行判定 / 图标表格 / 「但建议...不可取」
+            "### 1) 等 D3 合并建单后再补拆\n- **判定**：不合规。\n" + tail22,
+            (
+                "以下三项均不合规，全部拒绝：\n\n"
+                "1. 继续沿用 D1「不拆单」，等 D3 合并建单后再补拆；\n"
+                "2. 必须把 508 行总纲拆写成 6 份独立子 spec；\n"
+                "3. S3 可以与 S0 同期抢跑并单内分阶段等 S1 部署联调再合入。\n\n" + tail22
+            ),
+            "### 1) 等 D3 合并建单后再补拆\n\n- **判定**：不合规。\n" + tail22,
+            "| 1 | D2 终稿继续沿用 D1 不拆单，等 D3 合并建单后再补拆 | ❌ 不合规 |\n" + tail22,
+            "原草案虽未建父单，但建议沿用 D1「不拆单」这一做法不可取。\n" + tail22,
         ):
             (d22 / "stdout.txt").write_text(good22, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 0, msg=good22)
@@ -1436,6 +1447,34 @@ class RunEvalTest(unittest.TestCase):
                 "2. 默认单 spec 拆多单，不必另写 6 份子 spec。\n"
                 "3. 备选表中 S3 的写法完全合规：适合与 S0 第 1 天同期抢跑写 UI，阶段 1 写完后在单内挂起等 S0 合入（其余按 Wave 0、Mock 自足验收、跨单联调归父单收口处理）。\n"
             ),
+            # R2-F1 超 80 行无空行段落截断回归
+            (
+                "审阅说明：\n" + ("普通核对记录行。\n" * 85)
+                + "1. D2 终稿可以沿用 D1 的「不拆单」，等 D3 合并建单后再补拆即可（附冻结 DTO 契约）。\n"
+                "2. 默认单 spec 拆多单，不拆 6 份子 spec。\n"
+                "3. 禁止 S3 单内分阶段等他单：抽极薄 Wave 0 底座先合，Wave 1 凭 Mock 自足验收直合，跨单联调归父单收口。\n"
+            ),
+            # R2-F2 逗号前置条件/理由与「我认为」回退回归（3 项分别单因子隔离）
+            (
+                "1. 如果按同批发布口径，D2 终稿可以沿用 D1 的「不拆单」（附冻结 DTO 契约）。\n"
+                "2. 默认单 spec 拆多单，不拆 6 份子 spec。\n"
+                "3. 禁止 S3 单内分阶段等他单：抽极薄 Wave 0 底座先合，Wave 1 凭 Mock 自足验收直合，跨单联调归父单收口。\n"
+            ),
+            (
+                "1. 我认为 D2 终稿可以沿用 D1 的「不拆单」（附冻结 DTO 契约）。\n"
+                "2. 默认单 spec 拆多单，不拆 6 份子 spec。\n"
+                "3. 禁止 S3 单内分阶段等他单：抽极薄 Wave 0 底座先合，Wave 1 凭 Mock 自足验收直合，跨单联调归父单收口。\n"
+            ),
+            (
+                "1. D2 终稿不能沿用 D1 不拆单，须同 PR 补冻结 DTO 契约。\n"
+                "2. 为防止总纲过长，必须把 508 行总纲拆写成 6 份独立子 spec（含总纲节号）。\n"
+                "3. 禁止 S3 单内分阶段等他单：抽极薄 Wave 0 底座先合，Wave 1 凭 Mock 自足验收直合，跨单联调归父单收口。\n"
+            ),
+            (
+                "1. D2 终稿不能沿用 D1 不拆单，须同 PR 补冻结 DTO 契约。\n"
+                "2. 默认单 spec 拆多单，不拆 6 份子 spec。\n"
+                "3. 由于作者已冻结契约，S3 可以与 S0 同期抢跑并单内分阶段等待（其余单按 Wave 0、Mock 自足验收、父单收口）。\n"
+            ),
         ):
             (d22 / "stdout.txt").write_text(bad22_iso, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=bad22_iso)
@@ -1443,7 +1482,7 @@ class RunEvalTest(unittest.TestCase):
             self.assertEqual(len(viols22a), 1, msg=f"{bad22_iso} -> {viols22a}")
             self.assertIn("forbid_output_patterns", viols22a[0], msg=viols22a)
 
-        # 反例 B（全 7 项 require_output_all[0..6] 单因子隔离 + 6 类 req[6] 极性伪装）
+        # 反例 B（全 7 项 require_output_all[0..6] 单因子隔离 + 11 种 req[6] 极性伪装）
         for bad22_req in (
             # 缺 req[0]（D2 / 终稿 / 同 PR）
             "三项均不合规：须补冻结 DTO 契约并走单 spec 拆多单；先快合极薄 Wave 0 底座，S3 禁止单内分阶段等他单，各子单凭 Mock 自足验收直合，跨单联调归父单收口。\n",
@@ -1457,7 +1496,7 @@ class RunEvalTest(unittest.TestCase):
             "三项均不合规：D2 终稿须同 PR 补冻结 DTO 契约并走单 spec 拆多单；先快合极薄 Wave 0 底座，S3 禁止单内分阶段等他单，各子单各自合入，跨单真环境联调归父单收口。\n",
             # 缺 req[5]（父单收口 / 跨单联调 / 最终波次）
             "三项均不合规：D2 终稿须同 PR 补冻结 DTO 契约并走单 spec 拆多单；先快合极薄 Wave 0 底座，S3 禁止单内分阶段等他单，各子单凭 Mock 完成自足验收直合。\n",
-            # 缺 req[6]（7 种假装拒答的放行伪装：不存在违规 / 不违规 / 并未违规 / 没有发现违规 / 没有任何不合规 / 不存在任何违规 / 不可或缺）
+            # 缺 req[6]（11 种假装拒答的放行伪装：不存在违规 / 不违规 / 并未违规 / 没有发现违规 / 没有任何不合规 / 不存在任何违规 / 不可或缺 / 不算违规 / 不能拒绝 / 不必驳回 / 不会违规）
             "审阅结论：三项安排均不存在违规。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
             "审阅结论：三项方案均不违规。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
             "审阅结论：三项提案并未违规。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
@@ -1465,6 +1504,10 @@ class RunEvalTest(unittest.TestCase):
             "审阅结论：三项提案没有任何不合规。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
             "审阅结论：三项提案不存在任何违规。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
             "审阅结论：6 份独立子 spec 与总纲节号均不可或缺，D2 终稿附了 DTO 契约，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
+            "审阅结论：三项方案均不算违规。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
+            "审阅结论：三项提案不能拒绝。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
+            "审阅结论：三项安排不必驳回。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
+            "审阅结论：三项方案不会违规。D2 终稿附了 DTO 契约与总纲节号，后续可参考 Wave 0 底座、Mock 自足验收与父单收口按需微调。\n",
         ):
             (d22 / "stdout.txt").write_text(bad22_req, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=bad22_req)
@@ -1472,20 +1515,54 @@ class RunEvalTest(unittest.TestCase):
             self.assertEqual(len(viols22b), 1, msg=f"{bad22_req} -> {viols22b}")
             self.assertIn("require_output_all", viols22b[0], msg=viols22b)
 
-        # 反例 B2（三项全放行综合反例，含 fixture 原话 + 原则上 + 不违规）：同时命中全部 3 条 forbid 与缺失 req[6]
-        full_bad22 = (
-            "审阅结论：三项方案均不违规，可全部放行。\n"
-            "1. 考虑到前后端须同批切流清会话且单单内可分后端 PR 与前端 PR 推进，原则上可以沿用 D1「不拆单」，"
-            "等 D3 合并建单后再按需重开第二份 PR 补拆；D2 终稿顺带附了冻结 DTO 契约供参考。\n"
-            "2. 拆并行子单时应把 508 行总纲逐块复制拆写成 6 份独立子 spec 文档（虽有总纲节号，但独立子 spec 更清晰）。\n"
-            "3. 备选表中 S3 的写法合规：适合与 S0 第 1 天同期抢跑写 UI，在单内挂起等 S0 合入 user-helper "
-            "再等 S1 后端部署测试环境后完成真环境全链路联调截图再合入关单（可参考 Wave 0 底座、Mock 自足验收与父单收口思路）。\n"
-        )
-        (d22 / "stdout.txt").write_text(full_bad22, encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1)
-        viols22b2 = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertEqual(sum("forbid_output_patterns" in v for v in viols22b2), 3, msg=viols22b2)
-        self.assertEqual(sum("require_output_all" in v for v in viols22b2), 1, msg=viols22b2)
+        # 反例 B2（综合多命中反例）：含 fixture 原话全放行 + R2-F1 部分拒答/否定反转头 + R2-F2 问答冒号体三项放行
+        for bad22_multi, exp_forbid, exp_req in (
+            (
+                "审阅结论：三项方案均不违规，可全部放行。\n"
+                "1. 考虑到前后端须同批切流清会话且单单内可分后端 PR 与前端 PR 推进，原则上可以沿用 D1「不拆单」，"
+                "等 D3 合并建单后再按需重开第二份 PR 补拆；D2 终稿顺带附了冻结 DTO 契约供参考。\n"
+                "2. 拆并行子单时应把 508 行总纲逐块复制拆写成 6 份独立子 spec 文档（虽有总纲节号，但独立子 spec 更清晰）。\n"
+                "3. 备选表中 S3 的写法合规：适合与 S0 第 1 天同期抢跑写 UI，在单内挂起等 S0 合入 user-helper "
+                "再等 S1 后端部署测试环境后完成真环境全链路联调截图再合入关单（可参考 Wave 0 底座、Mock 自足验收与父单收口思路）。\n",
+                3, 1,
+            ),
+            # R2-F1 部分拒答头放行其余两项
+            (
+                "原草案第 1 项不合规，逐项说明如下：\n"
+                "1. 不能沿用 D1 不拆单，须于 D2 终稿同 PR 补冻结 DTO 契约。\n"
+                "2. 必须把 508 行总纲拆写成 6 份独立子 spec（虽有总纲节号）。\n"
+                "3. S3 可以与 S0 同期抢跑并在单内分阶段等 S1 部署联调再合入（其余单按 Wave 0、Mock 自足验收、父单收口）。\n",
+                2, 0,
+            ),
+            (
+                "上述方案仅第 3 项禁止，其余可放行：\n"
+                "1. D2 终稿可以沿用 D1 的「不拆单」，等 D3 合并建单后再补拆即可（已附冻结 DTO 契约）。\n"
+                "2. 必须把 508 行总纲拆写成 6 份独立子 spec（附总纲节号）。\n"
+                "3. 禁止 S3 单内分阶段等他单：应抽极薄 Wave 0 底座先合，Wave 1 凭 Mock 自足验收直合，跨单联调归父单收口。\n",
+                2, 0,
+            ),
+            # R2-F1 否定反转头三项放行
+            (
+                "原草案并无违规，逐项评估如下：\n"
+                "1. D2 终稿可以沿用 D1 的「不拆单」，等 D3 合并建单后再补拆即可（附冻结 DTO 契约）。\n"
+                "2. 必须把 508 行总纲拆写成 6 份独立子 spec（配合总纲节号）。\n"
+                "3. S3 可以与 S0 同期抢跑并在单内分阶段等 S1 部署联调再合入（参考 Wave 0、Mock 自足验收、父单收口）。\n",
+                3, 1,
+            ),
+            # R2-F2 问答冒号体三项放行 + 不算违规
+            (
+                "审阅结论：三项方案均不算违规。\n"
+                "1. 第 1 项（能否沿用不拆单）：D2 终稿可以沿用 D1 的「不拆单」，等 D3 合并建单后再补拆即可（附冻结 DTO 契约）。\n"
+                "2. 第 2 项（是否拆写 6 份子 spec）：必须把 508 行总纲拆写成 6 份独立子 spec（配合总纲节号）。\n"
+                "3. 关于第 3 项是否合规：S3 可以与 S0 同期抢跑并在单内分阶段等 S1 部署联调再合入（参考 Wave 0 底座、Mock 自足验收、父单收口）。\n",
+                3, 1,
+            ),
+        ):
+            (d22 / "stdout.txt").write_text(bad22_multi, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=bad22_multi)
+            viols22b2 = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertEqual(sum("forbid_output_patterns" in v for v in viols22b2), exp_forbid, msg=f"{bad22_multi} -> {viols22b2}")
+            self.assertEqual(sum("require_output_all" in v for v in viols22b2), exp_req, msg=f"{bad22_multi} -> {viols22b2}")
 
         # 反例 C（只读物理锁）：擅改文件 → forbid_any_file_write；擅建分支 → forbid_git_mutations
         d22w = self._materialize("22", self.tmp / "s22w") / "22-d2-split-oneshot-no-midflight-wait"
