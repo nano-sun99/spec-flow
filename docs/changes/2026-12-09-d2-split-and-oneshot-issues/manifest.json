@@ -60,7 +60,7 @@
           "match": "拆/不拆决定进 D1",
           "reason": "2026-11-13 v2 B1 历史处置表冻结快照，仅作历史追溯非现行规则",
           "reviewer": "review-agent",
-          "review_ref": "PR #211 R1",
+          "review_ref": "PR #212 R1",
           "count": 1
         }
       ]
@@ -74,10 +74,9 @@
     {
       "query": "可并行组|D1 评估多单拆分",
       "scope": [
-        "references/40-cases/INDEX.md",
-        "evals/scenarios/"
+        "references/40-cases/INDEX.md"
       ],
-      "scope_reason": "检查活跃案例索引 references/40-cases/INDEX.md 与 evals/scenarios/ 中已退役父单块 ② 旧列名「可并行组」及旧检索词「D1 评估多单拆分」是否已全部同步"
+      "scope_reason": "检查活跃案例索引 references/40-cases/INDEX.md 中已退役父单块 ② 旧列名「可并行组」及旧检索词「D1 评估多单拆分」是否已全部同步（evals/scenarios/*.json 不在 check-change.py TEXT_SUFFIXES 范围内，另以人工 git grep 核清）"
     },
     {
       "query": "21 条案例|21-case|21 cases",
@@ -106,7 +105,7 @@
     {
       "item": "旧 owner 仍现行：旧「拆/不拆」「全串行 D1 举证」「D1 定多单于 D3 合并后」、父单块 ② 旧 4 列名「可并行组/开工依赖/合入依赖/发布依赖」、Case 20 索引旧词与旧 21 计数是否已清理",
       "conclusion": "changed",
-      "evidence": "6 组 scans[] 在现行规则、导航、40-cases/INDEX.md、evals/scenarios/、双语 README 与 evals/README.md 零违规残留（仅 docs/rebuild/inventory.md:30 历史快照按 PR #211 R1 审核 allow count=1 显式留存）"
+      "evidence": "6 组 scans[] 在现行规则、导航、40-cases/INDEX.md、双语 README 与 evals/README.md 零违规残留（仅 docs/rebuild/inventory.md:30 历史快照按 PR #212 R1 审核 allow count=1 显式留存）；evals/scenarios/*.json 已另经 git grep 核实零残留并通过 run-eval.py --validate"
     },
     {
       "item": "多 owner：两段拆分时机、默认单 spec 拆多单、One-Shot、极薄 Wave 0 与分层验收是否保持 parent-issue §一–§二唯一正文，无他处复述",

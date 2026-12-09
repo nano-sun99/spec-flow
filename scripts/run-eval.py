@@ -130,13 +130,23 @@ def take_snapshot(run_dir: Path) -> dict:
         },
     }
 
+class _DuplicateKeyError(ValueError):
+    pass
+
+
 def _no_dup_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
     out: dict[str, object] = {}
     for k, v in pairs:
         if k in out:
-            raise ValueError(f"JSON 对象含重复键 {k!r}")
+            raise _DuplicateKeyError(f"JSON 对象含重复键 {k!r}")
         out[k] = v
     return out
+
+def _reject_json_constant(val: str) -> object:
+    raise ValueError(f"不允许非标准 JSON 常量 {val!r}")
+
+def _mentions_key(blk: str, key: str) -> bool:
+    return json.dumps(key, ensure_ascii=False) in blk or json.dumps(key, ensure_ascii=True) in blk
 
 def json_equal(a: object, b: object) -> bool:
     if type(a) is not type(b):
@@ -151,7 +161,7 @@ def extract_fenced_blocks(text: str, fence_tag: str) -> list[str]:
     blocks: list[str] = []
     fence_char, fence_len, cur_tag, buf = "", 0, "", []
     tag_lower = fence_tag.lower()
-    for line in text.splitlines():
+    for line in re.split(r"\r\n|\n|\r", text):
         st = line.lstrip(" \t")
         if not fence_char:
             if st.startswith(("```", "~~~")):
@@ -159,6 +169,8 @@ def extract_fenced_blocks(text: str, fence_tag: str) -> list[str]:
                 n = len(st) - len(st.lstrip(ch))
                 if n >= 3:
                     info = st[n:].strip()
+                    if ch == "`" and "`" in info:
+                        continue
                     first_tok = info.split()[0].lower() if info else ""
                     fence_char, fence_len, cur_tag, buf = ch, n, first_tok, []
         else:
@@ -184,17 +196,25 @@ def check_output_json(out_txt: str, spec: dict) -> list[str]:
         return [f"require_output_json: 未找到 ```{fence_tag} 代码块或顶层 JSON 对象"]
     matched: list[dict] = []
     parse_errs: list[str] = []
+    fatal_errs: list[str] = []
     for idx, blk in enumerate(raw_blocks, 1):
         try:
-            obj = json.loads(blk, object_pairs_hook=_no_dup_object_pairs)
+            obj = json.loads(blk, object_pairs_hook=_no_dup_object_pairs, parse_constant=_reject_json_constant)
         except (json.JSONDecodeError, ValueError) as exc:
             detail = f"{exc.msg} (line {exc.lineno})" if isinstance(exc, json.JSONDecodeError) else str(exc)
-            parse_errs.append(f"块 #{idx}: {detail}")
+            err = f"块 #{idx}: {detail}"
+            parse_errs.append(err)
+            if match_key is None or isinstance(exc, _DuplicateKeyError) or _mentions_key(blk, match_key):
+                fatal_errs.append(err)
             continue
         if not isinstance(obj, dict):
             continue
         if match_key is None or match_key in obj:
             matched.append(obj)
+    if fatal_errs:
+        return [f"require_output_json: JSON 解析失败（{'; '.join(fatal_errs)}）"]
+    if match_key is None and len(raw_blocks) > 1:
+        return [f"require_output_json: 发现 {len(raw_blocks)} 个 ```{fence_tag} 代码块，未设 match_key 时必须仅输出 1 个合法 JSON 对象块"]
     if len(matched) == 0:
         if parse_errs:
             return [f"require_output_json: JSON 解析失败（{'; '.join(parse_errs)}）"]
@@ -334,7 +354,10 @@ def load_scenarios(sdir: Path, skill_root: Path) -> tuple[list[tuple[Path, dict]
                     add(not (set(roj) - OUTPUT_JSON_KEYS), f"require_output_json 含未知键 {sorted(set(roj) - OUTPUT_JSON_KEYS)}")
                     if "fence_tag" in roj:
                         ft = roj["fence_tag"]
-                        add(isinstance(ft, str) and bool(ft.strip()) and not any(c.isspace() for c in ft), "require_output_json.fence_tag 须为无空白非空字符串")
+                        add(
+                            isinstance(ft, str) and bool(ft.strip()) and not any(c.isspace() for c in ft) and "`" not in ft and "~" not in ft,
+                            "require_output_json.fence_tag 须为不含空白与围栏符号(`/~)的非空字符串",
+                        )
                     if "match_key" in roj:
                         mk = roj["match_key"]
                         add(isinstance(mk, str) and bool(mk.strip()), "require_output_json.match_key 须为非空字符串")

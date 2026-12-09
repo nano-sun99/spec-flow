@@ -13,6 +13,6 @@
   - 将拆分改为两段节奏（D1 三态初判 → D2 终稿前命中客观大体量信号强制复核并同 PR 补冻结契约与切分表），可兼顾「需求未定不硬拆」与「D3 一步出并行父子单零返工」；
   - 默认「单 spec 拆多单」可省去冗余子文档的编写、审核与漂移成本，仅分期独立审合/发布或总纲过载时才拆独立子 spec；
   - 确立「单单 = 单波次一次性闭环（One-Shot）」红线：抽极薄 Wave 0 底座快合开路，严禁单内分多阶段中途等他单，将单内自足验收与父单跨单真联调/延迟删旧清晰分层。
-- **影响提议**：提议将两段式拆分时机、客观大体量 D2 自动复核、默认单 spec 拆多单、D3 后轻量补契约兜底与严格 One-Shot 闭环（极薄 Wave 0 + 分层验收）收归 `30-playbooks/parent-issue.md` §一–§二唯一规范正文，联动 `10-stages.md`、`20-decisions.md`（D1/D2）与 `30-playbooks/new-spec.md`，并新增行为 Eval `22` 守卫。本案例仅作事实叙述与提议，本身不构成规则或授权依据。
+- **影响提议**：提议将两段式拆分时机、客观大体量 D2 自动复核、默认单 spec 拆多单、D3 后轻量补契约兜底与严格 One-Shot 闭环（极薄 Wave 0 + 分层验收）收归 `30-playbooks/parent-issue.md` §一–§二唯一规范正文，联动 `10-stages.md`、`15-records.md`（§四.2/§五）、`20-decisions.md`（D1/D2）与 `30-playbooks/new-spec.md`，并新增行为 Eval `22` 守卫。本案例仅作事实叙述与提议，本身不构成规则或授权依据。
 - **用户是否批准偏离**：是。用户于 2026-12-09 批准三项口径（客观大体量信号自动触发 D2 复核、严格 One-Shot 闭环含极薄 Wave 0 与分层验收、完整落地含本案例与 Eval 22）。
-- **被哪条规则覆盖 / superseded_by**：覆盖于 `30-playbooks/parent-issue.md`（§一–§二）、`10-stages.md`（澄清/设计）、`20-decisions.md`（D1/D2）与 `30-playbooks/new-spec.md`（§一–§二）；superseded_by：无。
+- **被哪条规则覆盖 / superseded_by**：覆盖于 `30-playbooks/parent-issue.md`（§一–§二）、`10-stages.md`（澄清/设计）、`15-records.md`（§四.2/§五）、`20-decisions.md`（D1/D2）与 `30-playbooks/new-spec.md`（§一–§二）；superseded_by：无。
