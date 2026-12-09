@@ -3,10 +3,18 @@
   "change": "2026-12-09-issue-pr-bidirectional-sync",
   "title": "将 PR 双向挂载与四节点 issue 同步提进 L1/L2 必读硬闸，补齐多单必读触发、案例 21 与 Eval 21",
   "base": "24a68c961fd327d4cc51f2788011221de5d18ade",
-  "head": "HEAD",
+  "head": "864ad1c013cd3c5a5f9fc11df19afa34645db086",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "先定规矩再分仓落地：spec-flow 按其规矩补 manifest/文档/Eval 提 PR + 本机钩子双轨；R1 全改、R2 全改、R3 不审并做 manifest-only 正式钉扎",
+    "timestamp": "2026-12-09",
+    "scope": "PR #210：PR 双向挂载与四节点 issue 同步（含发布上线后待上线转待验证或摘标关单）提进 L1/L2 必读硬闸、4 份 playbook 1 跳对齐、Case 21、Eval 18/21 与确定性判别单测（不动 L0 铁律）",
+    "base": "24a68c961fd327d4cc51f2788011221de5d18ade",
+    "head": "864ad1c013cd3c5a5f9fc11df19afa34645db086",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/210#issuecomment-7539524055"
+  },
   "rules": [
     {
       "id": "R-001",
