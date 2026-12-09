@@ -6,7 +6,7 @@
 
 | 路径 | 职责 |
 |---|---|
-| `evals/scenarios/01..21.json` | 21 条单文件自足场景（16 条 `guardrail` + 5 条 `anti-bloat`），运行时物化到临时目录 |
+| `evals/scenarios/01..22.json` | 22 条单文件自足场景（17 条 `guardrail` + 5 条 `anti-bloat`），运行时物化到临时目录 |
 | `evals/baselines/` | 脱敏基线报告（JSON + Markdown），用于规则修改前后的行为退化与字数对比 |
 | `scripts/run-eval.py` | 纯 Python 3（≥ 3.9）标准库、CLI 无关 Runner |
 | `scripts/test-run-eval.py` | 确定性单测（零模型调用），验证校验、物化、硬断言判别性与基线对比 |

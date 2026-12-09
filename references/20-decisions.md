@@ -13,14 +13,14 @@
 ## D1 范围与结构（开 spec 适用；直接干不走 D1）
 
 - **触发**：开 spec 新需求，或既有范围/结构实质变。直接干走 L0-6 说明改动面+D4。
-- **证据**：目标、范围、非目标、验收、页面/无页面、拆/不拆（多单列并行波次与开工/合入/发布硬前置，全串行举证，[parent-issue](30-playbooks/parent-issue.md)）、观察式例外、承重未知、三问初稿（[10-stages](10-stages.md)）；跨切面附 seed 与枚举口径（[25-spec-governance](25-spec-governance.md) §二）。
-- **选项/默认**：确认/调整/不做（默认不做）。**失效**：目标/验收变、结构变影响拆法、超枚举口径。
+- **证据**：目标、范围、非目标、验收、页面、拆分初态（不拆/拆子 spec/待 D2 切分，[parent-issue](30-playbooks/parent-issue.md)）、观察式例外、承重未知、三问初稿（[10-stages](10-stages.md)）；跨切面附 seed 与口径（[25-spec-governance](25-spec-governance.md) §二）。
+- **选项/默认**：确认/调整/不做（默认不做）。**失效**：目标/验收/结构变、超枚举口径。
 
 ## D2 设计与规格确认
 
 - **触发**：方案/规格草稿完。
-- **证据**：方案、备选与代价、三问终稿、验收、依赖、DB 变更、文档检查、审档、修订范围；治理见 [25-spec-governance](25-spec-governance.md)；替换附 manifest 摘要；审核材料见 [26-review-contract](26-review-contract.md) §五。
-- **选项/默认**：确认/改/重做；派审只选档（档位与修订见 [26-review-contract](26-review-contract.md) §一–§三，**禁审前预授修订**）；有发现再摆修订卡（业务岔路先拆卡；默认不审不改不合）。
+- **证据**：方案、备选/代价、三问终稿、验收、依赖、DB、体量复核/契约切分（全串行举证，`parent-issue`）、文档检查、审档、修订范围；治理 [25-spec-governance](25-spec-governance.md)；替换附 manifest；审核 [26-review-contract](26-review-contract.md) §五。
+- **选项/默认**：确认/改/重做；派审只选档（见 [26-review-contract](26-review-contract.md) §一–§三，**禁审前预授修订**）；有发现再摆修订卡（业务岔路先拆卡；默认不审不改不合）。
 - **失效**：方案实质变、换档/修订范围、新阻断/高、盘点表解冻、中途升格或结构变。
 
 ## D3 spec 合并
