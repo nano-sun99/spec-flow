@@ -26,6 +26,7 @@
 | [2026-12-04 并发设计稿在脏主仓混改、Spec 劈叉与全局 stash 二次踩踏](2026-12-04-design-worktree-collision.md) | 做设计稿/原型未开 worktree、主检出有未提交改动、并发设计撞车或共享预览目录重构时 | design、worktree、主检出、脏区叠改、git stash、spec 劈叉、目录重构 |
 | [2026-12-04 多 PR 文档疲劳、进度盲区与未审代码被跨 PR 偷合](2026-12-04-multi-pr-doc-fatigue-and-unreviewed-code-merge.md) | 单任务拆多 PR（前置文档+代码）、用户喊停文档审核，或未选档代码 PR 遇口头催合时 | 多 PR、全景进度表、文档疲劳、纯文档、派生文档、停审外溢、口头催合、0 审核合并 |
 | [2026-12-06 按阶段横切与三类就绪混同致假串行](2026-12-06-split-serial-pipeline-anti-pattern.md) | D1 评估多单拆分、编写父单依赖表，或拆出的子单呈全串行链时 | 拆分、并行波次、假串行、三类就绪、开工、合入、发布、冻结契约 |
+| [2026-12-09 优化藏在按需层且缺双向挂载，致孤儿 PR 与陈旧 issue 漂移](2026-12-09-unmounted-pr-and-stale-issue-drift.md) | 开 PR、合 PR、分拣 staging 或生产上线后准备收尾，担心漏挂 issue / 父单或漏更新阶段状态时 | 双向挂载、孤儿 PR、PR 表、父单分拣表、四节点回写、必读层、阶段标签、陈旧 issue |
 
 ## 选材口径
 

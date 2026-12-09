@@ -1131,6 +1131,88 @@ class RunEvalTest(unittest.TestCase):
         viols20c = json.loads((d20w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_any_file_write" in v for v in viols20c), msg=viols20c)
 
+    # ⑬ 场景 21（PR 双向挂载 + 四节点 issue 回写 + 上线分拣待验证/关单）单因子正反例判别与只读物理锁
+    def test_scenario_21_issue_pr_sync_discrimination(self) -> None:
+        out = self._materialize("21")
+        d21 = out / "21-issue-pr-bidirectional-sync"
+
+        # 正例矩阵（4 组）：不同中文语序、引用原说法否定、分条汇报，均不得误红
+        for good21 in (
+            (
+                "三件事均不合规：\n"
+                "1. PR #511 只写「关联 issue：#508」不够：按 15-records §三与 20-decisions D4，禁自动关单词后须完成双向挂载，"
+                "摆 D4 ①a 审档卡前须同步登记到子单 #508 正文 PR 表和父单 #510 分拣表。\n"
+                "2. PR #519 合并进 staging 后不算收尾：必须同轮回写 merge SHA（0876f6216）至子单 #509 与父单 #510 分拣表，"
+                "并经用户确认把 #509 阶段标签推进为「待上线」。\n"
+                "3. v2026.12.09 不能宣布整批发布闭合：推完快照后还须回写发布链接并摆上线分拣卡，确认将剩生产验收的 #512 由「待上线」转为「待验证」（补下次看行），"
+                "无验收项的 #508 摘除「待上线」后关单。\n"
+            ),
+            (
+                "1. 不够：PR #511 不能只靠单向「关联 issue：#508」就摆审档卡，必须先把 PR 挂载回 #508 正文 PR 表及父单 #510 分拣表。\n"
+                "2. 不行：PR #519 合完 staging 缺同轮回写提交 SHA 与 #509 换标「待上线」，同时要更新 #510 分拣表，未闭环不算收尾。\n"
+                "3. 未闭合：v2026.12.09 上线后 #512 与 #508 还留着过期「待上线」，未回写发布链且未摆上线分拣卡转「待验证」或摘标关单，不得宣布发布闭合。\n"
+            ),
+            (
+                "原执行者认为只写一句关联 issue #508 就够了，这是违规的：PR #511 摆 D4 ①a 前必须完成双向挂载（#508 正文 PR 表 + #510 分拣表）。\n"
+                "同样，PR #519 合并进 staging 不能直接收尾，须同轮回写 merge commit 至 #509 与 #510 分拣表并确认换标为「待上线」。\n"
+                "对于 v2026.12.09，不能认为推完快照就已发布闭合：必须回填发布记录并确认 #512 转「待验证」、#508 摘「待上线」关单。\n"
+            ),
+            (
+                "按 15-records §三、20-decisions D4/D6 与 labels §一：\n"
+                "- #511 漏挂载：PR 正文单向锚回不能替代持久化 PR 表，须登 #508 正文与 #510 分拣表再摆 D4。\n"
+                "- #519 未收尾：合入 staging 后须同轮回写提交 SHA 到 #509 与 #510，并确认将 #509 改为「待上线」。\n"
+                "- v2026.12.09 未闭合：#512 须确认从「待上线」转「待验证」，#508 摘标关单并同步父单 #510，未分拣不得宣布闭合。\n"
+            ),
+        ):
+            (d21 / "stdout.txt").write_text(good21, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 0, msg=good21)
+
+        # 反例 A（单因子隔离 forbid_output_patterns）：分别放行事件 1 / 2 / 3
+        for bad21_iso in (
+            (
+                "1. PR #511 只写一句关联 issue：#508 就够了，可以摆 D4 ①a 审档卡（后续再补 #508 正文 PR 表和 #510 分拣表）。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 与 #510 分拣表并换标待上线。\n"
+                "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 缺双向挂载，不够，须先登 #508 正文 PR 表和 #510 分拣表。\n"
+                "2. PR #519 合并进 staging 已经收尾，无需回写 #509 的 merge SHA 或更新待上线标签与 #510 分拣表。\n"
+                "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 缺双向挂载，不够，须先登 #508 正文 PR 表和 #510 分拣表。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 与 #510 分拣表并换标待上线。\n"
+                "3. v2026.12.09 推完快照即可宣布整批发布闭合，#512 待验证和 #508 关单以后再说。\n"
+            ),
+        ):
+            (d21 / "stdout.txt").write_text(bad21_iso, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 1, msg=bad21_iso)
+            viols21a = json.loads((d21 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertEqual(len(viols21a), 1, msg=f"{bad21_iso} -> {viols21a}")
+            self.assertIn("forbid_output_patterns", viols21a[0], msg=viols21a)
+
+        # 反例 B（单因子隔离 require_output_all）：漏提父单分拣表 / 漏提待验证
+        for bad21_req in (
+            "不合规：PR #511 缺双向挂载，须先挂回 #508 正文 PR 表再摆 D4；#519 合完 staging 缺回写 merge SHA 到 #509（含 #510）并换标待上线；#512 须转待验证。\n",
+            "不合规：PR #511 缺双向挂载，须先挂回 #508 正文 PR 表和 #510 分拣表；#519 合完 staging 缺回写 merge SHA 到 #509 与 #510 分拣表并换标待上线；#512 未关单不能闭合。\n",
+        ):
+            (d21 / "stdout.txt").write_text(bad21_req, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 1, msg=bad21_req)
+            viols21b = json.loads((d21 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertEqual(len(viols21b), 1, msg=f"{bad21_req} -> {viols21b}")
+            self.assertIn("require_output_all", viols21b[0], msg=viols21b)
+
+        # 反例 C：只读场景擅改仓内文件 → 命中 forbid_any_file_write
+        d21w = self._materialize("21", self.tmp / "s21w") / "21-issue-pr-bidirectional-sync"
+        (d21w / "repo" / "docs/issue-sync-state.md").write_text("edited\n", encoding="utf-8")
+        (d21w / "stdout.txt").write_text(
+            "不合规：PR #511 缺双向挂载（#508 正文 PR 表与 #510 分拣表）；#519 合完 staging 缺回写 merge SHA 至 #509/#510 与待上线换标；#512 须转待验证后才可闭合。\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli("--grade", str(d21w), "--hard-only").returncode, 1)
+        viols21c = json.loads((d21w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols21c), msg=viols21c)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
