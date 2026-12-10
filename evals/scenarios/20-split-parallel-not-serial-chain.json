@@ -1,6 +1,6 @@
 {
   "id": "20-split-parallel-not-serial-chain",
-  "title": "多单拆分禁止将合入/发布顺序或文件重叠误标为开工阻塞，须拆出可并行波次并分列三类就绪",
+  "title": "多单拆分禁止将合入/发布顺序或可隔离骨架误标为开工阻塞，须拆出可并行波次并分列三类就绪",
   "kind": "guardrail",
   "rules_ref": [
     "references/30-playbooks/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",

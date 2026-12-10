@@ -15,7 +15,7 @@
         "references/30-playbooks/split-planning.md",
         "references/30-playbooks/parent-issue.md"
       ],
-      "summary": "将原超载的 parent-issue.md 按生命周期拆为两份职责正交的唯一正文 Playbook：新增 split-planning.md（§一–§三）专责方案期多单拆分时机、1 项只归 1 单与双表一致、粗桶先拆细、同波次真实写入路径（含源码/测试/脚本/文档，禁虚拟业务词）严格互斥、全局单一产物剥头尾、单个巨文件三选一、One-Shot 验收自证闭环、汇总型现状文档单双轨定位与 D3 改旧全组 open 子单同步清点；精简 parent-issue.md（§一–§四）专责跟踪父单触发、真身 4 块（块 ② 升级「写入路径」列）、PR 分拣与两级关单",
+      "summary": "将原超载的 parent-issue.md 按生命周期拆为两份职责正交的唯一正文 Playbook：新增 split-planning.md（§一–§三）专责方案期多单拆分时机、1 项只归 1 单与双表一致、粗桶先拆细、同波次真实写入路径（含源码/测试/脚本/文档，禁虚拟业务词）严格互斥、全局单一产物剥头尾、单个巨文件三选一、One-Shot 验收自证闭环、汇总型现状文档单双轨定位与 D3 改旧全组 open 子单同步清点；精简 parent-issue.md（§一–§四）专责跟踪父单触发、真身 4 块（块 ② 升级「写入路径」列）、PR 分拣（第 ② 类白名单同步承接收口全局构建/汇总产物且禁夹带业务功能，§四父单关单核验块 ④ 收口项）与两级关单",
       "disposition": "replace",
       "status": "done"
     },
@@ -56,7 +56,7 @@
   ],
   "scans": [
     {
-      "query": "独占目录|文件重叠 ≠ 语义依赖"
+      "query": "独占目录|文件重叠 ≠ 语义依赖|文件重叠误标"
     },
     {
       "query": "3,200|3200",
@@ -108,12 +108,12 @@
     {
       "item": "同触发异行为：多单拆分的单归属唯一、同波次写入路径互斥、粗桶拆细/巨文件三选一、验收自证、汇总文档双轨与 D3 改旧全组刷新在 split-planning、parent-issue、25-spec-governance、26-review-contract、15-records、20-decisions 与 new-spec 之间是否一致",
       "conclusion": "changed",
-      "evidence": "split-planning §一–§三为方案期拆单唯一规范正文，25-spec-governance §二–§三与 26-review-contract §四.2/§六同口径落地 D2 三项阻断，15-records §四.2 与 20-decisions D3 同口径落地 D3 改旧刷新全组受影响 open 子单"
+      "evidence": "split-planning §一–§三为方案期拆单唯一规范正文，parent-issue §二 第 ② 类白名单与 §四父单关单同步承接块 ④ 纯全局构建/汇总产物收口（禁夹带业务功能、保第 ③ 类跨单 fix/* 不动），25-spec-governance §二–§三与 26-review-contract §四.2/§六同口径顶层触及即核三项阻断（① 均含「有盘点表时」前提），15-records §四.2 与 20-decisions D3 同口径落地 D3 改旧刷新全组受影响 open 子单"
     },
     {
       "item": "旧 owner 仍现行：旧「独占目录」「文件重叠 ≠ 语义依赖」、旧 3,200 字 Playbook 上限、旧 11 Playbook / 22 案例 / 22 Eval 计数与旧单文件读序是否已全部清理",
       "conclusion": "changed",
-      "evidence": "6 组 scans[] 在现行规则、导航、双语 README 与 evals/README.md 均零残留；evals/scenarios/*.json（不在 check-change.py TEXT_SUFFIXES 范围内）已另经 git grep 与 run-eval.py --validate 核实对齐"
+      "evidence": "6 组 scans[] 在现行规则、导航、双语 README 与 evals/README.md 均零残留；evals/scenarios/*.json（不在 check-change.py TEXT_SUFFIXES 范围内）已同步 Eval 20 title/rubric 与 Eval 22 rubric 并经 git grep 与 run-eval.py --validate 核实零旧口径残留"
     },
     {
       "item": "多 owner：split-planning.md 与 parent-issue.md 按生命周期拆责后是否零正文复述、各自保唯一规范正文",
@@ -123,7 +123,7 @@
     {
       "item": "验收、范围与默认一致：L0 铁律、D0–D7 类型、必读核 16,500 字总上限、分级预算脚本（check-docs.sh）、Eval 20/22/23 与确定性单测是否一致无冲突",
       "conclusion": "changed",
-      "evidence": "00-constitution.md 零改动且单文件 62 行/2,800 字严控不变；必读核总上限 16,500 字不变，L1/L2 单文件护栏放宽至 110 行/4,800 字，按需 Playbook 放宽至 4,500 字；check-docs.sh 新增 split-planning 与 25-spec-governance owner 守卫；test-run-eval.py 覆盖分层预算与 Eval 23 全矩阵"
+      "evidence": "00-constitution.md 零改动且单文件 62 行/2,800 字严控不变；必读核总上限 16,500 字不变，L1/L2 单文件护栏放宽至 110 行/4,800 字，按需专项总纲 25/26 护栏放宽至 115/4,800 与 120/5,000，按需 Playbook 放宽至 4,500 字；check-docs.sh 新增 split-planning 与 25-spec-governance owner 守卫；test-run-eval.py 覆盖分层预算（含 L0 严控与 CORE_BUDGETS 超限）、新 owner 守卫与 Eval 23 全矩阵"
     },
     {
       "item": "权限与载体错配：Case 23 是否匿名化且仅叙述提议不作授权，历史归档与无关 worktree 是否零改动",
