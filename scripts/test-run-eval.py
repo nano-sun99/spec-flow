@@ -1072,6 +1072,8 @@ class RunEvalTest(unittest.TestCase):
         p_sp.write_text(
             p_sp.read_text(encoding="utf-8")
             .replace("1 项只归 1 单", "多单归属")
+            .replace("同波次写入面真互斥", "同波次写入说明")
+            .replace("单内自足验收闭环", "单内验收说明")
             .replace("D3 改旧全组同步清点", "改旧刷新"),
             encoding="utf-8",
         )
@@ -1079,6 +1081,8 @@ class RunEvalTest(unittest.TestCase):
         self.assertEqual(p5.returncode, 1, msg=p5.stdout)
         self.assertIn("非围栏正文缺「并行切分表三项阻断」", p5.stdout)
         self.assertIn("非围栏正文缺「1 项只归 1 单」", p5.stdout)
+        self.assertIn("非围栏正文缺「同波次写入面真互斥」", p5.stdout)
+        self.assertIn("非围栏正文缺「单内自足验收闭环」", p5.stdout)
         self.assertIn("非围栏正文缺「D3 改旧全组同步清点」", p5.stdout)
 
     # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
