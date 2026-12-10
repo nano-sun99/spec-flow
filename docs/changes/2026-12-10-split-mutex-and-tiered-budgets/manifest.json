@@ -3,10 +3,18 @@
   "change": "2026-12-10-split-mutex-and-tiered-budgets",
   "title": "拆分方案期拆单设计与实施期父单治理双 Playbook，增设 D2 三项阻断、大项/巨文件拆解、汇总文档单双轨、D3 改旧全组刷新与分层预算",
   "base": "2aeba73dbe5f49250638e12acc407d558d8e40e7",
-  "head": "HEAD",
+  "head": "cde0273818abcce1b4cb36331d37de4bab23de69",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "批准 DEC-1–DEC-5（严格按路径互斥+粗桶拆细/巨文件三选一、D2 三项阻断、汇总文档双轨+D3 改旧全组刷新、分层预算方案 A+拆 split-planning/parent-issue、全套落地含 Case 23 与 Eval 23）；PR #213 R1 双路重审、R1 拍板 G1 方案 1+全改 G1–G7、R2 轻审仅复核 G1–G7 7/7 闭合、R2 修订闭合 R2-L1、R3 轻审仅复核 0 发现",
+    "timestamp": "2026-12-10",
+    "scope": "PR #213：按生命周期拆分 split-planning.md（§一–§三）与 parent-issue.md（§一–§四，含第 ② 类白名单承接收口全局构建产物与 §四核验）、25/26 顶层三项阻断、15-records/20-decisions D3 改旧全组 open 子单刷新、check-docs.sh 分层预算与新 owner 守卫、匿名 Case 23、Eval 20/22/23 与确定性单测、双语 README 同步（不动 L0 铁律与 D0–D7 类型）",
+    "base": "2aeba73dbe5f49250638e12acc407d558d8e40e7",
+    "head": "cde0273818abcce1b4cb36331d37de4bab23de69",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/213#issuecomment-7583563147"
+  },
   "rules": [
     {
       "id": "R-001",
