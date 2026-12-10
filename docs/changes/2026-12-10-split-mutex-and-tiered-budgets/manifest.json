@@ -1,0 +1,144 @@
+{
+  "schema": 2,
+  "change": "2026-12-10-split-mutex-and-tiered-budgets",
+  "title": "拆分方案期拆单设计与实施期父单治理双 Playbook，增设 D2 三项阻断、大项/巨文件拆解、汇总文档单双轨、D3 改旧全组刷新与分层预算",
+  "base": "2aeba73dbe5f49250638e12acc407d558d8e40e7",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/split-planning.md",
+        "references/30-playbooks/parent-issue.md"
+      ],
+      "summary": "将原超载的 parent-issue.md 按生命周期拆为两份职责正交的唯一正文 Playbook：新增 split-planning.md（§一–§三）专责方案期多单拆分时机、1 项只归 1 单与双表一致、粗桶先拆细、同波次真实写入路径（含源码/测试/脚本/文档，禁虚拟业务词）严格互斥、全局单一产物剥头尾、单个巨文件三选一、One-Shot 验收自证闭环、汇总型现状文档单双轨定位与 D3 改旧全组 open 子单同步清点；精简 parent-issue.md（§一–§四）专责跟踪父单触发、真身 4 块（块 ② 升级「写入路径」列）、PR 分拣与两级关单",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-spec-governance.md",
+        "references/26-review-contract.md"
+      ],
+      "summary": "在规格文档治理总纲（§二、§三）与审核契约总纲（§四.2 前置检查、§六 Lane A 派审模板）将多单并行切分表三项红线升格为 D2 阻断项：单归属唯一且双表 100% 一致（禁区间）、同波次真实写入路径互斥（禁虚拟词）、单内自足验收闭环（禁依赖同波/后波他单交付物）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/10-stages.md",
+        "references/15-records.md",
+        "references/20-decisions.md",
+        "references/30-playbooks/new-spec.md"
+      ],
+      "summary": "在必读层（10-stages 设计、15-records §四.2/§五、20-decisions D1–D3）与 new-spec.md 对齐 split-planning / parent-issue 一跳指针，并在 15-records §四.2 与 20-decisions D3 明确多单 D3 改旧动口径/盘点表/切分表须同轮刷新全组受影响 open 子单",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "更新入口读序与一跳导航：多单拆分读 split-planning、有跟踪父单必读 parent-issue，L3 走法计数 11 → 12、L4 案例计数 22 → 23（联动 references/README.md、双语 README 与 scripts/check-docs.sh 分层预算升级）",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "独占目录|文件重叠 ≠ 语义依赖"
+    },
+    {
+      "query": "3,200|3200",
+      "scope": [
+        "SKILL.md",
+        "references/",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "scope_reason": "检查活跃规则、导航与双语 README 中已替换的 Playbook 3,200 字旧上限是否全部更新为 4,500 字分层预算，排除历史快照目录"
+    },
+    {
+      "query": "11 条走法|11 条按需|11 条精简|11 on-demand|11 concise|11 playbooks",
+      "scope": [
+        "SKILL.md",
+        "references/README.md",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "scope_reason": "检查入口、导航与双语 README 中的旧 Playbook 总数 11 是否全部更新为 12"
+    },
+    {
+      "query": "22 条案例|22-case|22 cases",
+      "scope": [
+        "SKILL.md",
+        "references/README.md",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "scope_reason": "检查入口、导航与双语 README 中的旧案例总数 22 是否全部更新为 23"
+    },
+    {
+      "query": "evals/scenarios/01\\.\\.22\\.json|22 条单文件自足场景",
+      "scope": [
+        "evals/README.md"
+      ],
+      "scope_reason": "检查 evals/README.md 中的旧 Eval 场景总数 22 是否更新为 23"
+    },
+    {
+      "query": "多单/有跟踪父单必读",
+      "scope": [
+        "SKILL.md",
+        "references/README.md"
+      ],
+      "scope_reason": "检查入口与目录导航读序是否已拆分为多单拆分读 split-planning、有跟踪父单必读 parent-issue"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "同触发异行为：多单拆分的单归属唯一、同波次写入路径互斥、粗桶拆细/巨文件三选一、验收自证、汇总文档双轨与 D3 改旧全组刷新在 split-planning、parent-issue、25-spec-governance、26-review-contract、15-records、20-decisions 与 new-spec 之间是否一致",
+      "conclusion": "changed",
+      "evidence": "split-planning §一–§三为方案期拆单唯一规范正文，25-spec-governance §二–§三与 26-review-contract §四.2/§六同口径落地 D2 三项阻断，15-records §四.2 与 20-decisions D3 同口径落地 D3 改旧刷新全组受影响 open 子单"
+    },
+    {
+      "item": "旧 owner 仍现行：旧「独占目录」「文件重叠 ≠ 语义依赖」、旧 3,200 字 Playbook 上限、旧 11 Playbook / 22 案例 / 22 Eval 计数与旧单文件读序是否已全部清理",
+      "conclusion": "changed",
+      "evidence": "6 组 scans[] 在现行规则、导航、双语 README 与 evals/README.md 均零残留；evals/scenarios/*.json（不在 check-change.py TEXT_SUFFIXES 范围内）已另经 git grep 与 run-eval.py --validate 核实对齐"
+    },
+    {
+      "item": "多 owner：split-planning.md 与 parent-issue.md 按生命周期拆责后是否零正文复述、各自保唯一规范正文",
+      "conclusion": "changed",
+      "evidence": "split-planning §一–§三只承载拆单设计与 D3 改旧同步，parent-issue §一–§四只承载父单触发/结构/PR 分拣/4 红线/两级关单，二者仅以一跳指针互链且保留 parent-issue 原有 4 节标题锚点"
+    },
+    {
+      "item": "验收、范围与默认一致：L0 铁律、D0–D7 类型、必读核 16,500 字总上限、分级预算脚本（check-docs.sh）、Eval 20/22/23 与确定性单测是否一致无冲突",
+      "conclusion": "changed",
+      "evidence": "00-constitution.md 零改动且单文件 62 行/2,800 字严控不变；必读核总上限 16,500 字不变，L1/L2 单文件护栏放宽至 110 行/4,800 字，按需 Playbook 放宽至 4,500 字；check-docs.sh 新增 split-planning 与 25-spec-governance owner 守卫；test-run-eval.py 覆盖分层预算与 Eval 23 全矩阵"
+    },
+    {
+      "item": "权限与载体错配：Case 23 是否匿名化且仅叙述提议不作授权，历史归档与无关 worktree 是否零改动",
+      "conclusion": "match",
+      "evidence": "Case 23 落 references/40-cases/ 匿名化描述一次性实测样本且明示非授权依据；docs/archive/ 零改动"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "将原超载的 parent-issue.md 按方案期/实施期拆为 split-planning.md 与 parent-issue.md，收紧「文件重叠 ≠ 语义依赖」为同波次真实写入路径严格互斥 + 粗桶拆细/全局产物剥头尾/巨文件三选一，在 25/26 总纲增设 D2 切分表三项阻断，补齐汇总型现状文档单双轨定位与 D3 改旧全组 open 子单刷新，并将 check-docs.sh 升级为分层预算体系",
+    "old_behaviors": [
+      "parent-issue.md 单文件兼任方案期拆单设计与实施期父单治理并卡在 3,193/3,200 字，规则被迫高密度压缩且缺少大项/巨文件与汇总文档单定位",
+      "25-spec-governance 与 26-review-contract 仅核切分表回指，不拦截盘点表区间归属、双表归属冲突、虚拟写入路径、同波次改同一文件与验收依赖同波他单",
+      "parent-issue 原「文件重叠 ≠ 语义依赖」与「独占目录」约束过松，放行同波次共享业务/测试文件写冲突；D3 改旧冻结 spec 仅刷新依据 SHA，未要求同轮刷新全组受影响 open 子单",
+      "check-docs.sh 对 L1/L2 单文件与按需 Playbook 一刀切紧卡（3,800/3,400/3,200 字），导致核心层单文件 99.6%–99.8% 逼出电报体"
+    ]
+  }
+}
