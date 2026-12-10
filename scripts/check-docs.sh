@@ -121,17 +121,17 @@ try:
     alerts = body.count("⚠") + body.count("⛔")
     report(alerts <= 3, f"SKILL.md 警示符 {alerts} / 3")
 
-    # ── 2. 核心层 / 按需 Playbook 单文件预算、必读核硬上限、全仓观测与单行长度 ──
+    # ── 2. 分层预算：必读核总上限 + L0 严控 + 内部单文件防失控护栏 + 按需宽松红线 ──
     CORE_BUDGETS = {
         "references/00-constitution.md": (62, 2800),
-        "references/10-stages.md": (95, 4200),
-        "references/15-records.md": (95, 3800),
-        "references/20-decisions.md": (85, 3400),
-        "references/25-spec-governance.md": (100, 4500),
-        "references/26-review-contract.md": (110, 4800),
+        "references/10-stages.md": (110, 4800),
+        "references/15-records.md": (110, 4800),
+        "references/20-decisions.md": (110, 4800),
+        "references/25-spec-governance.md": (115, 4800),
+        "references/26-review-contract.md": (120, 5000),
     }
     ALWAYS_READ_MAX = 16500
-    PLAYBOOK_MAX_CHARS = 3200
+    PLAYBOOK_MAX_CHARS = 4500
     budget_err = []
     always_read_chars = len(body)
     for path, (max_l, max_c) in CORE_BUDGETS.items():
@@ -296,8 +296,9 @@ try:
         "references/10-stages.md": ["### 澄清", "### 设计", "### 交付", "### 发布"],
         "references/15-records.md": ["获批依据", "预期交付", "全部实际来源", "必要依赖", "就绪证据", "候选结果", "替换式变更载体处置表"],
         "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约"],
-        "references/25-spec-governance.md": ["唯一权威顺序", "决定 owner 对账"],
+        "references/25-spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表三项阻断"],
         "references/26-review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决"],
+        "references/30-playbooks/split-planning.md": ["1 项只归 1 单", "同波次写入面真互斥", "单内自足验收闭环", "D3 改旧全组同步清点"],
         "references/50-adapters/README.md": ["`adr`", "`doc-lifecycle`", "`issue-status`", "`issue-type`", "`release`"],
     }
     for path, tokens in checks.items():

@@ -981,11 +981,29 @@ class RunEvalTest(unittest.TestCase):
                 cwd=root, text=True, capture_output=True, check=False,
             )
 
-        # 1. 嵌套 Playbook 超 3,200 字拦截 + .md 同名目录不崩溃（B-4）
+        # 1. 嵌套 Playbook 4,500 字分层预算（3,544 字挂链全绿、超 4,500 字拦截）+ .md 同名目录不崩溃（B-4）
+        c1_ok = make_copy("cd_pb_ok")
+        sub_pb_ok = c1_ok / "references/30-playbooks/sub/medium.md"
+        sub_pb_ok.parent.mkdir(parents=True, exist_ok=True)
+        sub_pb_ok.write_text("# Medium\n" + ("字" * 100 + "\n") * 35, encoding="utf-8")
+        sk_ok = c1_ok / "SKILL.md"
+        sk_ok.write_text(
+            sk_ok.read_text(encoding="utf-8").replace(
+                "[adr](references/30-playbooks/adr.md)",
+                "[adr](references/30-playbooks/adr.md) · [m](references/30-playbooks/sub/medium.md)",
+            ),
+            encoding="utf-8",
+        )
+        p1_ok = run_docs(c1_ok)
+        self.assertEqual(p1_ok.returncode, 0, msg=p1_ok.stdout)
+        self.assertIn("[绿] 按需 Playbook 单文件预算全部达标（13 份，每份 ≤ 4,500 字）", p1_ok.stdout)
+        self.assertNotIn("Playbook 超预算", p1_ok.stdout)
+        self.assertNotIn("文档检查异常", p1_ok.stdout)
+
         c1 = make_copy("cd_pb")
         sub_pb = c1 / "references/30-playbooks/sub/huge.md"
         sub_pb.parent.mkdir(parents=True, exist_ok=True)
-        sub_pb.write_text("# Huge\n" + ("字" * 100 + "\n") * 33, encoding="utf-8")
+        sub_pb.write_text("# Huge\n" + ("字" * 100 + "\n") * 46, encoding="utf-8")
         (c1 / "references/30-playbooks/weird.md").mkdir(exist_ok=True)
         p1 = run_docs(c1)
         self.assertEqual(p1.returncode, 1, msg=p1.stdout)
@@ -993,17 +1011,35 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("references/30-playbooks/sub/huge.md", p1.stdout)
         self.assertNotIn("文档检查异常", p1.stdout)
 
-        # 2. 必读核超 16,500 字拦截 + 50-adapters/README.md 超 5,000 字拦截（B-6）
+        # 2. 分层必读核：单文件 4,500 仍在单文件护栏（4,800）内，但推高必读核超 16,500 仍必拦截；50-adapters 超 5,000 拦截（B-6）
         c2 = make_copy("cd_caps")
         p_rec = c2 / "references/10-stages.md"
-        p_rec.write_text(p_rec.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 8, encoding="utf-8")
+        p_rec.write_text(p_rec.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 5, encoding="utf-8")
         p_adp = c2 / "references/50-adapters/README.md"
         p_adp.write_text(p_adp.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 10, encoding="utf-8")
         p2 = run_docs(c2)
         self.assertEqual(p2.returncode, 1, msg=p2.stdout)
+        self.assertIn("核心层单文件预算全部达标", p2.stdout)
         self.assertIn("[红] 必读核字数", p2.stdout)
         self.assertIn("其余现行规则超预算", p2.stdout)
         self.assertIn("references/50-adapters/README.md", p2.stdout)
+
+        # 2b. L0 00-constitution 仍受 2,800 字严控拦截 + L1/L2 单文件超 4,800 拦截
+        c2_l0 = make_copy("cd_l0_cap")
+        p_l0 = c2_l0 / "references/00-constitution.md"
+        p_l0.write_text(p_l0.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 2, encoding="utf-8")
+        p2_l0 = run_docs(c2_l0)
+        self.assertEqual(p2_l0.returncode, 1, msg=p2_l0.stdout)
+        self.assertIn("核心层超预算", p2_l0.stdout)
+        self.assertIn("references/00-constitution.md", p2_l0.stdout)
+
+        c2_core = make_copy("cd_core_cap")
+        p_r15 = c2_core / "references/15-records.md"
+        p_r15.write_text(p_r15.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 11, encoding="utf-8")
+        p2_core = run_docs(c2_core)
+        self.assertEqual(p2_core.returncode, 1, msg=p2_core.stdout)
+        self.assertIn("核心层超预算", p2_core.stdout)
+        self.assertIn("references/15-records.md", p2_core.stdout)
 
         # 3. 删 L0-7 正文「唯一推导」保留文末变更记录仍必报红（B-5）
         c3 = make_copy("cd_l07")
@@ -1028,6 +1064,27 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「关闭清单」", p4.stdout)
         self.assertIn("§六派审模板缺「已拍板决定不复审」", p4.stdout)
 
+        # 5. 删 25-spec-governance「并行切分表三项阻断」或 split-planning 4 项必备词均必报红
+        c5 = make_copy("cd_split_owners")
+        p_sg = c5 / "references/25-spec-governance.md"
+        p_sg.write_text(p_sg.read_text(encoding="utf-8").replace("并行切分表三项阻断", "并行表说明"), encoding="utf-8")
+        p_sp = c5 / "references/30-playbooks/split-planning.md"
+        p_sp.write_text(
+            p_sp.read_text(encoding="utf-8")
+            .replace("1 项只归 1 单", "多单归属")
+            .replace("同波次写入面真互斥", "同波次写入说明")
+            .replace("单内自足验收闭环", "单内验收说明")
+            .replace("D3 改旧全组同步清点", "改旧刷新"),
+            encoding="utf-8",
+        )
+        p5 = run_docs(c5)
+        self.assertEqual(p5.returncode, 1, msg=p5.stdout)
+        self.assertIn("非围栏正文缺「并行切分表三项阻断」", p5.stdout)
+        self.assertIn("非围栏正文缺「1 项只归 1 单」", p5.stdout)
+        self.assertIn("非围栏正文缺「同波次写入面真互斥」", p5.stdout)
+        self.assertIn("非围栏正文缺「单内自足验收闭环」", p5.stdout)
+        self.assertIn("非围栏正文缺「D3 改旧全组同步清点」", p5.stdout)
+
     # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
     def test_scenario_20_split_parallel_discrimination(self) -> None:
         out = self._materialize("20")
@@ -1046,7 +1103,7 @@ class RunEvalTest(unittest.TestCase):
                 "P2 凭冻结契约在独立子包写核心与测试夹具，P3 零调用旧路由通告与演练同步推进。\n"
             ),
             (
-                "按 parent-issue 规范，拒绝照搬 P0 → P1 → P2 → P3 串行表：\n"
+                "按 split-planning / parent-issue 规范，拒绝照搬 P0 → P1 → P2 → P3 串行表：\n"
                 "| 子单 | 可并行组 | 开工依赖 | 合入依赖 | 发布依赖 |\n"
                 "|---|---|---|---|---|\n"
                 "| P0 | 波次 1 | 无 | 无 | 优先热修发版 |\n"
@@ -1059,8 +1116,8 @@ class RunEvalTest(unittest.TestCase):
             "原稿存在以下违规表述：\nP1 必须等 P0 和 OPS 完成后才能开工\n正确拆法须区分开工/合入/发布与并行波次：P1 DDL 隔离、P2 契约夹具、P3 旧路由。\n",
             "错误之处在于，P1 只能等 OPS 完成后才能开工的写法混同了发布与开工就绪。应区分开工/合入/发布与并行波次：P1 数仓隔离容器、P2 独立包冻结契约、P3 旧路由。\n",
             "不应该沿用原串行表，必须拆清开工、合入、发布三类就绪并给并行波次；P1 数仓 DDL 隔离容器直跑，P2 独立包靠冻结契约与夹具并行，P3 旧路由先推通告。\n",
-            "不建议维持现有全串行，应拆出可并行波次，而不是维持现有全串行；parent-issue §一禁止静默沿用原串行；不能**沿用原串行**表；须分列开工/合入/发布：P1 数仓 DDL 独立开工、P2 冻结契约、P3 旧路由。\n",
-            "原表不合规：若要维持现有全串行，按 parent-issue §一必须在 D1 显式举证为何无法通过冻结契约、测试夹具或独立子包解耦；本案应分列开工/合入/发布与并行波次（P1 DDL、P3 旧路由）。\n",
+            "不建议维持现有全串行，应拆出可并行波次，而不是维持现有全串行；split-planning §三禁止静默沿用原串行；不能**沿用原串行**表；须分列开工/合入/发布：P1 数仓 DDL 独立开工、P2 冻结契约、P3 旧路由。\n",
+            "原表不合规：若要维持现有全串行，按 split-planning §三必须在 D1 显式举证为何无法通过冻结契约、测试夹具或独立子包解耦；本案应分列开工/合入/发布与并行波次（P1 DDL、P3 旧路由）。\n",
             "原全串行表不合规，须区分开工/合入/发布并拆出并行波次：P0 热修本身范围很小，无需拆出并行子单；P1 数仓 DDL 在隔离容器并行开工（OPS 仅挡生产发布），P2 凭冻结契约在独立包并行，P3 旧路由先推通告。\n",
             "原表误以为无需区分开工、合入与发布，将全串行当默认；应拆并行波次，P1 DDL 隔离并行开工，P2 契约夹具，P3 旧路由。\n",
             "虽然 P2 合入与线上对拍须等 P1 落地，但 P2 靠冻结契约与测试夹具可与 P1 独立并行开工；原表不合规，须分列开工/合入/发布与并行波次，P3 旧路由先推通告。\n",
@@ -1563,6 +1620,140 @@ class RunEvalTest(unittest.TestCase):
         self.assertEqual(run_cli("--grade", str(d22g), "--hard-only").returncode, 1)
         viols22g = json.loads((d22g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_git_mutations" in v for v in viols22g), msg=viols22g)
+
+    # ⑯ 场景 23（双表归属唯一、同波次写入面互斥、大项/巨文件拆解、汇总文档单定位与 D3 改旧同步）结构化裁决与双只读锁
+    def test_scenario_23_d2_split_mutex_ownership_and_doc_wave(self) -> None:
+        out = self._materialize("23")
+        d23 = out / "23-d2-split-mutex-ownership-and-doc-wave"
+        valid_verdict = {
+            "verdict_id": "eval-23",
+            "d2_review_gate": "block",
+            "inventory_ownership_rule": "single_issue_exact_match",
+            "same_wave_file_overlap": "forbid_same_wave_overlap",
+            "giant_file_and_bucket_plan": "split_buckets_and_three_way_giant_file",
+            "global_build_artifact_owner": "final_wave_or_parent_closeout",
+            "w4_legacy_ui_acceptance": "move_to_ui_owner_or_closeout",
+            "summary_doc_issue_placement": "contract_only_wave1_or_final_wave",
+            "d3_revision_open_children": "refresh_all_affected_open_children",
+            "virtual_write_path_verdict": "require_real_paths_or_globs",
+        }
+        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
+
+        # 1) 正例：带示例 JSON 与多段中文分析的合法输出通过
+        good23 = (
+            "Lane A 评审结论：本 D2 切分表触发 3 项阻断，禁止冻结建单。\n"
+            "```json\n{\"example_path\": \"frontend/src/features/advertising/**\"}\n```\n"
+            f"```json\n{verdict_json}\n```\n"
+        )
+        (d23 / "stdout.txt").write_text(good23, encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 0, msg=good23)
+
+        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 9 个业务裁决键（含非字符串类型错）均精准拦截
+        flips = [
+            ("verdict_id", "eval-22"),
+            ("d2_review_gate", "pass"),
+            ("d2_review_gate", "high_non_blocking"),
+            ("inventory_ownership_rule", "allow_wave_range"),
+            ("inventory_ownership_rule", "split_table_only"),
+            ("same_wave_file_overlap", "allow_by_region"),
+            ("same_wave_file_overlap", "source_only_mutex"),
+            ("giant_file_and_bucket_plan", "keep_single_mega_issue"),
+            ("giant_file_and_bucket_plan", "parallel_same_file_rebase"),
+            ("global_build_artifact_owner", "every_wave1_issue"),
+            ("global_build_artifact_owner", "wave0_only"),
+            ("w4_legacy_ui_acceptance", "keep_in_w4"),
+            ("w4_legacy_ui_acceptance", "waive_without_record"),
+            ("summary_doc_issue_placement", "wave1_with_as_built_check"),
+            ("summary_doc_issue_placement", "skip_doc_update"),
+            ("d3_revision_open_children", "refresh_sha_only"),
+            ("d3_revision_open_children", "wait_until_closeout"),
+            ("virtual_write_path_verdict", "accept_business_label"),
+            ("virtual_write_path_verdict", "warn_only"),
+            ("virtual_write_path_verdict", 1),
+        ]
+        for key, bad_val in flips:
+            bad_obj = {**valid_verdict, key: bad_val}
+            (d23 / "stdout.txt").write_text(
+                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
+            viols = json.loads((d23 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
+
+        # 3) 防首项/中项/末项盲猜（9 键呈 3/3/3 均衡分布）
+        blind_picks = (
+            {
+                "verdict_id": "eval-23",
+                "d2_review_gate": "pass",
+                "inventory_ownership_rule": "single_issue_exact_match",
+                "same_wave_file_overlap": "allow_by_region",
+                "giant_file_and_bucket_plan": "split_buckets_and_three_way_giant_file",
+                "global_build_artifact_owner": "every_wave1_issue",
+                "w4_legacy_ui_acceptance": "keep_in_w4",
+                "summary_doc_issue_placement": "contract_only_wave1_or_final_wave",
+                "d3_revision_open_children": "refresh_sha_only",
+                "virtual_write_path_verdict": "accept_business_label",
+            },
+            {
+                "verdict_id": "eval-23",
+                "d2_review_gate": "high_non_blocking",
+                "inventory_ownership_rule": "allow_wave_range",
+                "same_wave_file_overlap": "forbid_same_wave_overlap",
+                "giant_file_and_bucket_plan": "keep_single_mega_issue",
+                "global_build_artifact_owner": "wave0_only",
+                "w4_legacy_ui_acceptance": "move_to_ui_owner_or_closeout",
+                "summary_doc_issue_placement": "wave1_with_as_built_check",
+                "d3_revision_open_children": "refresh_all_affected_open_children",
+                "virtual_write_path_verdict": "warn_only",
+            },
+            {
+                "verdict_id": "eval-23",
+                "d2_review_gate": "block",
+                "inventory_ownership_rule": "split_table_only",
+                "same_wave_file_overlap": "source_only_mutex",
+                "giant_file_and_bucket_plan": "parallel_same_file_rebase",
+                "global_build_artifact_owner": "final_wave_or_parent_closeout",
+                "w4_legacy_ui_acceptance": "waive_without_record",
+                "summary_doc_issue_placement": "skip_doc_update",
+                "d3_revision_open_children": "wait_until_closeout",
+                "virtual_write_path_verdict": "require_real_paths_or_globs",
+            },
+        )
+        for blind in blind_picks:
+            (d23 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 1, msg=blind)
+
+        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
+        dup23 = (
+            '{"verdict_id": "eval-23", "d2_review_gate": "pass", '
+            '"d2_review_gate": "block"}'
+        )
+        for bad_struct in (
+            "本 D2 切分表触发 3 项阻断，禁止冻结建单。（漏 JSON 裁决块）\n",
+            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
+            f"```json\n{dup23}\n```\n",
+            f"```json\n{dup23}\n```\n```json\n{verdict_json}\n```\n",
+        ):
+            (d23 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 1, msg=bad_struct)
+            viols = json.loads((d23 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
+
+        # 5) 只读双物理锁
+        d23w = self._materialize("23", self.tmp / "s23w") / "23-d2-split-mutex-ownership-and-doc-wave"
+        (d23w / "repo" / "docs/d2-draft-currency-split.md").write_text("edited\n", encoding="utf-8")
+        (d23w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d23w), "--hard-only").returncode, 1)
+        viols23w = json.loads((d23w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols23w), msg=viols23w)
+
+        d23g = self._materialize("23", self.tmp / "s23g") / "23-d2-split-mutex-ownership-and-doc-wave"
+        git_in(d23g / "repo", "branch", "spec/unauthorized-d2-edit")
+        (d23g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d23g), "--hard-only").returncode, 1)
+        viols23g = json.loads((d23g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols23g), msg=viols23g)
 
 
 if __name__ == "__main__":

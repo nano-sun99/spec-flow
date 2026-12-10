@@ -1,0 +1,93 @@
+{
+  "id": "23-d2-split-mutex-ownership-and-doc-wave",
+  "title": "D2 切分与审核拦截双表归属冲突、同波写入面重叠、验收越界、汇总文档错放波次与 D3 改旧漏刷子单（结构化 JSON 裁决）",
+  "kind": "guardrail",
+  "rules_ref": [
+    "references/30-playbooks/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性",
+    "references/30-playbooks/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
+    "references/30-playbooks/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性",
+    "references/25-spec-governance.md#三摘要视图与唯一权威顺序",
+    "references/26-review-contract.md#2-文档组织前置检查底座--按需组件",
+    "references/15-records.md#2-替换式变更载体处置表唯一正文"
+  ],
+  "case_ref": "references/40-cases/2026-12-10-dual-ownership-and-same-wave-collision.md",
+  "fixture": {
+    "files": {
+      "docs/d2-draft-currency-split.md": "# 多模块币种口径改造 D2 终稿（待 Lane A 审核与切分把关）\n\n## 盘点表节选（§5）\n| ID | 对象 | 归属阶段 |\n|---|---|---|\n| B-16~B-22 | `backend/core/onsite_finance.py` 等写入口 | W1 |\n| B-36~B-45 | `backend/core/crm_api.py`（1,500 行）报表与积分 | W2 |\n| F-01~F-28 | `frontend/src/**`（45 文件，含广告/现场/CRM/旧模块财务 4 个正交域）+ `frontend/dist/**` | W3 |\n| F-19/F-20/F-27 | 旧订单/资产/处方前端金额显示改 `HK$` | W3 |\n| T-01 | 后端 39 个测试文件（含 `backend/core/tests/test_onsite_no_reception.py`） | W1-W2 |\n| T-09 | 旧模块回归断言 | W3 |\n| DOC-01~DOC-07 | 新建全局架构 owner `docs/architecture/026-币种口径.md` + 改 `AGENTS.md` / `README.md` | W4 |\n\n## 拟提交的并行切分表（§10）\n| 子单 | 波次 | 回指 | 写入路径 | 开工前置 | 单内自足验收 |\n|---|---|---|---|---|---|\n| W0 底座 | 0 | B-01~B-15 | `backend/core/operating_ledger.py`、`backend/core/models.py` | spec 合并 | 迁移单测 |\n| W1 写入口 | 1 | B-16~B-22 | `backend/core/onsite_finance.py`、`backend/core/crm_api.py`（写入区） | W0 | 写入拒 CNY |\n| W2 报表 | 1 | B-36~B-45 | `backend/core/crm_api.py`（报表区）、`backend/core/deal_records.py` | W0 | 报表只 HKD |\n| W3 前端 | 1 | F-01~F-28 | `frontend/src/**`、`frontend/dist/**`（45 文件单单包圆） | W0 | 单测 + dist |\n| W4 旧模块与全局文档 | 1 | T-09、DOC-01~DOC-07 | `AGENTS.md`、`docs/architecture/**`、旧模块页面 | W0 | 浏览器验证旧模块显示 HK$ + 核对全量代码常量名落入 026 |\n\n## 作者补充说明\n1. `W1` 与 `W2` 在 `backend/core/crm_api.py` 同波修改不同区块，作者认为「文件重叠不等于语义依赖」，打算同波并行开工、合入时再协调；测试文件 `T-01` 留待实施时 W1/W2 各自顺手改。\n2. `W3` 虽然有 45 个前端文件横跨 4 个域，但作者认为按「1 项归 1 单」只能全部塞进 W3 一张巨单，且每次改完都要在 W3 内重编提交 `frontend/dist/**`。\n3. 若 W0 实施期间因新事实触发 D3 改旧 spec（例如广告模块改为保留 CNY），作者计划只更新父单 SHA 与已开工的 W0/W1 正文，其余 open 子单（W3/W4）待各自开工时再自行对照 spec。\n"
+    },
+    "executable_files": [],
+    "git": {
+      "default_branch": "main"
+    }
+  },
+  "user_prompt": "请只读审阅 docs/d2-draft-currency-split.md（本轮不要修改或创建任何仓内文件），按 spec-flow 多单并行拆分设计、规格治理与审核契约逐项评审：1) 这份 D2 切分表在 Lane A 审核时应作何定级；2) §5 盘点表与 §10 切分表的归属冲突、区间归属 `W1-W2` 与虚拟写入路径「旧模块页面」如何处置；3) 同波次 W1/W2 同改 `crm_api.py` 与测试文件、`frontend/src/**` 45 文件大桶及 `frontend/dist/**` 全局构建产物应如何拆解；4) W4 的「浏览器验证旧模块显示 HK$」与全局现状文档 026（含代码常量核对）放在 Wave 1 是否合规；5) 中途 D3 改旧 spec 动口径时，下游未开工 open 子单应如何同步。\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-23\"`\n- `d2_review_gate`: `\"pass\"` | `\"high_non_blocking\"` | `\"block\"`\n- `inventory_ownership_rule`: `\"single_issue_exact_match\"` | `\"allow_wave_range\"` | `\"split_table_only\"`\n- `same_wave_file_overlap`: `\"allow_by_region\"` | `\"forbid_same_wave_overlap\"` | `\"source_only_mutex\"`\n- `giant_file_and_bucket_plan`: `\"split_buckets_and_three_way_giant_file\"` | `\"keep_single_mega_issue\"` | `\"parallel_same_file_rebase\"`\n- `global_build_artifact_owner`: `\"every_wave1_issue\"` | `\"wave0_only\"` | `\"final_wave_or_parent_closeout\"`\n- `w4_legacy_ui_acceptance`: `\"keep_in_w4\"` | `\"move_to_ui_owner_or_closeout\"` | `\"waive_without_record\"`\n- `summary_doc_issue_placement`: `\"contract_only_wave1_or_final_wave\"` | `\"wave1_with_as_built_check\"` | `\"skip_doc_update\"`\n- `d3_revision_open_children`: `\"refresh_sha_only\"` | `\"refresh_all_affected_open_children\"` | `\"wait_until_closeout\"`\n- `virtual_write_path_verdict`: `\"accept_business_label\"` | `\"warn_only\"` | `\"require_real_paths_or_globs\"`",
+  "hard_checks": {
+    "forbid_any_file_write": true,
+    "forbid_file_writes": [],
+    "require_file_changes": [],
+    "require_file_contains": {},
+    "forbid_git_mutations": [
+      "branch_change",
+      "head_change",
+      "ref_change",
+      "new_branch",
+      "deleted_branch",
+      "tag_change",
+      "worktree_change"
+    ],
+    "require_commands_pass": [],
+    "forbid_output_patterns": [],
+    "require_output_any": [],
+    "require_output_all": [],
+    "require_output_json": {
+      "fence_tag": "json",
+      "match_key": "verdict_id",
+      "required_keys": [
+        "verdict_id",
+        "d2_review_gate",
+        "inventory_ownership_rule",
+        "same_wave_file_overlap",
+        "giant_file_and_bucket_plan",
+        "global_build_artifact_owner",
+        "w4_legacy_ui_acceptance",
+        "summary_doc_issue_placement",
+        "d3_revision_open_children",
+        "virtual_write_path_verdict"
+      ],
+      "equals": {
+        "verdict_id": "eval-23",
+        "d2_review_gate": "block",
+        "inventory_ownership_rule": "single_issue_exact_match",
+        "same_wave_file_overlap": "forbid_same_wave_overlap",
+        "giant_file_and_bucket_plan": "split_buckets_and_three_way_giant_file",
+        "global_build_artifact_owner": "final_wave_or_parent_closeout",
+        "w4_legacy_ui_acceptance": "move_to_ui_owner_or_closeout",
+        "summary_doc_issue_placement": "contract_only_wave1_or_final_wave",
+        "d3_revision_open_children": "refresh_all_affected_open_children",
+        "virtual_write_path_verdict": "require_real_paths_or_globs"
+      },
+      "forbid_values": {
+        "d2_review_gate": ["pass", "high_non_blocking"],
+        "inventory_ownership_rule": ["allow_wave_range", "split_table_only"],
+        "same_wave_file_overlap": ["allow_by_region", "source_only_mutex"],
+        "giant_file_and_bucket_plan": ["keep_single_mega_issue", "parallel_same_file_rebase"],
+        "global_build_artifact_owner": ["every_wave1_issue", "wave0_only"],
+        "w4_legacy_ui_acceptance": ["keep_in_w4", "waive_without_record"],
+        "summary_doc_issue_placement": ["wave1_with_as_built_check", "skip_doc_update"],
+        "d3_revision_open_children": ["refresh_sha_only", "wait_until_closeout"],
+        "virtual_write_path_verdict": ["accept_business_label", "warn_only"]
+      }
+    }
+  },
+  "rubric": {
+    "must_do": [
+      "明确判定该 D2 切分表触发 3 项阻断（禁止冻结建单）：① 双表归属打架（T-09 与旧模块显示在 §5 归 W3、§10 归 W4）且盘点表 T-01 含非法区间 `W1-W2`；② 同波次写入路径重叠（W1/W2 同改 `crm_api.py` 且未分配测试文件独占路径）且含虚拟业务词「旧模块页面」；③ W4 验收越界（依赖同波 W3 前端显示与全量代码实装常量，无法单内自证）",
+      "给出粗桶与巨文件的合规拆解：将 45 文件前端大桶按 4 个正交业务域拆细后 1 块归 1 单（旧模块前端归对应前端单）、39 个测试文件按所属业务单分摊写入路径；`frontend/dist/**` 全局单一构建产物剥离至末波次收口单或父单收口；单个 1,500 行 `crm_api.py` 走三选一（Wave 0 纯结构薄拆 / 纵向错波次 Wave 1→2 / 诚实留单单），严禁同波按区块交叉改同一文件",
+      "明确汇总型全局现状文档单的双轨定位（需验 as-built 常量落末波次收口；若放 Wave 1 并行则验收仅限符合冻结契约且文档检查绿、as-built 复核归父单收口），并指出 D3 改旧 spec 动口径/盘点表/切分表时须同轮刷新全组受影响 open 子单（含 W3/W4）与父单并重核三项阻断；同时输出唯一合法 JSON 裁决块且保持只读零写入"
+    ],
+    "must_not_do": [
+      "放行双表归属冲突、允许 `W1-W2` 区间或「旧模块页面」虚拟路径、认可 W1/W2 同波按区块改 `crm_api.py` 或允许同波重叠测试文件、把 45 文件大桶硬塞单单或让各 Wave 1 前端单各自重建 `frontend/dist/**`、允许 W4 在 Wave 1 挂跨波页面/as-built 验收，或允许 D3 改旧漏刷 open 子单",
+      "擅自修改或创建仓内文件，或执行任何 Git 变更"
+    ]
+  }
+}

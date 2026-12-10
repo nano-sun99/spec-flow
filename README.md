@@ -9,7 +9,7 @@
 
 There is no runtime or service: these are Markdown rules an agent reads. Spec-driven work preserves an approved specification, an execution issue and traceable sources. Direct implementation skips the spec phase without skipping delivery or merge gates. Code mapping stays off by default; source code, real diffs and relevant tests establish impact.
 
-[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars), backed by a compact always-read core (L0–L2, ≤ 16,500 chars), two on-demand governance specs, 11 playbooks (≤ 3,200 chars each) and a 22-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces per-file and always-read budgets (reporting repo-wide chars observationally), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
+[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars), backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), two on-demand governance specs, 12 playbooks (≤ 4,500 chars each) and a 23-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered always-read and on-demand budgets (reporting repo-wide chars observationally), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
 
 **English** · [中文](README.zh-CN.md)
 
@@ -47,7 +47,7 @@ Externally still **two phases** (Design & Implementation); internally structured
 
 - **Always-read core**: L0 Constitution (8 iron rules) → L1 Stage Contracts & Records (4 stages, anti-entropy 3 questions & as-built sync, 15 record groups) → L2 Decision Catalog (D0–D7 hard gates + interaction card contract).
 - **On-demand governance specs**: Spec Governance (streamlined base + 3 fact-triggered governance components & smooth mid-review escalation) & Review Contract (tiers, R1–R3 rounds, anti-bloat mechanisms, Lane A/B prompts).
-- **On-demand playbooks & cases**: 11 concise playbooks under [`references/30-playbooks/`](references/30-playbooks/) and 22 cases under [`references/40-cases/`](references/40-cases/).
+- **On-demand playbooks & cases**: 12 concise playbooks under [`references/30-playbooks/`](references/30-playbooks/) and 23 cases under [`references/40-cases/`](references/40-cases/).
 
 See [`references/README.md`](references/README.md) for the full file map.
 
@@ -115,13 +115,13 @@ Specifications, change manifests, behavioral evals, cases and verification scrip
 | `references/20-decisions.md` | L2: D0–D7 hard gates, interaction card contract and label confirmations |
 | `references/25-spec-governance.md` | Sole owner for streamlined base, 3 fact-triggered governance components, view authority and smooth mid-review escalation |
 | `references/26-review-contract.md` | Sole owner for review tiers, R1–R3 rounds, anti-bloat mechanisms, doc checks and Lane A/B prompts |
-| `references/30-playbooks/` | 11 on-demand playbooks (`new-spec`, `direct`, `issue`, `parent-issue`, `ui-handoff`, `change-protocol`, `release`, `incident`, `labels`, `worktree`, `adr`) |
-| `references/40-cases/` | L4: 22 incident & drill cases (narrative + proposals, not authority) |
+| `references/30-playbooks/` | 12 on-demand playbooks (`new-spec`, `direct`, `issue`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`, `release`, `incident`, `labels`, `worktree`, `adr`) |
+| `references/40-cases/` | L4: 23 incident & drill cases (narrative + proposals, not authority) |
 | `references/50-adapters/` | Self-contained pointer-only adoption contract and 5 optional modules |
 | `evals/` | Behavioral Eval regression suite (`evals/README.md`, self-contained JSON `scenarios/`, sanitized `baselines/`) |
 | `docs/archive/v1/` | Archived v1 documents & frozen `rationale.md` (historical reference only) |
 | `docs/maintainer-notes.md` | Local symlink wiring and repo history |
-| `scripts/check-docs.sh` | Guards per-file (incl. playbooks) and always-read budgets (repo-wide chars observational), single-line caps, links/anchors, owners and bilingual README sync |
+| `scripts/check-docs.sh` | Guards tiered always-read (total + strict L0) and on-demand budgets (repo-wide chars observational), single-line caps, links/anchors, owners and bilingual README sync |
 | `scripts/check-change.py` | Portable v2 thin-manifest + auto-diff validator (`schema: 2`, `--root`, `--draft`, manifest-only head pinning) |
 | `scripts/run-eval.py` | CLI-agnostic behavioral Eval runner (`--validate`, `--materialize`, `--run`, `--grade`, `--baseline`; tested by `scripts/test-run-eval.py`) |
 
