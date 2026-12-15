@@ -3,10 +3,18 @@
   "change": "2026-12-15-wave0-supply-contract",
   "title": "补齐 Wave 0 底座供给完备契约（D2 切分表扩为四项阻断）与 Wave 1+ 底座缺件熔断分流红线",
   "base": "8402ed8e4f80959ab495a62e78cc47c964fc8e6e",
-  "head": "HEAD",
+  "head": "3a78ca98a95be08c5940696526563893b2c73e92",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "批准直接干（task/wave0-supply-contract + 组件 3 manifest）、升格 D2 / Lane A 并行切分表四项阻断、全套闭环含 Case 24 与 Eval 24；PR #214 R1 双路重审、拍板 B-4 纯实现漏落 vs D3 改旧显式分流与 R1 全改 10 项；R2 轻审仅复核 10/10 闭合（0 阻断 0 高 0 中 1 低 R2-N1）；R2 拍板全改 R2-N1 并完成 manifest-only 正式钉扎",
+    "timestamp": "2026-12-15",
+    "scope": "PR #214：split-planning.md（Wave 0 底座供给完备四项阻断与 Wave 1+ 底座缺件熔断显式分流）、parent-issue.md（导言/块 ② 与第 ③ 类共享底座 fix/* 护栏）、25-spec-governance.md / 26-review-contract.md / 20-decisions.md（D2 四项阻断同步，必读核净减 1 字）、new-spec.md / SKILL.md / 双语 README / evals/README.md 同步、匿名 Case 24、Eval 24 与确定性单测、check-docs.sh 守卫词升级（不动 L0 铁律与 D0–D7 类型）",
+    "base": "8402ed8e4f80959ab495a62e78cc47c964fc8e6e",
+    "head": "3a78ca98a95be08c5940696526563893b2c73e92",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/214#issuecomment-7727186352"
+  },
   "rules": [
     {
       "id": "R-001",
@@ -47,7 +55,7 @@
         "references/30-playbooks/new-spec.md",
         "SKILL.md"
       ],
-      "summary": "在必读核 L2 20-decisions.md D2 证据摘要净增 0 字同步四项阻断（单归属/互斥/底座供给/自证/全串行），在 new-spec.md §二同步 Wave 0 供给与缺件熔断指针及常见坑，在 SKILL.md 同步 L4 案例计数 23 → 24（必读核字数零增长；联动 references/README.md、双语 README、evals/README.md 与 check-docs.sh 守卫词）",
+      "summary": "在必读核 L2 20-decisions.md D2 证据摘要净减 1 字同步四项阻断（单归属/互斥/底座供给/自证/全串行），在 new-spec.md §二同步 Wave 0 供给与缺件熔断指针及常见坑，在 SKILL.md 同步 L4 案例计数 23 → 24（必读核净减 1 字；联动 references/README.md、双语 README、evals/README.md 与 check-docs.sh 守卫词）",
       "disposition": "replace",
       "status": "done"
     }
@@ -108,7 +116,7 @@
     {
       "item": "验收、范围与默认一致：L0 铁律、D0–D7 类型、必读核 16,500 字上限、按需单文件预算、check-docs.sh 守卫词、Eval 24 与确定性单测是否一致无冲突",
       "conclusion": "changed",
-      "evidence": "00-constitution.md 零改动，SKILL.md 与 20-decisions.md 合计必读核净增 0 字（16,423/16,500 字），26-review-contract 守住 5,000 字内，check-docs.sh 新增 Wave 0 供给完备与缺件熔断守卫并经 HTML 注释/围栏遮蔽负例单测验证，Eval 24 去泄题中性化枚举与 test-run-eval.py 单测全矩阵覆盖"
+      "evidence": "00-constitution.md 零改动，SKILL.md 与 20-decisions.md 合计必读核净减 1 字（16,422/16,500 字），26-review-contract 守住 5,000 字内，check-docs.sh 新增 Wave 0 供给完备与缺件熔断守卫并经 HTML 注释/围栏遮蔽负例单测验证，Eval 24 去泄题中性化枚举与 test-run-eval.py 单测全矩阵覆盖"
     },
     {
       "item": "权限与载体错配：Case 24 是否匿名化、无祈使语态且仅叙述提议不作授权，历史归档与无关仓是否零改动",
