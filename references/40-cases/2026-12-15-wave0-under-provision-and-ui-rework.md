@@ -3,7 +3,7 @@
 - **来源**：2026-12 某多主体薪酬核算与对账系统一期（5 页 React/shadcn 前端 + Go 后端）多波次并行拆分与实施实测记录（一次性事实样本，非采用名单）
 
 - **情况**：一份跨前后端的单 spec 需求按 3 波次拆为 1 张父单 + 6 张子单（Wave 0 `S1` 独占工程底座、`package.json`、`components/**`、`index.css` 与登录页；Wave 1 `S2`/`S3` 两条后端单与 `S4`/`S5` 两条前端单并行；Wave 2 `S6` 全链路 E2E 与现状文档收口）。决定表已明确拍板前端采用 `shadcn/ui` 标准组件与 CSS 变量 Token，且规格页面矩阵明确列出 4 个业务页所需的抽屉、弹窗、筛选下拉、页签、开关、浮层、进度条、骨架屏、分页、表格与绿/黄/红状态灯。
-- **预期**：Wave 0 做到「业务极薄、供给必全」——不塞业务逻辑，但凡被 ≥2 张下游单消费或写入权锁在 Wave 0 的共享区，D2 即须对照全组下游页面矩阵与子单职责冻结具名供给清单（精确到外部依赖包名、全部 UI 基础件及官方 CLI 落位方式、主题与状态语义 Token、跨端运行时 DTO），并纳入 Wave 0 单内验收；Wave 1 实施期若发现底座仍有缺件，立刻停报走共享底座补丁 PR 合入主干，严禁在业务私有目录私造替代基础件。
+- **预期**：Wave 0 达到「业务极薄、供给必全」——不塞业务逻辑，但凡被 ≥2 张下游单消费或写入权锁在 Wave 0 的共享区，D2 即对照全组下游实际涉及类别冻结具名供给清单（精确到外部依赖包名、全部 UI 基础件及官方 CLI 落位方式、主题与状态语义 Token、跨端运行时 DTO），并纳入 Wave 0 单内验收；Wave 1 实施期若发现底座仍有缺件，能够及时停报并按性质分流（纯实现漏落走共享底座补丁 PR，动冻结契约则先走 D3 改旧），而非在业务私有目录私造替代基础件。
 - **实际**：
   1. **D2 前端供给只写口号未展开具名清单**：规格对后端 `S1` 逐个点名冻结了 10 个依赖包、12 张物理表与 3 个路由签名，但对前端只笼统写了「锁齐 `shadcn/ui` Radix 组件包与基础组件」，既未对照 4 个业务页展开组件清单与官方 CLI 落位要求，也漏了 `--popover` 与 `success`/`warning` 语义 Token；同期跨端运行时 JSON DTO 亦未在 Wave 0 冻结。
   2. **Wave 0 按自身最小页验收合法放行半成品**：`S1` 单内验收仅覆盖 `/login` 登录页三态截图，因此实际仅安装 2 个 Radix 包（`label`/`slot`）、手写 6 个简化版基础件与自建 toaster，未跑官方 `shadcn CLI`，却完全合规地通过审核并合入主干。
@@ -14,6 +14,6 @@
   - 「极薄 Wave 0」的准确语义应是「业务极薄、供给必全」：不把业务塞进 Wave 0，但全组下游消费的共享依赖、UI 基础件（含生成方式）、语义 Token 与运行时 DTO 须在 D2 具名冻结并入 Wave 0 验收，而不能只验 Wave 0 自身最小页；
   - 将「Wave 0 底座供给完备」升格为并行切分表第四项 D2 / Lane A 阻断红线，可在零代码成本的方案期拦下虚写口号与缺项；
   - 为 Wave 1+ 增设「底座缺件熔断红线」并与 `parent-issue` §二第 ③ 类共享底座 `fix/*` 白名单打通（新增外部依赖仍走 L0-1 确认），可用一次极薄底座小 PR 彻底替代下游多目录重复造轮子与事后全站重构。
-- **影响提议**：提议在 `30-playbooks/split-planning.md` §一–§三落位 Wave 0 底座供给完备规范与 Wave 1+ 底座缺件熔断红线；在 `30-playbooks/parent-issue.md` §二第 ③ 类白名单承接 Wave 0 漏供补丁 PR；在 `25-spec-governance.md` §三与 `26-review-contract.md` §四.2/§六将并行切分表三项阻断扩为四项阻断；同步 `new-spec.md`、`check-docs.sh` 守卫词、双语 README 与 Eval `24` 回归。本案例仅作事实叙述与提议，本身不构成规则或授权依据。
-- **用户是否批准偏离**：是。用户于 2026-12-15 逐项拍板批准直接干（`task/wave0-supply-contract` + 组件 3 manifest）、升格 D2 / Lane A 四项阻断红线及全套闭环（含匿名 Case 24、Eval 24、单测与双语 README）。
-- **被哪条规则覆盖 / superseded_by**：覆盖于 `30-playbooks/split-planning.md`（§一–§三）、`30-playbooks/parent-issue.md`（§二）、`25-spec-governance.md`（§三）、`26-review-contract.md`（§四.2/§六）、`30-playbooks/new-spec.md`（§二）与 `scripts/check-docs.sh`；superseded_by：无。
+- **影响提议**：提议在 `30-playbooks/split-planning.md` §一–§三落位 Wave 0 底座供给完备规范（按全组下游实际涉及类别）与 Wave 1+ 底座缺件熔断分流红线（纯实现漏落走第 ③ 类共享底座 `fix/*`，动冻结契约/供给口径先走 D3 改旧）；在 `30-playbooks/parent-issue.md` §二第 ③ 类白名单承接已批准 spec 既定消费的 Wave 0 漏供补丁；在 `25-spec-governance.md` §三、`26-review-contract.md` §四.2/§六与 `20-decisions.md`（D2）将并行切分表三项阻断扩为四项阻断；同步 `new-spec.md`、`check-docs.sh` 守卫词、双语 README 与 Eval `24` 回归。本案例仅作事实叙述与提议，本身不构成规则或授权依据。
+- **用户是否批准偏离**：是。用户于 2026-12-15 逐项拍板批准直接干（`task/wave0-supply-contract` + 组件 3 manifest）、升格 D2 / Lane A 四项阻断红线、B-4 缺件按实现漏落与 D3 改旧显式分流及全套闭环（含匿名 Case 24、Eval 24、单测与双语 README）。
+- **被哪条规则覆盖 / superseded_by**：覆盖于 `30-playbooks/split-planning.md`（§一–§三）、`30-playbooks/parent-issue.md`（§二）、`25-spec-governance.md`（§三）、`26-review-contract.md`（§四.2/§六）、`20-decisions.md`（D2）、`30-playbooks/new-spec.md`（§二）与 `scripts/check-docs.sh`；superseded_by：无。

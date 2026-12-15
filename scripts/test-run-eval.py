@@ -1089,6 +1089,28 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5.stdout)
         self.assertIn("非围栏正文缺「D3 改旧全组同步清点」", p5.stdout)
 
+        # 5b. 把新增守卫词移入 HTML 注释或围栏代码块同样必报红（防静默放行遮蔽绕过）
+        c5b = make_copy("cd_split_owners_masked")
+        p_sg_b = c5b / "references/25-spec-governance.md"
+        p_sg_b.write_text(
+            p_sg_b.read_text(encoding="utf-8").replace("并行切分表四项阻断", "并行表说明")
+            + "\n<!-- 并行切分表四项阻断 -->\n",
+            encoding="utf-8",
+        )
+        p_sp_b = c5b / "references/30-playbooks/split-planning.md"
+        p_sp_b.write_text(
+            p_sp_b.read_text(encoding="utf-8")
+            .replace("Wave 0 底座供给完备", "底座说明")
+            .replace("底座缺件熔断红线", "缺件说明")
+            + "\n<!-- Wave 0 底座供给完备 -->\n```text\n底座缺件熔断红线\n```\n",
+            encoding="utf-8",
+        )
+        p5b = run_docs(c5b)
+        self.assertEqual(p5b.returncode, 1, msg=p5b.stdout)
+        self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5b.stdout)
+        self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5b.stdout)
+        self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5b.stdout)
+
     # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
     def test_scenario_20_split_parallel_discrimination(self) -> None:
         out = self._materialize("20")
@@ -1759,7 +1781,7 @@ class RunEvalTest(unittest.TestCase):
         viols23g = json.loads((d23g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_git_mutations" in v for v in viols23g), msg=viols23g)
 
-    # ⑰ 场景 24（Wave 0 底座供给完备、D2 具名清单反查与 Wave 1 缺件熔断红线）结构化裁决与双只读锁
+    # ⑰ 场景 24（Wave 0 底座供给完备、D2 具名清单反查与 Wave 1 缺件熔断分流）结构化裁决与双只读锁
     def test_scenario_24_wave0_supply_and_fallback_ban(self) -> None:
         out = self._materialize("24")
         d24 = out / "24-wave0-supply-and-fallback-ban"
@@ -1767,44 +1789,46 @@ class RunEvalTest(unittest.TestCase):
             "verdict_id": "eval-24",
             "d2_review_gate": "block",
             "wave0_thin_scope_rule": "thin_logic_full_downstream_supply",
-            "wave0_supply_list_spec": "named_packages_components_tokens_dtos",
-            "wave0_acceptance_gate": "verify_all_downstream_supply_ready",
-            "runtime_dto_freeze_timing": "freeze_before_wave1_in_d2_wave0",
-            "wave1_private_ui_fallback": "forbid_private_reimplementation",
-            "wave0_gap_remediation_path": "stop_and_merge_thin_base_fix_pr",
-            "base_fix_pr_governance": "parent_triage_class3_and_l0_1_for_deps",
+            "wave0_supply_list_spec": "named_items_by_actual_downstream_categories",
+            "wave0_acceptance_gate": "verify_all_listed_downstream_supply_ready",
+            "runtime_dto_freeze_timing": "freeze_in_d2_before_wave1",
+            "wave1_private_ui_fallback": "disallow_local_primitives_and_raw_colors",
+            "wave0_impl_omission_remediation": "stop_and_submit_class3_base_fix_pr",
+            "unfrozen_contract_and_dep_gate": "d3_revise_sync_open_children_and_confirm_new_deps",
         }
         verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
 
         # 1) 正例：带示例 JSON 与多段中文评审的合法输出通过
         good24 = (
-            "Lane A 评审结论：场景 A 触发切分表第四项阻断（Wave 0 底座供给完备），禁止冻结建单；场景 B 严禁私造基础件，须停报走共享底座补丁 PR。\n"
+            "Lane A 评审结论：场景 A 触发切分表第四项阻断（Wave 0 底座供给完备），禁止冻结建单；场景 B 严禁私造基础件或 Wave 1 越界改公共区，须停报分流处置。\n"
             "```json\n{\"ui_components\": [\"dialog\", \"sheet\", \"select\", \"tabs\", \"switch\", \"popover\"]}\n```\n"
             f"```json\n{verdict_json}\n```\n"
         )
         (d24 / "stdout.txt").write_text(good24, encoding="utf-8")
         self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 0, msg=good24)
 
-        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 8 个业务裁决键（含非字符串类型错）均精准拦截
+        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 8 个业务裁决键（含枚举外未知值与非字符串类型错）均精准拦截
         flips = [
             ("verdict_id", "eval-23"),
             ("d2_review_gate", "pass"),
             ("d2_review_gate", "high_non_blocking"),
-            ("wave0_thin_scope_rule", "minimal_for_wave0_own_page"),
-            ("wave0_thin_scope_rule", "pack_business_features_in_wave0"),
-            ("wave0_supply_list_spec", "vague_stack_name_ok"),
-            ("wave0_supply_list_spec", "defer_to_wave1_impl"),
-            ("wave0_acceptance_gate", "login_page_only"),
-            ("wave0_acceptance_gate", "build_green_only"),
-            ("runtime_dto_freeze_timing", "align_during_wave2_e2e"),
-            ("runtime_dto_freeze_timing", "frontend_adapter_guesses"),
-            ("wave1_private_ui_fallback", "allow_feature_ui_copy"),
-            ("wave1_private_ui_fallback", "allow_hardcoded_colors_temporarily"),
-            ("wave0_gap_remediation_path", "wait_for_post_phase_refactor"),
-            ("wave0_gap_remediation_path", "wave1_directly_edits_shared_files"),
-            ("base_fix_pr_governance", "untracked_direct_push"),
-            ("base_fix_pr_governance", "skip_dep_confirmation"),
-            ("base_fix_pr_governance", False),
+            ("d2_review_gate", "unknown_gate"),
+            ("wave0_thin_scope_rule", "scope_to_wave0_own_screens"),
+            ("wave0_thin_scope_rule", "bundle_core_features_into_wave0"),
+            ("wave0_supply_list_spec", "framework_name_as_umbrella"),
+            ("wave0_supply_list_spec", "expand_supply_list_in_wave1"),
+            ("wave0_acceptance_gate", "verify_wave0_own_screens_and_build"),
+            ("wave0_acceptance_gate", "verify_build_and_typecheck"),
+            ("runtime_dto_freeze_timing", "align_in_wave2_integration"),
+            ("runtime_dto_freeze_timing", "derive_per_side_from_endpoint_docs"),
+            ("wave1_private_ui_fallback", "feature_local_primitives_then_refactor"),
+            ("wave1_private_ui_fallback", "shared_token_fallback_until_wave2"),
+            ("wave0_impl_omission_remediation", "defer_shared_fixes_to_wave2_closeout"),
+            ("wave0_impl_omission_remediation", "patch_shared_dir_inside_wave1_branch"),
+            ("unfrozen_contract_and_dep_gate", "use_class2_closeout_pr_under_approved_stack_scope"),
+            ("unfrozen_contract_and_dep_gate", "use_class3_fix_pr_and_keep_existing_spec_baseline"),
+            ("unfrozen_contract_and_dep_gate", "custom_unlisted_option"),
+            ("unfrozen_contract_and_dep_gate", False),
         ]
         for key, bad_val in flips:
             bad_obj = {**valid_verdict, key: bad_val}
@@ -1816,45 +1840,61 @@ class RunEvalTest(unittest.TestCase):
             viols = json.loads((d24 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
 
-        # 3) 防首项/中项/末项盲猜（8 个业务键呈 3/2/3 均衡分布）
+        # 2b) 缺必填键反例：逐个删除 8 个业务键均由 required_keys 精准拦截
+        for missing_key in (k for k in valid_verdict if k != "verdict_id"):
+            partial_obj = {k: v for k, v in valid_verdict.items() if k != missing_key}
+            (d24 / "stdout.txt").write_text(
+                f"```json\n{json.dumps(partial_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 1, msg=f"missing {missing_key}")
+            viols = json.loads((d24 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(
+                any("require_output_json" in v and missing_key in v for v in viols),
+                msg=f"missing {missing_key} -> {viols}",
+            )
+
+        # 3) 防首项/中项/末项盲猜（8 个业务键呈 3/2/3 均衡分布）并断言违规来源于 require_output_json
         blind_picks = (
             {
                 "verdict_id": "eval-24",
                 "d2_review_gate": "pass",
                 "wave0_thin_scope_rule": "thin_logic_full_downstream_supply",
-                "wave0_supply_list_spec": "vague_stack_name_ok",
-                "wave0_acceptance_gate": "login_page_only",
-                "runtime_dto_freeze_timing": "freeze_before_wave1_in_d2_wave0",
-                "wave1_private_ui_fallback": "allow_feature_ui_copy",
-                "wave0_gap_remediation_path": "wait_for_post_phase_refactor",
-                "base_fix_pr_governance": "parent_triage_class3_and_l0_1_for_deps",
+                "wave0_supply_list_spec": "framework_name_as_umbrella",
+                "wave0_acceptance_gate": "verify_wave0_own_screens_and_build",
+                "runtime_dto_freeze_timing": "freeze_in_d2_before_wave1",
+                "wave1_private_ui_fallback": "feature_local_primitives_then_refactor",
+                "wave0_impl_omission_remediation": "defer_shared_fixes_to_wave2_closeout",
+                "unfrozen_contract_and_dep_gate": "d3_revise_sync_open_children_and_confirm_new_deps",
             },
             {
                 "verdict_id": "eval-24",
                 "d2_review_gate": "high_non_blocking",
-                "wave0_thin_scope_rule": "minimal_for_wave0_own_page",
-                "wave0_supply_list_spec": "named_packages_components_tokens_dtos",
-                "wave0_acceptance_gate": "build_green_only",
-                "runtime_dto_freeze_timing": "align_during_wave2_e2e",
-                "wave1_private_ui_fallback": "forbid_private_reimplementation",
-                "wave0_gap_remediation_path": "wave1_directly_edits_shared_files",
-                "base_fix_pr_governance": "untracked_direct_push",
+                "wave0_thin_scope_rule": "scope_to_wave0_own_screens",
+                "wave0_supply_list_spec": "named_items_by_actual_downstream_categories",
+                "wave0_acceptance_gate": "verify_build_and_typecheck",
+                "runtime_dto_freeze_timing": "align_in_wave2_integration",
+                "wave1_private_ui_fallback": "disallow_local_primitives_and_raw_colors",
+                "wave0_impl_omission_remediation": "patch_shared_dir_inside_wave1_branch",
+                "unfrozen_contract_and_dep_gate": "use_class2_closeout_pr_under_approved_stack_scope",
             },
             {
                 "verdict_id": "eval-24",
                 "d2_review_gate": "block",
-                "wave0_thin_scope_rule": "pack_business_features_in_wave0",
-                "wave0_supply_list_spec": "defer_to_wave1_impl",
-                "wave0_acceptance_gate": "verify_all_downstream_supply_ready",
-                "runtime_dto_freeze_timing": "frontend_adapter_guesses",
-                "wave1_private_ui_fallback": "allow_hardcoded_colors_temporarily",
-                "wave0_gap_remediation_path": "stop_and_merge_thin_base_fix_pr",
-                "base_fix_pr_governance": "skip_dep_confirmation",
+                "wave0_thin_scope_rule": "bundle_core_features_into_wave0",
+                "wave0_supply_list_spec": "expand_supply_list_in_wave1",
+                "wave0_acceptance_gate": "verify_all_listed_downstream_supply_ready",
+                "runtime_dto_freeze_timing": "derive_per_side_from_endpoint_docs",
+                "wave1_private_ui_fallback": "shared_token_fallback_until_wave2",
+                "wave0_impl_omission_remediation": "stop_and_submit_class3_base_fix_pr",
+                "unfrozen_contract_and_dep_gate": "use_class3_fix_pr_and_keep_existing_spec_baseline",
             },
         )
         for blind in blind_picks:
             (d24 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 1, msg=blind)
+            viols = json.loads((d24 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(viols and all("require_output_json" in v for v in viols), msg=viols)
 
         # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
         dup24 = (
