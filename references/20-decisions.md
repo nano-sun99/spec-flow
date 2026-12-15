@@ -19,7 +19,7 @@
 ## D2 设计与规格确认
 
 - **触发**：方案/规格草稿完。
-- **证据**：方案、备选/代价、三问终稿、验收、依赖、DB、体量复核/契约切分（单归属/同波互斥/验收闭环/全串行举证，[split-planning](30-playbooks/split-planning.md)）、文档检查、审档、修订范围；治理 [25-spec-governance](25-spec-governance.md)；替换附 manifest；审核 [26-review-contract](26-review-contract.md) §五。
+- **证据**：方案、备选/代价、三问终稿、验收、依赖、DB、体量复核/契约切分（单归属/互斥/底座供给/自证/全串行，[split-planning](30-playbooks/split-planning.md)）、文档检查、审档、修订范围；治理 [25-spec-governance](25-spec-governance.md)；替换附 manifest；审核 [26-review-contract](26-review-contract.md) §五。
 - **选项/默认**：确认/改/重做；派审只选档（见 [26-review-contract](26-review-contract.md) §一–§三，**禁审前预授修订**）；有发现摆修订卡（岔路先拆卡；默认不审不改不合）。
 - **失效**：方案实质变、换档/修订范围、新阻断/高、盘点表解冻、中途升格或结构变。
 
