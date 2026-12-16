@@ -65,7 +65,7 @@
     {
       "item": "多 owner：计划卡、业务选项卡与回执三态唯一正文是否仍唯一收口于 20-decisions.md",
       "conclusion": "match",
-      "evidence": "完整三态契约与正文兜底仅驻 references/20-decisions.md##交互卡片契约，SKILL.md 仅保留一跳指针，零正文双写"
+      "evidence": "完整三态契约与正文兜底仅驻 references/20-decisions.md#交互卡片契约，SKILL.md 仅保留一跳指针，零正文双写"
     },
     {
       "item": "验收、范围与默认一致：L0 铁律、D0–D7 类型、必读核 16,500 字上限、单行 220 字上限、check-docs.sh 守卫词、Eval 25 与确定性单测是否一致无冲突",
