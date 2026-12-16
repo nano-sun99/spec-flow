@@ -295,7 +295,7 @@ try:
         "references/00-constitution.md": [f"## L0-{i} " for i in range(1, 9)],
         "references/10-stages.md": ["### 澄清", "### 设计", "### 交付", "### 发布"],
         "references/15-records.md": ["获批依据", "预期交付", "全部实际来源", "必要依赖", "就绪证据", "候选结果", "替换式变更载体处置表"],
-        "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约"],
+        "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约", "阻塞式", "回执三态"],
         "references/25-spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断"],
         "references/26-review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决"],
         "references/30-playbooks/split-planning.md": ["1 项只归 1 单", "同波次写入面真互斥", "Wave 0 底座供给完备", "单内自足验收闭环", "底座缺件熔断红线", "D3 改旧全组同步清点"],
