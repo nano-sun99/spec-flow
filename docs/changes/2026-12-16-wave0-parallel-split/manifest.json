@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "change": "2026-12-16-wave0-parallel-split",
+  "title": "明确 Wave 0 大体量并行拆分边界（同波横向并行 W0-1/W0-2、机械脚手架剥离与不强拆底线）",
+  "base": "2ac04fc6a7ef374840844cd07ba405955cb6aa3a",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/split-planning.md"
+      ],
+      "summary": "在方案期拆单唯一正文 §二将单数的「Wave 0 底座单」正名为「Wave 0 底座波」，明确 Wave 0 供给必全约束整个波次而非固定只开 1 张单，并新增「Wave 0 大体量可拆分」三类边界：同波横向并行（首选 W0-1 // W0-2 且下游按实际消费方精准挂接开工前置）、大体积机械脚手架剥离（全仓一次性基建另切独立 chore/ PR，spec 内超大机械前置可拆 W0a → W0b，小脚手架不强拆）与极薄/紧耦合底座不强拆底线",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-spec-governance.md",
+        "references/26-review-contract.md"
+      ],
+      "summary": "在规格文档治理总纲（§三切分表第 ④ 项）与审核契约总纲（§四.2 前置检查第 ④ 项）同步 Wave 0 体量偏大且域正交可拆同波并行 W0-*、全仓大脚手架剥独立 PR 仍须全波次合齐供给的口径（26-review-contract.md 守住 5,000 字上限）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/parent-issue.md",
+        "references/30-playbooks/new-spec.md",
+        "SKILL.md"
+      ],
+      "summary": "在 parent-issue.md 导言与块 ② 同步 Wave 0 供给与拆分指针，在 new-spec.md §二补齐 Wave 0 大体量拆分及混塞巨单反例坑，在 SKILL.md 同步 L4 案例计数 25 → 26（保持必读核 0 净字增，16,496 / 16,500）",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "Wave 0 底座单"
+    },
+    {
+      "query": "25 条案例|25-case|25 cases|25 incident|25 条事故",
+      "scope": [
+        "SKILL.md",
+        "references/README.md",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "scope_reason": "检查入口、导航与双语 README 中的旧案例总数 25 是否全部更新为 26"
+    },
+    {
+      "query": "evals/scenarios/01\\.\\.25\\.json|25 条单文件自足场景",
+      "scope": [
+        "evals/README.md"
+      ],
+      "scope_reason": "检查 evals/README.md 中的旧 Eval 场景总数 25 是否更新为 26（scripts/check-docs.sh、evals/scenarios/ 与 scripts/test-run-eval.py 不在 TEXT_SUFFIXES 内，另经 git grep、check-docs.sh、run-eval.py --validate 与 test-run-eval.py 实测核实）"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "同触发异行为：Wave 0 大体量可横向并行拆分（W0-1 // W0-2）、精准前置绑定、全仓机械脚手架剥独立 chore PR 与不强拆底线在 split-planning、25-spec-governance、26-review-contract、parent-issue 与 new-spec 间是否一致",
+      "conclusion": "changed",
+      "evidence": "完整三类边界仅落 split-planning §二，强调「供给必全」不变量由全 Wave 0 波次合集守住且下游按消费精准绑定前置；25-spec-governance §三、26-review-contract §四.2、parent-issue 导言/块 ② 与 new-spec §二同步精简口径与指针，无条款冲突"
+    },
+    {
+      "item": "旧 owner 仍现行：活跃规则、导航、双语 README 与 evals/README.md 中「Wave 0 底座单」及 25 案例/25 Eval 计数是否全部替换或同步",
+      "conclusion": "changed",
+      "evidence": "scans[] 3 组扫描覆盖活跃规则与 README/evals/README.md，同时用 git grep 与 test-run-eval.py / run-eval.py --validate 实测非 TEXT_SUFFIXES 文件（check-docs.sh、evals/scenarios/26、test-run-eval.py），确认活跃规则零残留（仅历史 40-cases/2026-12-09 与 2026-12-15 案例及已归档 evals/22 保留历史原文叙事）"
+    },
+    {
+      "item": "多 owner：规则正文是否仍仅归属唯一 owner，无重复复制条款",
+      "conclusion": "changed",
+      "evidence": "三类拆分细则唯独写在 split-planning §二；25/26 只留第 ④ 项阻断括号概括；parent-issue 与 new-spec 只留指针与常见坑摘要；SKILL.md 与 L0–L2 未新增规则正文"
+    },
+    {
+      "item": "验收、范围与默认一致：必读核 16,500 字上限、26-review-contract 5,000 字上限、split-planning 4,500 字上限、单行 220 字上限、check-docs.sh 守卫词、Eval 26 与确定性单测是否一致无冲突",
+      "conclusion": "changed",
+      "evidence": "00-constitution.md/10-stages.md/15-records.md/20-decisions.md 零改动，SKILL.md 净增 0 字（必读核维持 16,496 / 16,500 字）；26-review-contract.md 与 split-planning.md 均在各自预算与 220 字单行上限内；check-docs.sh 新增「Wave 0 大体量可拆分」守卫经正反单测与 HTML/围栏遮蔽单测覆盖；Eval 26 与 test_scenario_26 全矩阵覆盖"
+    },
+    {
+      "item": "权限与载体错配：Case 26 是否完全匿名化、无祈使语态、仅作叙述与提议且不作授权，历史归档与外部仓是否零改动",
+      "conclusion": "match",
+      "evidence": "Case 26 落 references/40-cases/2026-12-16-wave0-monolith-overload-and-scaffold-bloat.md，零外部仓名/URL/单号，无祈使句且明示非授权依据；docs/archive/ 与外部仓零改动"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "将「Wave 0 底座单」正名为「Wave 0 底座波」，在保持全波次「供给必全」前提下补齐大体量同波横向并行拆单（W0-1 // W0-2 + 精准前置）、大体积机械脚手架剥离（独立 chore/ PR 或 W0a → W0b）与薄/强耦合底座不强拆三类边界",
+    "old_behaviors": [
+      "split-planning 原称「Wave 0 底座单」且未明确 Wave 0 内部可横向并行，导致跨端重型底座全被强塞进单张巨 PR，纯后端下游单也被前端组件与依赖无辜卡死在起跑线",
+      "方案期与实施期未要求剥离全仓级机械脚手架，导致一次性全仓组件安装与手写核心共享逻辑混审，大量生成代码稀释审核信噪比并放大阻断与回滚半径"
+    ]
+  }
+}
