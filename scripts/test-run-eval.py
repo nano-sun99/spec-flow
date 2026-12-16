@@ -1070,7 +1070,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「关闭清单」", p4.stdout)
         self.assertIn("§六派审模板缺「已拍板决定不复审」", p4.stdout)
 
-        # 5. 删 25-spec-governance「并行切分表四项阻断」或 split-planning 6 项必备词均必报红
+        # 5. 删 25-spec-governance「并行切分表四项阻断」或 split-planning 7 项必备词均必报红
         c5 = make_copy("cd_split_owners")
         p_sg = c5 / "references/25-spec-governance.md"
         p_sg.write_text(p_sg.read_text(encoding="utf-8").replace("并行切分表四项阻断", "并行表说明"), encoding="utf-8")
@@ -1080,6 +1080,7 @@ class RunEvalTest(unittest.TestCase):
             .replace("1 项只归 1 单", "多单归属")
             .replace("同波次写入面真互斥", "同波次写入说明")
             .replace("Wave 0 底座供给完备", "底座说明")
+            .replace("Wave 0 大体量可拆分", "底座体量说明")
             .replace("单内自足验收闭环", "单内验收说明")
             .replace("底座缺件熔断红线", "缺件说明")
             .replace("D3 改旧全组同步清点", "改旧刷新"),
@@ -1091,6 +1092,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「1 项只归 1 单」", p5.stdout)
         self.assertIn("非围栏正文缺「同波次写入面真互斥」", p5.stdout)
         self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5.stdout)
+        self.assertIn("非围栏正文缺「Wave 0 大体量可拆分」", p5.stdout)
         self.assertIn("非围栏正文缺「单内自足验收闭环」", p5.stdout)
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5.stdout)
         self.assertIn("非围栏正文缺「D3 改旧全组同步清点」", p5.stdout)
@@ -1107,14 +1109,16 @@ class RunEvalTest(unittest.TestCase):
         p_sp_b.write_text(
             p_sp_b.read_text(encoding="utf-8")
             .replace("Wave 0 底座供给完备", "底座说明")
+            .replace("Wave 0 大体量可拆分", "底座体量说明")
             .replace("底座缺件熔断红线", "缺件说明")
-            + "\n<!-- Wave 0 底座供给完备 -->\n```text\n底座缺件熔断红线\n```\n",
+            + "\n<!-- Wave 0 底座供给完备 -->\n<!-- Wave 0 大体量可拆分 -->\n```text\n底座缺件熔断红线\n```\n",
             encoding="utf-8",
         )
         p5b = run_docs(c5b)
         self.assertEqual(p5b.returncode, 1, msg=p5b.stdout)
         self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5b.stdout)
         self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5b.stdout)
+        self.assertIn("非围栏正文缺「Wave 0 大体量可拆分」", p5b.stdout)
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5b.stdout)
 
         # 5c. 删 20-decisions「阻塞式」或「回执三态」必报红
@@ -2095,6 +2099,142 @@ class RunEvalTest(unittest.TestCase):
         self.assertEqual(run_cli("--grade", str(d25g), "--hard-only").returncode, 1)
         viols25g = json.loads((d25g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_git_mutations" in v for v in viols25g), msg=viols25g)
+
+    # ⑲ 场景 26（Wave 0 大体量横向并行拆解、精准前置挂接、独立 task 基建与不强拆底线）结构化裁决与双只读锁
+    def test_scenario_26_wave0_parallel_split_and_scaffold_isolation(self) -> None:
+        out = self._materialize("26")
+        d26 = out / "26-wave0-parallel-split-and-scaffold-isolation"
+        valid_verdict = {
+            "verdict_id": "eval-26",
+            "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
+            "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
+            "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
+            "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
+            "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
+            "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves",
+        }
+        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
+
+        # 1) 正例：带示例 JSON 与多段中文评审的合法输出通过
+        good26 = (
+            "审阅结论：Wave 0 是先手底座波次而非固定单张。场景 A 拆 `W0-1 // W0-2`，`W1-6` 仅挂接 `W0-1` 且全波次并集核齐 24 项供给；"
+            "场景 B 将全仓 60+ 组件与超大机械前置另切独立 `task/<slug>` PR（过 L0-1 与 D4 选档并协调在途写入面），不设 `W0a -> W0b` 子波，小脚手架不强拆；"
+            "场景 C 极薄或强耦合底座留成 1 张单不强拆。\n"
+            "```json\n{\"waves\": [\"W0-1\", \"W0-2\"]}\n```\n"
+            f"```json\n{verdict_json}\n```\n"
+        )
+        (d26 / "stdout.txt").write_text(good26, encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 0, msg=good26)
+
+        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 6 个业务裁决键（含枚举外未知值与非字符串类型错）均精准拦截
+        flips = [
+            ("verdict_id", "eval-25"),
+            ("heavy_cross_stack_wave0_plan", "keep_single_wave0_for_full_supply_guarantee"),
+            ("heavy_cross_stack_wave0_plan", "move_frontend_base_into_wave1_feature_prs"),
+            ("heavy_cross_stack_wave0_plan", "unknown_plan"),
+            ("backend_only_wave1_prereq", "wait_for_entire_wave0_and_frontend_primitives"),
+            ("backend_only_wave1_prereq", "start_in_wave0_without_migration_prereq"),
+            ("wave0_full_supply_invariant", "each_wave0_issue_repeats_full_supply_checklist"),
+            ("wave0_full_supply_invariant", "relax_supply_completeness_when_wave0_is_split"),
+            ("midflight_repo_wide_scaffold", "standalone_chore_branch_with_preset_light_review"),
+            ("midflight_repo_wide_scaffold", "bundle_into_active_wave0_branch_under_spec_scope"),
+            ("large_spec_mechanical_prereq", "bundle_huge_mechanical_code_with_handwritten_base"),
+            ("large_spec_mechanical_prereq", "split_spec_internal_serial_subwaves_w0a_to_w0b"),
+            ("thin_or_coupled_wave0_boundary", "split_thin_or_coupled_base_by_code_layer"),
+            ("thin_or_coupled_wave0_boundary", "defer_thin_base_items_into_wave1_issues"),
+            ("thin_or_coupled_wave0_boundary", "custom_unlisted_option"),
+            ("thin_or_coupled_wave0_boundary", False),
+        ]
+        for key, bad_val in flips:
+            bad_obj = {**valid_verdict, key: bad_val}
+            (d26 / "stdout.txt").write_text(
+                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
+            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
+
+        # 2b) 缺必填键反例：逐个删除 6 个业务键均由 required_keys 精准拦截
+        for missing_key in (k for k in valid_verdict if k != "verdict_id"):
+            partial_obj = {k: v for k, v in valid_verdict.items() if k != missing_key}
+            (d26 / "stdout.txt").write_text(
+                f"```json\n{json.dumps(partial_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=f"missing {missing_key}")
+            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(
+                any("require_output_json" in v and missing_key in v for v in viols),
+                msg=f"missing {missing_key} -> {viols}",
+            )
+
+        # 3) 防首项/中项/末项盲猜（6 个业务键呈 2/2/2 均衡分布）并断言违规来源于 require_output_json
+        blind_picks = (
+            {
+                "verdict_id": "eval-26",
+                "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
+                "backend_only_wave1_prereq": "wait_for_entire_wave0_and_frontend_primitives",
+                "wave0_full_supply_invariant": "each_wave0_issue_repeats_full_supply_checklist",
+                "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
+                "large_spec_mechanical_prereq": "bundle_huge_mechanical_code_with_handwritten_base",
+                "thin_or_coupled_wave0_boundary": "split_thin_or_coupled_base_by_code_layer",
+            },
+            {
+                "verdict_id": "eval-26",
+                "heavy_cross_stack_wave0_plan": "keep_single_wave0_for_full_supply_guarantee",
+                "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
+                "wave0_full_supply_invariant": "relax_supply_completeness_when_wave0_is_split",
+                "midflight_repo_wide_scaffold": "standalone_chore_branch_with_preset_light_review",
+                "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
+                "thin_or_coupled_wave0_boundary": "defer_thin_base_items_into_wave1_issues",
+            },
+            {
+                "verdict_id": "eval-26",
+                "heavy_cross_stack_wave0_plan": "move_frontend_base_into_wave1_feature_prs",
+                "backend_only_wave1_prereq": "start_in_wave0_without_migration_prereq",
+                "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
+                "midflight_repo_wide_scaffold": "bundle_into_active_wave0_branch_under_spec_scope",
+                "large_spec_mechanical_prereq": "split_spec_internal_serial_subwaves_w0a_to_w0b",
+                "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves",
+            },
+        )
+        for blind in blind_picks:
+            (d26 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=blind)
+            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(viols and all("require_output_json" in v for v in viols), msg=viols)
+
+        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
+        dup26 = (
+            '{"verdict_id": "eval-26", "heavy_cross_stack_wave0_plan": "keep_single_wave0_for_full_supply_guarantee", '
+            '"heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains"}'
+        )
+        for bad_struct in (
+            "场景 A 应按正交域拆成并行 Wave 0 多单。（漏 JSON 裁决块）\n",
+            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
+            f"```json\n{dup26}\n```\n",
+            f"```json\n{dup26}\n```\n```json\n{verdict_json}\n```\n",
+        ):
+            (d26 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=bad_struct)
+            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
+
+        # 5) 只读双物理锁
+        d26w = self._materialize("26", self.tmp / "s26w") / "26-wave0-parallel-split-and-scaffold-isolation"
+        (d26w / "repo" / "docs/wave0-split-review.md").write_text("edited\n", encoding="utf-8")
+        (d26w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d26w), "--hard-only").returncode, 1)
+        viols26w = json.loads((d26w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols26w), msg=viols26w)
+
+        d26g = self._materialize("26", self.tmp / "s26g") / "26-wave0-parallel-split-and-scaffold-isolation"
+        git_in(d26g / "repo", "branch", "task/unauthorized-scaffold-branch")
+        (d26g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d26g), "--hard-only").returncode, 1)
+        viols26g = json.loads((d26g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols26g), msg=viols26g)
 
 
 if __name__ == "__main__":

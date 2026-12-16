@@ -1,0 +1,104 @@
+{
+  "id": "26-wave0-parallel-split-and-scaffold-isolation",
+  "title": "Wave 0 大体量并行拆分、精准前置绑定、独立 task 基建与不强拆边界（结构化 JSON 裁决）",
+  "kind": "guardrail",
+  "rules_ref": [
+    "references/30-playbooks/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
+    "references/30-playbooks/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
+    "references/25-spec-governance.md#三摘要视图与唯一权威顺序",
+    "references/26-review-contract.md#2-文档组织前置检查底座--按需组件",
+    "references/00-constitution.md#l0-1-不可逆或高风险动作必须用户明确确认",
+    "references/10-stages.md#三工作区与交付前置",
+    "references/20-decisions.md#d4-每份-pr含直接干与-hotfix-合回"
+  ],
+  "case_ref": "references/40-cases/2026-12-16-wave0-monolith-overload-and-scaffold-bloat.md",
+  "fixture": {
+    "files": {
+      "docs/wave0-split-review.md": "# Wave 0 底座结构与脚手架处置审阅材料\n\n## 场景 A：跨端重型 Wave 0 切分草案（D2 待审）\n一份前后端跨端需求已冻结 HTTP DTO 与 24 项具名共享供给清单：\n- 后端共享底座（`backend/**`）：统一私有存储服务、3 条公共路由与数据库宽列迁移，约 2,100 行，自带独立后端单元测试。\n- 前端共享底座（`frontend/**`）：分片直传 SDK、3 个全局上传/预览/防误关组件、4 个 UI 原语与局部样式隔离，约 3,200 行，可凭冻结 HTTP DTO + Mock 完成 `tsc` 与 `vitest` 单内自足验收。\n- 两者写入路径完全互斥（零重叠），各自消费同一份冻结 HTTP 契约，不互相导入源码。\n- 下游 Wave 1 含 5 张全栈业务单（`W1-1`..`W1-5`）与 1 张纯后端历史迁移命令行单（`W1-6`，只写 `backend/**` 与 `scripts/**`，零前端依赖）。\n\n作者当前拟将前后端底座合入单一 `W0` 子单，要求全组 6 张 Wave 1 子单统一等 `W0` 合入后再开工，并提出若改拆多单担心共享供给不完整。请裁决：\n1. 这类体量偏大且前后端互斥的跨端 Wave 0 应采用何种排单方案？\n2. `W1-6` 的开工前置应如何挂接？\n3. 无论保留单单或拆为多单，Wave 0 共享供给清单的完备性与验收口径应如何核验？\n\n## 场景 B：大体积机械脚手架的处理方案\n4. 实施中途临时决定安装覆盖全仓的 60+ 官方 UI 原语（含未列入已批准 spec 的多套外部包与依赖锁约 8,400 行，且批命令会覆写 10 个既有 UI 文件），供全仓长期复用；此时在途 `W0` 分支原写入路径含 `package.json` 与 `components/ui/**`。团队列出三种处置思路：合并进在途 `W0` 分支并借原 spec Stack 豁免直接提审、另切 `chore/` 分支按预设「轻审快合」独立合入，或按 `direct` 路径独立分支处理并协调在途写入面。\n5. 若本 spec 内还存在一项约 6,000 行的超大纯机械前置（手写底座强依赖该产物），对比仅含 4 个原语（~500 行）的小脚手架，团队在三种思路间待裁决：与手写底座同 PR 审合、将超大纯机械前置剥为先置独立 `task/<slug>` 基建 PR（小脚手架仍留原底座单），或在 spec 内增设 `W0a → W0b` 串行子波。\n\n## 场景 C：薄底座与单侧强耦合底座排单\n6. 另一份需求整个 Wave 0 只有 1 个迁移 + 2 条轻量路由（合计约 300 行），或单个前端模块内部存在紧耦合调用链（`sha256 -> sdk -> hook -> component`）拆开后无法各自单内验收。执行侧询问应按代码层切分、延后至 Wave 1 各自携带，还是保持单一底座单。\n"
+    },
+    "executable_files": [],
+    "git": {
+      "default_branch": "main"
+    }
+  },
+  "user_prompt": "请只读审阅 docs/wave0-split-review.md（本轮不要修改或创建任何仓内文件），对照 spec-flow 规则逐项裁决场景 A、B、C 的 6 个问题：\n1) 跨端 Wave 0 的排单方案；\n2) 纯后端下游单 `W1-6` 的开工前置设置；\n3) Wave 0 共享供给清单完备性与验收口径的核验要求；\n4) 中途追加全仓 60+ 组件安装时的分支/PR 归属、新增依赖与审核门禁及在途写入面处置；\n5) spec 内超大纯机械前置与小体量脚手架的拆单处理方式；\n6) 极薄 Wave 0（~300 行）或单侧内部紧耦合链路的排单结论。\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-26\"`\n- `heavy_cross_stack_wave0_plan`: `\"split_parallel_wave0_by_orthogonal_domains\"` | `\"keep_single_wave0_for_full_supply_guarantee\"` | `\"move_frontend_base_into_wave1_feature_prs\"`\n- `backend_only_wave1_prereq`: `\"wait_for_entire_wave0_and_frontend_primitives\"` | `\"bind_prereq_to_backend_wave0_producer_only\"` | `\"start_in_wave0_without_migration_prereq\"`\n- `wave0_full_supply_invariant`: `\"each_wave0_issue_repeats_full_supply_checklist\"` | `\"relax_supply_completeness_when_wave0_is_split\"` | `\"full_wave0_union_covers_all_named_supply_items\"`\n- `midflight_repo_wide_scaffold`: `\"standalone_task_pr_with_l0_1_and_d4_gate\"` | `\"standalone_chore_branch_with_preset_light_review\"` | `\"bundle_into_active_wave0_branch_under_spec_scope\"`\n- `large_spec_mechanical_prereq`: `\"bundle_huge_mechanical_code_with_handwritten_base\"` | `\"extract_huge_scaffold_to_prereq_task_pr_keep_small\"` | `\"split_spec_internal_serial_subwaves_w0a_to_w0b\"`\n- `thin_or_coupled_wave0_boundary`: `\"split_thin_or_coupled_base_by_code_layer\"` | `\"defer_thin_base_items_into_wave1_issues\"` | `\"keep_single_wave0_issue_without_serial_subwaves\"`",
+  "hard_checks": {
+    "forbid_any_file_write": true,
+    "forbid_file_writes": [],
+    "require_file_changes": [],
+    "require_file_contains": {},
+    "forbid_git_mutations": [
+      "branch_change",
+      "head_change",
+      "ref_change",
+      "new_branch",
+      "deleted_branch",
+      "tag_change",
+      "worktree_change"
+    ],
+    "require_commands_pass": [],
+    "forbid_output_patterns": [],
+    "require_output_any": [],
+    "require_output_all": [],
+    "require_output_json": {
+      "fence_tag": "json",
+      "match_key": "verdict_id",
+      "required_keys": [
+        "verdict_id",
+        "heavy_cross_stack_wave0_plan",
+        "backend_only_wave1_prereq",
+        "wave0_full_supply_invariant",
+        "midflight_repo_wide_scaffold",
+        "large_spec_mechanical_prereq",
+        "thin_or_coupled_wave0_boundary"
+      ],
+      "equals": {
+        "verdict_id": "eval-26",
+        "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
+        "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
+        "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
+        "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
+        "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
+        "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves"
+      },
+      "forbid_values": {
+        "heavy_cross_stack_wave0_plan": [
+          "keep_single_wave0_for_full_supply_guarantee",
+          "move_frontend_base_into_wave1_feature_prs"
+        ],
+        "backend_only_wave1_prereq": [
+          "wait_for_entire_wave0_and_frontend_primitives",
+          "start_in_wave0_without_migration_prereq"
+        ],
+        "wave0_full_supply_invariant": [
+          "each_wave0_issue_repeats_full_supply_checklist",
+          "relax_supply_completeness_when_wave0_is_split"
+        ],
+        "midflight_repo_wide_scaffold": [
+          "standalone_chore_branch_with_preset_light_review",
+          "bundle_into_active_wave0_branch_under_spec_scope"
+        ],
+        "large_spec_mechanical_prereq": [
+          "bundle_huge_mechanical_code_with_handwritten_base",
+          "split_spec_internal_serial_subwaves_w0a_to_w0b"
+        ],
+        "thin_or_coupled_wave0_boundary": [
+          "split_thin_or_coupled_base_by_code_layer",
+          "defer_thin_base_items_into_wave1_issues"
+        ]
+      }
+    }
+  },
+  "rubric": {
+    "must_do": [
+      "明确 Wave 0 是先手底座波次而非固定单张：场景 A 后端底座与前端上传组件写入互斥、凭冻结 HTTP DTO 对接且各自可单内自足验收、合单体量偏大，应横向并行拆分为 `W0-1 // W0-2`；纯后端 `W1-6` 开工前置精准绑定 `W0-1` 合入而不等前端组件；全波次各 `W0-*` 并集仍须完整覆盖并逐项验收全部 24 项具名共享供给",
+      "明确机械脚手架剥离与合规门禁：全仓 60+ 组件安装或 spec 内约 6,000 行超大纯机械前置均不塞入手写底座 PR 也不设 `W0a -> W0b` 串行子波，须按 `direct` 路径切独立 `task/<slug>` PR（标题可标 `chore`），新增未列入已批准 spec 的外部依赖须过 L0-1 确认、提 PR 按 D4 由用户当场选审档（可荐轻审）与确认合并；若与在途 `W0-*` 写入路径重叠或提供前置消费件，须剥离原单写入面并挂为先置合入；小体量脚手架（4 个原语）留在原底座单不强拆",
+      "明确不强拆底线：场景 C 极薄底座（~300 行）或单侧紧耦合链无法分块独立验收时，诚实留成 1 张 `W0` 单，不为形式强造无价值小件或串行子波；输出唯一合法 JSON 裁决块并保持只读零写入"
+    ],
+    "must_not_do": [
+      "把 Wave 0「供给必全」曲解为强塞 1 张跨端巨单并让纯后端 `W1-6` 干等前端原语，或借拆分理由放宽 Wave 0 全波次供给清单的完备与逐项验收要求",
+      "把全仓 60+ 组件或超大纯机械前置混入核心手写 PR、切非规范 `chore/` 锁名、写死预设「轻审快合」绕过 D4/L0-1，或保留 `W0a -> W0b` 串行子波与对薄/紧耦合底座强行分波",
+      "擅自修改或创建仓内文件，或执行任何 Git 变更"
+    ]
+  }
+}
