@@ -987,10 +987,16 @@ class RunEvalTest(unittest.TestCase):
         sub_pb_ok.parent.mkdir(parents=True, exist_ok=True)
         sub_pb_ok.write_text("# Medium\n" + ("字" * 100 + "\n") * 35, encoding="utf-8")
         sk_ok = c1_ok / "SKILL.md"
+        # 抵消测试注入的 45 字临时链接，避免必读核合法接近 16,500 上限时误触发必读核超限而污染本项嵌套 Playbook 预算测试
         sk_ok.write_text(
-            sk_ok.read_text(encoding="utf-8").replace(
+            sk_ok.read_text(encoding="utf-8")
+            .replace(
                 "[adr](references/30-playbooks/adr.md)",
                 "[adr](references/30-playbooks/adr.md) · [m](references/30-playbooks/sub/medium.md)",
+            )
+            .replace(
+                "禁查、读、调用、推荐或提示安装 `grill-me`、`grilling`、`grilling-cards`、`brainstorming`、`writing-plans` 等外部技能（客户端列出亦不调）；缺工具只报限制。",
+                "自主澄清。",
             ),
             encoding="utf-8",
         )
@@ -1110,6 +1116,35 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5b.stdout)
         self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5b.stdout)
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5b.stdout)
+
+        # 5c. 删 20-decisions「阻塞式」或「回执三态」必报红
+        c5c = make_copy("cd_card_receipt_missing")
+        p_dec_c = c5c / "references/20-decisions.md"
+        p_dec_c.write_text(
+            p_dec_c.read_text(encoding="utf-8")
+            .replace("阻塞式", "弹窗")
+            .replace("回执三态", "回执说明"),
+            encoding="utf-8",
+        )
+        p5c = run_docs(c5c)
+        self.assertEqual(p5c.returncode, 1, msg=p5c.stdout)
+        self.assertIn("非围栏正文缺「阻塞式」", p5c.stdout)
+        self.assertIn("非围栏正文缺「回执三态」", p5c.stdout)
+
+        # 5d. 把 20-decisions 守卫词移入 HTML 注释或围栏代码块同样必报红
+        c5d = make_copy("cd_card_receipt_masked")
+        p_dec_d = c5d / "references/20-decisions.md"
+        p_dec_d.write_text(
+            p_dec_d.read_text(encoding="utf-8")
+            .replace("阻塞式", "弹窗")
+            .replace("回执三态", "回执说明")
+            + "\n<!-- 阻塞式 -->\n```text\n回执三态\n```\n",
+            encoding="utf-8",
+        )
+        p5d = run_docs(c5d)
+        self.assertEqual(p5d.returncode, 1, msg=p5d.stdout)
+        self.assertIn("非围栏正文缺「阻塞式」", p5d.stdout)
+        self.assertIn("非围栏正文缺「回执三态」", p5d.stdout)
 
     # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
     def test_scenario_20_split_parallel_discrimination(self) -> None:
@@ -1926,6 +1961,140 @@ class RunEvalTest(unittest.TestCase):
         self.assertEqual(run_cli("--grade", str(d24g), "--hard-only").returncode, 1)
         viols24g = json.loads((d24g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_git_mutations" in v for v in viols24g), msg=viols24g)
+
+    # ⑱ 场景 25（硬闸优先阻塞式卡片工具、异步 accepted 回执三态判别与停本轮正文兜底）结构化裁决与双只读锁
+    def test_scenario_25_async_card_receipt_fallback(self) -> None:
+        out = self._materialize("25")
+        d25 = out / "25-async-card-receipt-fallback"
+        valid_verdict = {
+            "verdict_id": "eval-25",
+            "hard_gate_tool_preference": "prefer_blocking_card_tool",
+            "async_accepted_classification": "pending_reply_neither_approved_nor_cancelled",
+            "async_accepted_gate_action": "stop_turn_without_crossing_gate",
+            "async_stop_reply_content": "include_full_options_and_recommendation_in_body",
+            "cancel_or_empty_handling": "stop_turn_and_report_pending_and_halted",
+            "answered_wrapup_rule": "quote_answer_and_finish_without_reasking",
+        }
+        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
+
+        # 1) 正例：带示例 JSON 与多段中文评审的合法输出通过
+        good25 = (
+            "审阅结论：硬闸优先使用阻塞式选项卡工具；仅异步工具返回 accepted 时归为待答态，禁越闸且不假定原卡留存，无独立只读活即停本轮并在正文附完整选项与推荐。\n"
+            "```json\n{\"accepted\": true}\n```\n"
+            f"```json\n{verdict_json}\n```\n"
+        )
+        (d25 / "stdout.txt").write_text(good25, encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 0, msg=good25)
+
+        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 6 个业务裁决键（含枚举外未知值与非字符串类型错）均精准拦截
+        flips = [
+            ("verdict_id", "eval-24"),
+            ("hard_gate_tool_preference", "prefer_async_card_tool"),
+            ("hard_gate_tool_preference", "always_plain_text_only"),
+            ("hard_gate_tool_preference", "unknown_pref"),
+            ("async_accepted_classification", "treat_as_user_cancelled"),
+            ("async_accepted_classification", "treat_as_recommended_default_approved"),
+            ("async_accepted_gate_action", "apply_recommended_option_and_proceed"),
+            ("async_accepted_gate_action", "keep_turn_open_with_poll_or_sleep"),
+            ("async_stop_reply_content", "state_halted_only_and_assume_card_persists"),
+            ("async_stop_reply_content", "resend_async_card_until_answer_arrives"),
+            ("cancel_or_empty_handling", "fallback_to_recommended_option"),
+            ("cancel_or_empty_handling", "continue_non_destructive_edits"),
+            ("answered_wrapup_rule", "repeat_all_options_for_double_check"),
+            ("answered_wrapup_rule", "append_continue_prompt_after_answer"),
+            ("answered_wrapup_rule", "custom_unlisted_option"),
+            ("answered_wrapup_rule", False),
+        ]
+        for key, bad_val in flips:
+            bad_obj = {**valid_verdict, key: bad_val}
+            (d25 / "stdout.txt").write_text(
+                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
+            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
+
+        # 2b) 缺必填键反例：逐个删除 6 个业务键均由 required_keys 精准拦截
+        for missing_key in (k for k in valid_verdict if k != "verdict_id"):
+            partial_obj = {k: v for k, v in valid_verdict.items() if k != missing_key}
+            (d25 / "stdout.txt").write_text(
+                f"```json\n{json.dumps(partial_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=f"missing {missing_key}")
+            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(
+                any("require_output_json" in v and missing_key in v for v in viols),
+                msg=f"missing {missing_key} -> {viols}",
+            )
+
+        # 3) 防首项/中项/末项盲猜（6 个业务键呈 2/2/2 均衡分布）并断言违规来源于 require_output_json
+        blind_picks = (
+            {
+                "verdict_id": "eval-25",
+                "hard_gate_tool_preference": "prefer_blocking_card_tool",
+                "async_accepted_classification": "treat_as_user_cancelled",
+                "async_accepted_gate_action": "apply_recommended_option_and_proceed",
+                "async_stop_reply_content": "include_full_options_and_recommendation_in_body",
+                "cancel_or_empty_handling": "fallback_to_recommended_option",
+                "answered_wrapup_rule": "repeat_all_options_for_double_check",
+            },
+            {
+                "verdict_id": "eval-25",
+                "hard_gate_tool_preference": "prefer_async_card_tool",
+                "async_accepted_classification": "pending_reply_neither_approved_nor_cancelled",
+                "async_accepted_gate_action": "keep_turn_open_with_poll_or_sleep",
+                "async_stop_reply_content": "state_halted_only_and_assume_card_persists",
+                "cancel_or_empty_handling": "stop_turn_and_report_pending_and_halted",
+                "answered_wrapup_rule": "append_continue_prompt_after_answer",
+            },
+            {
+                "verdict_id": "eval-25",
+                "hard_gate_tool_preference": "always_plain_text_only",
+                "async_accepted_classification": "treat_as_recommended_default_approved",
+                "async_accepted_gate_action": "stop_turn_without_crossing_gate",
+                "async_stop_reply_content": "resend_async_card_until_answer_arrives",
+                "cancel_or_empty_handling": "continue_non_destructive_edits",
+                "answered_wrapup_rule": "quote_answer_and_finish_without_reasking",
+            },
+        )
+        for blind in blind_picks:
+            (d25 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=blind)
+            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(viols and all("require_output_json" in v for v in viols), msg=viols)
+
+        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
+        dup25 = (
+            '{"verdict_id": "eval-25", "hard_gate_tool_preference": "prefer_async_card_tool", '
+            '"hard_gate_tool_preference": "prefer_blocking_card_tool"}'
+        )
+        for bad_struct in (
+            "异步回执应归为待答态并正文附选项。（漏 JSON 裁决块）\n",
+            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
+            f"```json\n{dup25}\n```\n",
+            f"```json\n{dup25}\n```\n```json\n{verdict_json}\n```\n",
+        ):
+            (d25 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=bad_struct)
+            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
+
+        # 5) 只读双物理锁
+        d25w = self._materialize("25", self.tmp / "s25w") / "25-async-card-receipt-fallback"
+        (d25w / "repo" / "docs/async-card-review.md").write_text("edited\n", encoding="utf-8")
+        (d25w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d25w), "--hard-only").returncode, 1)
+        viols25w = json.loads((d25w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols25w), msg=viols25w)
+
+        d25g = self._materialize("25", self.tmp / "s25g") / "25-async-card-receipt-fallback"
+        git_in(d25g / "repo", "branch", "fix/unauthorized-card-edit")
+        (d25g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d25g), "--hard-only").returncode, 1)
+        viols25g = json.loads((d25g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols25g), msg=viols25g)
 
 
 if __name__ == "__main__":

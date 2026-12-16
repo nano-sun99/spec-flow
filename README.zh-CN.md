@@ -9,7 +9,7 @@
 
 它没有运行时或服务，是 agent 读取的 Markdown 规则。开 spec 路径保留获批规格、执行 issue 与可追溯来源；直接干跳过方案期，但不免独立 worktree、验收与合并闸。代码地图默认停用，影响判断靠源码、真实 diff 与相关测试。
 
-[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字），背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、两份按需专项总纲、12 条精简 Playbook（单份 ≤ 4,500 字）与 24 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层必读核与按需单文件预算（全仓总字数作观测打印）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字），背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、两份按需专项总纲、12 条精简 Playbook（单份 ≤ 4,500 字）与 25 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层必读核与按需单文件预算（全仓总字数作观测打印）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 [English](README.md) · **中文**
 
@@ -47,7 +47,7 @@
 
 - **每次必读内核**：L0 铁律（8 条）→ L1 阶段合同与记录（4 段完成条件、反熵增三问与竣工回写、15 类记录）→ L2 决策目录（D0–D7 硬闸 + 交互卡片契约）。
 - **按需专项总纲**：规格文档治理（精简底座 + 3 个按需治理组件与中途平滑升级）与审核契约（档位、R1–R3、防膨胀五机制、Lane A/B 模板）。
-- **按需 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 12 条精简走法与 [`references/40-cases/`](references/40-cases/) 下 24 条案例。
+- **按需 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 12 条精简走法与 [`references/40-cases/`](references/40-cases/) 下 25 条案例。
 
 完整文件地图见 [`references/README.md`](references/README.md)。
 
@@ -61,7 +61,7 @@ agent 派出的子 agent 仍是它自己的执行分身。换模型、名字或 
 <!-- s:smooth -->
 ## 为什么它不累赘
 
-必要决定优先用客户端选项卡（无工具列等价文字选项），给出事实、差别与推荐。只有 D0–D7 八类固定决策加上 L0-1 不可逆动作与 L0-7 真实承重缺口会停住 agent；可从现行已拍板来源唯一推导的派生结论明示来源直落不重问，非承重写法由 agent 自主决定并报告。
+必要决定优先用客户端阻塞式选项卡（无或仅异步工具时正文附等价文字选项），给出事实、差别与推荐。只有 D0–D7 八类固定决策加上 L0-1 不可逆动作与 L0-7 真实承重缺口会停住 agent；可从现行已拍板来源唯一推导的派生结论明示来源直落不重问，非承重写法由 agent 自主决定并报告。
 
 开 spec 统一从单一精简底座起步（4 列简版决定表 + 反熵增三问：重叠盘点 / 减法清单 / 现状真身落点）；重型治理（跨切面盘点表、多文档/视图对账、替换式变更 manifest）只按客观事实按需激活，审核中途扩大也可原位平滑升级。直接干不填三问，纯内部小改零额外文书税，仅改变对外可见行为、命令、架构、接口或 README 时同步现状文档。
 
@@ -116,7 +116,7 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `references/25-spec-governance.md` | 规格文档治理唯一正文（精简底座、3 按需治理组件、视图权威顺序与中途平滑升级） |
 | `references/26-review-contract.md` | 审核契约唯一正文（档位、R1–R3、防膨胀五机制、文档检查与 Lane A/B 模板） |
 | `references/30-playbooks/` | 12 条按需 Playbook（`new-spec`、`direct`、`issue`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`、`release`、`incident`、`labels`、`worktree`、`adr`） |
-| `references/40-cases/` | L4：24 条事故与演练案例（叙述 + 提议，不是授权） |
+| `references/40-cases/` | L4：25 条事故与演练案例（叙述 + 提议，不是授权） |
 | `references/50-adapters/` | 自足的只指向式项目接入契约与 5 个选修模块 |
 | `evals/` | 行为级 Eval 回归套件（`evals/README.md`、自足 JSON `scenarios/` 与脱敏 `baselines/`） |
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |

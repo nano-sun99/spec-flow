@@ -9,7 +9,7 @@
 
 There is no runtime or service: these are Markdown rules an agent reads. Spec-driven work preserves an approved specification, an execution issue and traceable sources. Direct implementation skips the spec phase without skipping delivery or merge gates. Code mapping stays off by default; source code, real diffs and relevant tests establish impact.
 
-[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars), backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), two on-demand governance specs, 12 playbooks (≤ 4,500 chars each) and a 24-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered always-read and on-demand budgets (reporting repo-wide chars observationally), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
+[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars), backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), two on-demand governance specs, 12 playbooks (≤ 4,500 chars each) and a 25-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered always-read and on-demand budgets (reporting repo-wide chars observationally), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
 
 **English** · [中文](README.zh-CN.md)
 
@@ -47,7 +47,7 @@ Externally still **two phases** (Design & Implementation); internally structured
 
 - **Always-read core**: L0 Constitution (8 iron rules) → L1 Stage Contracts & Records (4 stages, anti-entropy 3 questions & as-built sync, 15 record groups) → L2 Decision Catalog (D0–D7 hard gates + interaction card contract).
 - **On-demand governance specs**: Spec Governance (streamlined base + 3 fact-triggered governance components & smooth mid-review escalation) & Review Contract (tiers, R1–R3 rounds, anti-bloat mechanisms, Lane A/B prompts).
-- **On-demand playbooks & cases**: 12 concise playbooks under [`references/30-playbooks/`](references/30-playbooks/) and 24 cases under [`references/40-cases/`](references/40-cases/).
+- **On-demand playbooks & cases**: 12 concise playbooks under [`references/30-playbooks/`](references/30-playbooks/) and 25 cases under [`references/40-cases/`](references/40-cases/).
 
 See [`references/README.md`](references/README.md) for the full file map.
 
@@ -61,7 +61,7 @@ The user chooses whether and how to review each deliverable (none / light / heav
 <!-- s:smooth -->
 ## Why it doesn't feel heavy
 
-Decisions use the client's choice tool (or equivalent explicit text options) with facts, differences and a recommendation. Only 8 fixed decision types (D0–D7) plus irreversible actions (L0-1) and true load-bearing gaps (L0-7) stop the agent; conclusions uniquely derivable from current approved decisions are applied directly with cited derivation chains, and non-load-bearing methods are chosen autonomously and reported.
+Decisions prefer a blocking choice tool (when unavailable or async-only, include equivalent explicit text options in the reply) with facts, differences and a recommendation. Only 8 fixed decision types (D0–D7) plus irreversible actions (L0-1) and true load-bearing gaps (L0-7) stop the agent; conclusions uniquely derivable from current approved decisions are applied directly with cited derivation chains, and non-load-bearing methods are chosen autonomously and reported.
 
 Specs start from one streamlined base (4-column decision table + three anti-entropy questions: overlap audit, subtraction list, as-built doc target); heavy governance (cross-cutting inventory tables, multi-doc/view audits, replacement manifests) activates only on objective facts and escalates smoothly in place if scope grows mid-review. Direct fixes skip the three questions and incur zero extra doc tax unless external behavior, commands, architecture, interfaces or READMEs change.
 
@@ -116,7 +116,7 @@ Specifications, change manifests, behavioral evals, cases and verification scrip
 | `references/25-spec-governance.md` | Sole owner for streamlined base, 3 fact-triggered governance components, view authority and smooth mid-review escalation |
 | `references/26-review-contract.md` | Sole owner for review tiers, R1–R3 rounds, anti-bloat mechanisms, doc checks and Lane A/B prompts |
 | `references/30-playbooks/` | 12 on-demand playbooks (`new-spec`, `direct`, `issue`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`, `release`, `incident`, `labels`, `worktree`, `adr`) |
-| `references/40-cases/` | L4: 24 incident & drill cases (narrative + proposals, not authority) |
+| `references/40-cases/` | L4: 25 incident & drill cases (narrative + proposals, not authority) |
 | `references/50-adapters/` | Self-contained pointer-only adoption contract and 5 optional modules |
 | `evals/` | Behavioral Eval regression suite (`evals/README.md`, self-contained JSON `scenarios/`, sanitized `baselines/`) |
 | `docs/archive/v1/` | Archived v1 documents & frozen `rationale.md` (historical reference only) |
