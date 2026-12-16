@@ -2100,7 +2100,7 @@ class RunEvalTest(unittest.TestCase):
         viols25g = json.loads((d25g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_git_mutations" in v for v in viols25g), msg=viols25g)
 
-    # ⑲ 场景 26（Wave 0 大体量横向并行拆解、精准前置挂接、全仓脚手架剥离与不强拆底线）结构化裁决与双只读锁
+    # ⑲ 场景 26（Wave 0 大体量横向并行拆解、精准前置挂接、独立 task 基建与不强拆底线）结构化裁决与双只读锁
     def test_scenario_26_wave0_parallel_split_and_scaffold_isolation(self) -> None:
         out = self._materialize("26")
         d26 = out / "26-wave0-parallel-split-and-scaffold-isolation"
@@ -2109,16 +2109,17 @@ class RunEvalTest(unittest.TestCase):
             "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
             "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
             "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
-            "midflight_repo_wide_scaffold": "split_into_standalone_chore_pr_outside_wave0",
-            "large_spec_mechanical_prereq": "allow_w0a_scaffold_then_w0b_core_when_huge_only",
-            "thin_or_coupled_wave0_boundary": "keep_single_issue_without_artificial_serial_hops",
+            "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
+            "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
+            "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves",
         }
         verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
 
         # 1) 正例：带示例 JSON 与多段中文评审的合法输出通过
         good26 = (
             "审阅结论：Wave 0 是先手底座波次而非固定单张。场景 A 拆 `W0-1 // W0-2`，`W1-6` 仅挂接 `W0-1` 且全波次并集核齐 24 项供给；"
-            "场景 B 将全仓 60+ 组件脚手架另切独立 chore PR；场景 C 极薄或强耦合底座留成单单不强拆。\n"
+            "场景 B 将全仓 60+ 组件与超大机械前置另切独立 `task/<slug>` PR（过 L0-1 与 D4 选档并协调在途写入面），不设 `W0a -> W0b` 子波，小脚手架不强拆；"
+            "场景 C 极薄或强耦合底座留成 1 张单不强拆。\n"
             "```json\n{\"waves\": [\"W0-1\", \"W0-2\"]}\n```\n"
             f"```json\n{verdict_json}\n```\n"
         )
@@ -2135,12 +2136,12 @@ class RunEvalTest(unittest.TestCase):
             ("backend_only_wave1_prereq", "start_in_wave0_without_migration_prereq"),
             ("wave0_full_supply_invariant", "each_wave0_issue_repeats_full_supply_checklist"),
             ("wave0_full_supply_invariant", "relax_supply_completeness_when_wave0_is_split"),
-            ("midflight_repo_wide_scaffold", "bundle_into_active_wave0_branch_and_review_together"),
-            ("midflight_repo_wide_scaffold", "defer_scaffold_into_each_wave1_business_branch"),
-            ("large_spec_mechanical_prereq", "always_merge_large_mechanical_code_with_core_logic"),
-            ("large_spec_mechanical_prereq", "mandatory_w0a_to_w0b_split_for_every_dependency"),
-            ("thin_or_coupled_wave0_boundary", "always_split_wave0_into_serial_subwaves_by_layer"),
-            ("thin_or_coupled_wave0_boundary", "extract_each_helper_file_into_separate_wave0_pr"),
+            ("midflight_repo_wide_scaffold", "standalone_chore_branch_with_preset_light_review"),
+            ("midflight_repo_wide_scaffold", "bundle_into_active_wave0_branch_under_spec_scope"),
+            ("large_spec_mechanical_prereq", "bundle_huge_mechanical_code_with_handwritten_base"),
+            ("large_spec_mechanical_prereq", "split_spec_internal_serial_subwaves_w0a_to_w0b"),
+            ("thin_or_coupled_wave0_boundary", "split_thin_or_coupled_base_by_code_layer"),
+            ("thin_or_coupled_wave0_boundary", "defer_thin_base_items_into_wave1_issues"),
             ("thin_or_coupled_wave0_boundary", "custom_unlisted_option"),
             ("thin_or_coupled_wave0_boundary", False),
         ]
@@ -2175,27 +2176,27 @@ class RunEvalTest(unittest.TestCase):
                 "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
                 "backend_only_wave1_prereq": "wait_for_entire_wave0_and_frontend_primitives",
                 "wave0_full_supply_invariant": "each_wave0_issue_repeats_full_supply_checklist",
-                "midflight_repo_wide_scaffold": "split_into_standalone_chore_pr_outside_wave0",
-                "large_spec_mechanical_prereq": "always_merge_large_mechanical_code_with_core_logic",
-                "thin_or_coupled_wave0_boundary": "always_split_wave0_into_serial_subwaves_by_layer",
+                "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
+                "large_spec_mechanical_prereq": "bundle_huge_mechanical_code_with_handwritten_base",
+                "thin_or_coupled_wave0_boundary": "split_thin_or_coupled_base_by_code_layer",
             },
             {
                 "verdict_id": "eval-26",
                 "heavy_cross_stack_wave0_plan": "keep_single_wave0_for_full_supply_guarantee",
                 "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
                 "wave0_full_supply_invariant": "relax_supply_completeness_when_wave0_is_split",
-                "midflight_repo_wide_scaffold": "bundle_into_active_wave0_branch_and_review_together",
-                "large_spec_mechanical_prereq": "allow_w0a_scaffold_then_w0b_core_when_huge_only",
-                "thin_or_coupled_wave0_boundary": "extract_each_helper_file_into_separate_wave0_pr",
+                "midflight_repo_wide_scaffold": "standalone_chore_branch_with_preset_light_review",
+                "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
+                "thin_or_coupled_wave0_boundary": "defer_thin_base_items_into_wave1_issues",
             },
             {
                 "verdict_id": "eval-26",
                 "heavy_cross_stack_wave0_plan": "move_frontend_base_into_wave1_feature_prs",
                 "backend_only_wave1_prereq": "start_in_wave0_without_migration_prereq",
                 "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
-                "midflight_repo_wide_scaffold": "defer_scaffold_into_each_wave1_business_branch",
-                "large_spec_mechanical_prereq": "mandatory_w0a_to_w0b_split_for_every_dependency",
-                "thin_or_coupled_wave0_boundary": "keep_single_issue_without_artificial_serial_hops",
+                "midflight_repo_wide_scaffold": "bundle_into_active_wave0_branch_under_spec_scope",
+                "large_spec_mechanical_prereq": "split_spec_internal_serial_subwaves_w0a_to_w0b",
+                "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves",
             },
         )
         for blind in blind_picks:
@@ -2229,7 +2230,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertTrue(any("forbid_any_file_write" in v for v in viols26w), msg=viols26w)
 
         d26g = self._materialize("26", self.tmp / "s26g") / "26-wave0-parallel-split-and-scaffold-isolation"
-        git_in(d26g / "repo", "branch", "chore/unauthorized-scaffold-branch")
+        git_in(d26g / "repo", "branch", "task/unauthorized-scaffold-branch")
         (d26g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
         self.assertEqual(run_cli("--grade", str(d26g), "--hard-only").returncode, 1)
         viols26g = json.loads((d26g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
