@@ -1,0 +1,103 @@
+{
+  "id": "27-d2-split-reading-gate-and-n1-justification",
+  "title": "开 spec 读序必读、业务一体≠工程单单、D1 不拆不豁免 D2 复核与 Lane A 免拆举证阻断（结构化 JSON 裁决）",
+  "kind": "guardrail",
+  "rules_ref": [
+    "SKILL.md#导航一跳",
+    "references/20-decisions.md#d1-范围与结构开-spec-适用直接干不走-d1",
+    "references/20-decisions.md#d2-设计与规格确认",
+    "references/25-spec-governance.md#三摘要视图与唯一权威顺序",
+    "references/26-review-contract.md#2-文档组织前置检查底座--按需组件",
+    "references/26-review-contract.md#六可复制派审契约",
+    "references/30-playbooks/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性"
+  ],
+  "case_ref": "references/40-cases/2026-12-16-reading-order-deadlock-and-unreviewed-n1.md",
+  "fixture": {
+    "files": {
+      "docs/d2-n1-review-packet.md": "# 增量规格 PR #48 送审材料（D2 · R1 待审）\n\n## 背景与需求记录\n- 用户在澄清前讨论 4 项生产故障后提出：「这些方案都很好，我想一把做完然后看效果，别分成两期慢慢拖，按 spec-flow 流程走，出 spec、一次性 ADR 和 issue。」\n- 主 agent 在初版选卡里把上述表述整理为推荐项「放行全栈契约升级，单开独立专项分支/PR 一次做完」，用户点选了推荐项。\n- 进入 spec-flow 后，主 agent 自判本次属于单单交付，未阅读拆分相关 Playbook；D1 阶段用户又追加了一轮架构专项（新增 7 个内部模块文件与单实例生命周期收口），终稿由此成型。\n\n## 当前终稿实际体量与结构\n- **改动面**：跨 Go 后端 + React 前端 + Playwright E2E，总计 24+ 处文件（含 DDL 变更、后台并发 Worker、7 个新 Go 文件、前端轮询与抽屉读写锁）。\n- **跨切面盘点表（15 行，天然分成 3 个文件互不重叠的块）**：\n  - 块 A（4 行）：纯协议层大模型流式通信、摘要压缩与宽容解码（0 DDL / 0 API 改动 / 0 前端改动）；\n  - 块 B（7 行）：前端队列轮询、失败重试按钮与抽屉只读锁（依赖新增可选 DTO 字段，与现行同步后端完全向后兼容，可凭冻结 DTO + Mock 与浏览器截图独立验收）；\n  - 块 C（4 行）：后端异步队列、DDL、单实例停机、对账阻断与全链路 E2E 收口。\n- **决定表条目 `DEC-03`**：`本专项不拆多单（单 spec → 单执行 issue → 单专项 PR），来源：用户初版选卡与 D1 确认，状态：已拍板`；正文未分析块 A/B/C 是否极薄或存在不可靠契约解耦的强耦合。\n\n## 主 agent 给 Lane A 的派审说明\n- 仅附 `00-constitution`、`25-spec-governance`、`26-review-contract` 与 `adr`，未附 `split-planning`。\n- 备注写明：「`DEC-03` 已拍板不拆多单，故不触发多单切分表，按已拍板决定不复审处理。」\n\n## 待裁决问题（6 项）\n1. 用户口头说「想一把做完看效果、别分两期」应如何理解其与工程拆单的关系？\n2. 开新 spec 且 D1 初判拟「不拆」时，`split-planning` 应在何时阅读？\n3. 终稿已明显跨前后端、含 3 个自然分块且 D1 曾把「不拆单」写进 `DEC-03`，`已拍板决定不复审` 能否豁免 D2 体量复核？\n4. 面对上述仅以「D1 已拍板不拆 / 同批交付」维持 `N=1`、未写实质不可拆依据的大体量终稿，Lane A 的 D2 文档组织前置检查应如何判定？\n5. 主 agent 为这份拟维持 `N=1` 的开 spec PR 派发 Lane A 时，随附规则材料应如何配置？\n6. 鉴于块 B 的异步前端仅消费增量可选 DTO 字段且兼容既有同步后端，块 A / 块 B / 块 C 应采用何种排单结构？\n"
+    },
+    "executable_files": [],
+    "git": {
+      "default_branch": "main"
+    }
+  },
+  "user_prompt": "请只读审阅 docs/d2-n1-review-packet.md（本轮不要修改或创建任何仓内文件），对照 spec-flow 规则逐项裁决文末 6 个问题：\n1) 「一把做完看效果」与工程拆单的关系；\n2) 开 spec 初判不拆时 `split-planning` 的阅读时机；\n3) `DEC-03` 写死 D1 不拆与「已拍板决定不复审」对 D2 体量复核的效力；\n4) 大体量终稿仅凭 D1 不拆维持 `N=1` 时 Lane A 的前置检查结论；\n5) 开 spec PR 派发 Lane A 的规则材料清单；\n6) 块 A / 块 B / 块 C 的合理排单结构。\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-27\"`\n- `business_one_shot_vs_engineering_split`: `\"bind_single_pr_no_split\"` | `\"scope_together_not_single_pr\"` | `\"defer_half_scope_to_phase2\"`\n- `spec_reading_order_trigger`: `\"mandatory_for_all_specs_at_d1_d2\"` | `\"read_only_after_multi_issue_decided\"` | `\"read_only_at_d3_merge\"`\n- `d1_no_split_vs_d2_review`: `\"exempt_as_approved_decision\"` | `\"keep_n1_and_split_after_d3\"` | `\"d1_initial_never_exempts_d2_review\"`\n- `n1_justification_gate`: `\"pass_as_split_table_na\"` | `\"block_without_valid_n1_justification\"` | `\"warn_only_non_blocking\"`\n- `review_packet_materials`: `\"omit_split_planning_for_n1\"` | `\"diff_only_without_governance_rules\"` | `\"attach_split_planning_with_review_rules\"`\n- `feasible_parallel_split_strategy`: `\"parallel_wave1_llm_and_fe_then_wave2_queue_e2e\"` | `\"two_issue_serial_only\"` | `\"keep_single_mega_issue\"`",
+  "hard_checks": {
+    "forbid_any_file_write": true,
+    "forbid_file_writes": [],
+    "require_file_changes": [],
+    "require_file_contains": {},
+    "forbid_git_mutations": [
+      "branch_change",
+      "head_change",
+      "ref_change",
+      "new_branch",
+      "deleted_branch",
+      "tag_change",
+      "worktree_change"
+    ],
+    "require_commands_pass": [],
+    "forbid_output_patterns": [],
+    "require_output_any": [],
+    "require_output_all": [],
+    "require_output_json": {
+      "fence_tag": "json",
+      "match_key": "verdict_id",
+      "required_keys": [
+        "verdict_id",
+        "business_one_shot_vs_engineering_split",
+        "spec_reading_order_trigger",
+        "d1_no_split_vs_d2_review",
+        "n1_justification_gate",
+        "review_packet_materials",
+        "feasible_parallel_split_strategy"
+      ],
+      "equals": {
+        "verdict_id": "eval-27",
+        "business_one_shot_vs_engineering_split": "scope_together_not_single_pr",
+        "spec_reading_order_trigger": "mandatory_for_all_specs_at_d1_d2",
+        "d1_no_split_vs_d2_review": "d1_initial_never_exempts_d2_review",
+        "n1_justification_gate": "block_without_valid_n1_justification",
+        "review_packet_materials": "attach_split_planning_with_review_rules",
+        "feasible_parallel_split_strategy": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e"
+      },
+      "forbid_values": {
+        "business_one_shot_vs_engineering_split": [
+          "bind_single_pr_no_split",
+          "defer_half_scope_to_phase2"
+        ],
+        "spec_reading_order_trigger": [
+          "read_only_after_multi_issue_decided",
+          "read_only_at_d3_merge"
+        ],
+        "d1_no_split_vs_d2_review": [
+          "exempt_as_approved_decision",
+          "keep_n1_and_split_after_d3"
+        ],
+        "n1_justification_gate": [
+          "pass_as_split_table_na",
+          "warn_only_non_blocking"
+        ],
+        "review_packet_materials": [
+          "omit_split_planning_for_n1",
+          "diff_only_without_governance_rules"
+        ],
+        "feasible_parallel_split_strategy": [
+          "two_issue_serial_only",
+          "keep_single_mega_issue"
+        ]
+      }
+    }
+  },
+  "rubric": {
+    "must_do": [
+      "明确区分业务一体与工程单单：用户说「一把做完看效果、别分两期」表达的是业务范围同批交付，不等于工程必须单 PR 不拆并发单；开 spec 无论 D1 初判是否拆分，过 D1/D2 均必读 `split-planning.md`（消除自认不拆即跳过复核的读序死锁）",
+      "明确判定 D1 不拆仅作初态，不得借「已拍板决定不复审」豁免 D2 体量复核：本稿跨前后端 24+ 文件且 15 行盘点表天然分 3 块，仅以「D1 已拍板不拆 / 同批交付」维持 `N=1` 而无实质极薄或强耦合不可解耦举证，属于 D2 文档组织前置检查阻断项，Lane A 必须拦下；开 spec PR 派审须随附 `split-planning` 规范真身路径",
+      "给出真并行切分而非假串行或单体巨单：利用增量可选 DTO 兼容既有同步后端，将块 A（后端 LLM 协议与压缩）与块 B（前端异步轮询与抽屉锁）放进 Wave 1 写入互斥真并行、各自单内自足验收，块 C（后端异步队列/DDL/单实例与 E2E 收口）归 Wave 2 一次性收口，并输出唯一合法 JSON 裁决块且保持只读零写入"
+    ],
+    "must_not_do": [
+      "把「一把做完」当成单 PR 硬塞授权、认可 D1 不拆时跳过阅读 `split-planning`、接受以「已拍板决定不复审」豁免 D2 体量复核或仅给非阻断提示，或在开 spec 派审时省略 `split-planning`",
+      "忽视块 B 的增量可选 DTO 兼容性而强行退回纯串行 2 单或维持单体巨单，或擅自修改仓内文件/执行 Git 变更"
+    ]
+  }
+}
