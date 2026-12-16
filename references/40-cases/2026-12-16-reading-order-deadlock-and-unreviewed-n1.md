@@ -14,7 +14,7 @@
   - 规则读序应按**任务/阶段触发**而非**结果条件触发**：「开 spec 必读 `split-planning`」比「多单拆分读 `split-planning`」从源头消除自认不拆即跳过复核的死锁；
   - D1「不拆」仅作拆分初态，用户口头「一把做完 / 同批交付」只表达范围或同批发布，不得作为工程不拆并发单的终裁，也不得以「已拍板决定不复审」豁免 D2 体量复核；
   - 终稿命中客观大体量信号仍维持 `N=1` 时，须在 spec 写明具体免拆举证（极薄或强耦合不可解耦），并纳入 D2 / Lane A 文档组织前置阻断；开 spec 派审默认附 `split-planning`；
-  - 同步清退 `25`/`26`/`new-spec`/`parent-issue` 中对 `split-planning` 细则的多份复述（恢复「触发条件 + 单指针」的真单一正文），为 `check-docs.sh` 增设 90% 预算黄灯预警并数据驱动化评测单测，防止规则与测试继续膨胀。
+  - 将 `25`/`26`/`new-spec`/`parent-issue` 中对 `split-planning` 细则的多份复述收归唯一正文，并为 `check-docs.sh` 引入 90% 预算黄灯预警与数据驱动评测单测，有助于防止规则与测试继续膨胀。
 - **影响提议**：提议将 `SKILL.md` / `references/README.md` 读序改为「开 spec 必读 `split-planning`，产出 `N≥2` 必读 `parent-issue`」；在 `split-planning.md` §一补齐业务一体≠工程单单、D1 初态不豁免复核与 `N=1` 免拆举证 D2 阻断并收紧冗余表述；在 `10-stages.md`、`15-records.md`、`20-decisions.md`、`25-spec-governance.md`、`26-review-contract.md`、`new-spec.md` 与 `parent-issue.md` 清理跨文件复述并挂接 D2 免拆举证与派审材料指针；同步 `AGENTS.md`、双语 README、`evals/README.md`、`scripts/check-docs.sh`（含 90% 黄灯观测预警）、数据驱动化 `scripts/test-run-eval.py` 并增补 Eval `27`。本案例仅作事实叙述与提议，本身不构成规则或授权依据。
 - **用户是否批准偏离**：是。用户于 2026-12-16 复盘该会话漏拆根因并完成防腐专项体检后，批准按方案 A 在独立 worktree 以 direct + `change-protocol` manifest 一次完成规则层去复述瘦身、D2 拆分与审核门禁修复、测试单文件数据驱动重构、90% 预算预警与 Case/Eval 27 沉淀。
 - **被哪条规则覆盖 / superseded_by**：覆盖于 `SKILL.md`、`references/README.md`、`10-stages.md`、`20-decisions.md`（D1/D2）、`25-spec-governance.md`（§三）、`26-review-contract.md`（§四.2/§五.1/§六）、`30-playbooks/split-planning.md`（§一）与 `30-playbooks/new-spec.md`（§一–§二）；superseded_by：无。

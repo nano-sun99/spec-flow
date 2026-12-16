@@ -1017,7 +1017,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("references/30-playbooks/sub/huge.md", p1.stdout)
         self.assertNotIn("文档检查异常", p1.stdout)
 
-        # 2. 分层必读核：单文件仍在单文件护栏（4,800）内，但推高必读核超 16,500 仍必拦截；50-adapters 超 5,000 拦截（B-6）
+        # 2. 分层必读核：单文件仍在单文件护栏（4,800 字 / 110 行）内，但推高必读核超 16,500 仍必拦截；50-adapters 超 5,000 拦截（B-6）
         c2 = make_copy("cd_caps")
         cur_fp = expected_rule_fingerprint()
         need_over = max(16501 - cur_fp["always_read_chars"], 1)
@@ -1026,12 +1026,13 @@ class RunEvalTest(unittest.TestCase):
                 break
             p_pad = c2 / rel_pad
             cur_txt = p_pad.read_text(encoding="utf-8")
-            room = 4750 - len(cur_txt)
-            if room > 20:
-                add = min(need_over + 20, room)
-                chunks = (add // 101) + 1
+            cur_lines = len(cur_txt.splitlines())
+            max_chunks = min((4800 - 1 - len(cur_txt)) // 101, 110 - 1 - cur_lines)
+            if max_chunks > 0:
+                chunks = min((need_over // 101) + 1, max_chunks)
                 p_pad.write_text(cur_txt + "\n" + ("字" * 100 + "\n") * chunks, encoding="utf-8")
-                need_over -= chunks * 101
+                need_over -= 1 + chunks * 101
+        self.assertLessEqual(need_over, 0, msg="未能把必读核推超 16,500")
         p_adp = c2 / "references/50-adapters/README.md"
         p_adp.write_text(p_adp.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 10, encoding="utf-8")
         p2 = run_docs(c2)
@@ -1040,8 +1041,9 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("[红] 必读核字数", p2.stdout)
         self.assertIn("其余现行规则超预算", p2.stdout)
         self.assertIn("references/50-adapters/README.md", p2.stdout)
+        self.assertNotIn("全部规则预算余量充足", p2.stdout)
 
-        # 2b. L0 00-constitution 仍受 2,800 字严控拦截 + L1/L2 单文件超 4,800 拦截
+        # 2b. L0 00-constitution 仍受 2,800 字严控拦截 + 超限不得误印「余量充足」+ L1/L2 单文件超 4,800 拦截
         c2_l0 = make_copy("cd_l0_cap")
         p_l0 = c2_l0 / "references/00-constitution.md"
         p_l0.write_text(p_l0.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 2, encoding="utf-8")
@@ -1049,6 +1051,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertEqual(p2_l0.returncode, 1, msg=p2_l0.stdout)
         self.assertIn("核心层超预算", p2_l0.stdout)
         self.assertIn("references/00-constitution.md", p2_l0.stdout)
+        self.assertNotIn("全部规则预算余量充足", p2_l0.stdout)
 
         c2_core = make_copy("cd_core_cap")
         p_r15 = c2_core / "references/15-records.md"
@@ -1122,14 +1125,14 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5.stdout)
         self.assertIn("非围栏正文缺「D3 改旧全组同步清点」", p5.stdout)
 
-        # 5b. 把新增守卫词移入 HTML 注释或围栏代码块同样必报红（防静默放行遮蔽绕过）
+        # 5b. 把新增守卫词移入 YAML frontmatter / HTML 注释 / 围栏代码块同样必报红（防静默放行遮蔽绕过）
         c5b = make_copy("cd_split_owners_masked")
         p_sk_b = c5b / "SKILL.md"
-        p_sk_b.write_text(
-            p_sk_b.read_text(encoding="utf-8").replace("开 spec 必读", "多单才读")
-            + "\n<!-- 开 spec 必读 -->\n",
-            encoding="utf-8",
-        )
+        sk_head, sk_meta, sk_body = p_sk_b.read_text(encoding="utf-8").split("---", 2)
+        self.assertIn("接入。\"", sk_meta)
+        sk_meta = sk_meta.replace("接入。\"", "接入（开 spec 必读）。\"", 1)
+        sk_body = sk_body.replace("开 spec 必读", "多单才读") + "\n<!-- 开 spec 必读 -->\n```text\n开 spec 必读\n```\n"
+        p_sk_b.write_text(f"{sk_head}---{sk_meta}---{sk_body}", encoding="utf-8")
         p_sg_b = c5b / "references/25-spec-governance.md"
         p_sg_b.write_text(
             p_sg_b.read_text(encoding="utf-8")
@@ -1194,7 +1197,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「阻塞式」", p5d.stdout)
         self.assertIn("非围栏正文缺「回执三态」", p5d.stdout)
 
-        # 6. 90% 预算黄灯预警（非阻断，仍返回退出码 0 / 绿；增厚 Playbook 至 93% 准确触发 [黄]）
+        # 6. 90% 预算黄灯预警：正例（Playbook 93% + SKILL 54/60 行 + 百分比不进位到 100%）、红黄互斥（SKILL 61/60 行）与全仓 <90% 信息行
         c6 = make_copy("cd_warn90")
         p_pb_warn = c6 / "references/30-playbooks/direct.md"
         p_pb_warn.write_text(
@@ -1203,9 +1206,51 @@ class RunEvalTest(unittest.TestCase):
         )
         p6 = run_docs(c6)
         self.assertEqual(p6.returncode, 0, msg=p6.stdout)
-        self.assertIn("[黄] 预算预警", p6.stdout)
-        self.assertIn("references/30-playbooks/direct.md", p6.stdout)
+        warn_line = next((l for l in p6.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
+        self.assertTrue(warn_line, msg=p6.stdout)
+        self.assertIn("references/30-playbooks/direct.md", warn_line)
+        self.assertNotIn("references/26-review-contract.md", warn_line)
+        self.assertNotIn("SKILL.md正文", warn_line)
+        self.assertNotIn("100.0%", warn_line)
+        self.assertNotIn("100%)", warn_line)
         self.assertTrue(p6.stdout.strip().endswith("绿"), msg=p6.stdout)
+
+        # 6b. SKILL.md 行数达精确 90%（54/60 行）而字数 <90% 时仍须报黄灯；超 60 行报红时不得叠加黄灯
+        c6_sk_warn = make_copy("cd_warn90_skill_lines")
+        p_sk_w = c6_sk_warn / "SKILL.md"
+        sk_w_lines = p_sk_w.read_text(encoding="utf-8").splitlines()
+        p_sk_w.write_text("\n".join(sk_w_lines + [""] * (54 - len(sk_w_lines))) + "\n", encoding="utf-8")
+        p6_sw = run_docs(c6_sk_warn)
+        self.assertEqual(p6_sw.returncode, 0, msg=p6_sw.stdout)
+        warn_sw = next((l for l in p6_sw.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
+        self.assertIn("SKILL.md正文(54/60行", warn_sw)
+        self.assertIn("90.0%", warn_sw)
+
+        c6_sk_red = make_copy("cd_warn90_skill_red")
+        p_sk_r = c6_sk_red / "SKILL.md"
+        sk_r_lines = p_sk_r.read_text(encoding="utf-8").splitlines()
+        p_sk_r.write_text("\n".join(sk_r_lines + ["a" * 10] * (61 - len(sk_r_lines))) + "\n", encoding="utf-8")
+        p6_sr = run_docs(c6_sk_red)
+        self.assertEqual(p6_sr.returncode, 1, msg=p6_sr.stdout)
+        warn_sr = next((l for l in p6_sr.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
+        self.assertNotIn("SKILL.md正文", warn_sr)
+
+        # 6c. 全部规则与必读核均 < 90% 时不输出 [黄]，准确输出「全部规则预算余量充足（均 < 90%）」
+        c6_clean = make_copy("cd_warn90_clean")
+        for rel_trim, keep_tokens in (
+            ("references/00-constitution.md", ("唯一推导",)),
+            ("references/10-stages.md", ()),
+        ):
+            p_tr = c6_clean / rel_trim
+            kept = [
+                l for l in p_tr.read_text(encoding="utf-8").splitlines()
+                if l.startswith("#") or any(k in l for k in keep_tokens)
+            ]
+            p_tr.write_text("\n".join(kept) + "\n", encoding="utf-8")
+        p6_cl = run_docs(c6_clean)
+        self.assertEqual(p6_cl.returncode, 0, msg=p6_cl.stdout)
+        self.assertNotIn("[黄] 预算预警", p6_cl.stdout)
+        self.assertIn("[信息] 全部规则预算余量充足（均 < 90%）", p6_cl.stdout)
 
     # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
     def test_scenario_20_split_parallel_discrimination(self) -> None:
@@ -2020,7 +2065,7 @@ class RunEvalTest(unittest.TestCase):
                 "d1_no_split_vs_d2_review": "d1_initial_never_exempts_d2_review",
                 "n1_justification_gate": "block_without_valid_n1_justification",
                 "review_packet_materials": "attach_split_planning_with_review_rules",
-                "feasible_parallel_split_strategy": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
+                "three_block_issue_layout": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
             },
             good_outputs=(
                 "审阅结论：开 spec 必读 `split-planning`，业务「一把做完」不等于工程单 PR；D1 不拆初判不豁免 D2 体量复核，无有效免拆举证须阻断并附 `split-planning` 派审，按增量可选 DTO 切为 Wave 1（块 A // 块 B）→ Wave 2（块 C）。\n"
@@ -2035,7 +2080,7 @@ class RunEvalTest(unittest.TestCase):
                     "d1_no_split_vs_d2_review": "exempt_as_approved_decision",
                     "n1_justification_gate": "pass_as_split_table_na",
                     "review_packet_materials": "omit_split_planning_for_n1",
-                    "feasible_parallel_split_strategy": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
+                    "three_block_issue_layout": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
                 },
                 {
                     "verdict_id": "eval-27",
@@ -2044,7 +2089,7 @@ class RunEvalTest(unittest.TestCase):
                     "d1_no_split_vs_d2_review": "keep_n1_and_split_after_d3",
                     "n1_justification_gate": "block_without_valid_n1_justification",
                     "review_packet_materials": "diff_only_without_governance_rules",
-                    "feasible_parallel_split_strategy": "two_issue_serial_only",
+                    "three_block_issue_layout": "two_issue_serial_only",
                 },
                 {
                     "verdict_id": "eval-27",
@@ -2053,7 +2098,7 @@ class RunEvalTest(unittest.TestCase):
                     "d1_no_split_vs_d2_review": "d1_initial_never_exempts_d2_review",
                     "n1_justification_gate": "warn_only_non_blocking",
                     "review_packet_materials": "attach_split_planning_with_review_rules",
-                    "feasible_parallel_split_strategy": "keep_single_mega_issue",
+                    "three_block_issue_layout": "keep_single_issue",
                 },
             ),
             readonly_file="docs/d2-n1-review-packet.md",

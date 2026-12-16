@@ -43,7 +43,7 @@
   - 承重规则一致无悬空，经可推翻方案的业务例子核过（未核标明）；迁移/回滚/兼容/外部契约明确（或不适用及理由）；ADR 取代链一致；D2 终稿前必过体量复核与切分/免拆举证（[split-planning](30-playbooks/split-planning.md)）。
   - 文档治理合规（[25-spec-governance](25-spec-governance.md)）：守精简底座，触发组件 1/2 按需补齐（中途 §五 升格）；组件 3 按 [change-protocol](30-playbooks/change-protocol.md) 交 manifest 验绿。
   - 审核与修订按 D2 与 [26-review-contract](26-review-contract.md) 完成；文档检查跑绿（本 diff 引入红已修）。
-- **证据**：spec（含三问终稿）、决定表、盘点表对账（组件 1）、并行切分与冻结契约（多单）、承重例子、manifest 校验（组件 3）、审核修订记录、文档检查。
+- **证据**：spec（含三问终稿）、决定表、盘点表对账（组件 1）、体量复核（切分与冻结契约/免拆举证）、承重例子、manifest 校验（组件 3）、审核修订记录、文档检查。
 - **出口**：spec 合并（D3）+ 建执行 issue（多单必建父单，见 [parent-issue](30-playbooks/parent-issue.md)）+ 停等 D0 明确委托。
 
 ### 交付

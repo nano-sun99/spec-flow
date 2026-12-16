@@ -89,12 +89,12 @@
     {
       "item": "多 owner：拆分时机、免拆举证与四项阻断细则是否收归唯一 owner（split-planning.md）且不破坏任何已有锚点引用",
       "conclusion": "changed",
-      "evidence": "全部拆分细则仅留 split-planning.md §一–§三，其余 6 份现行规则文件只保留触发条件与跳转指针；原有 3 处 H2 锚点与全部 27 份 Eval rules_ref 锚点经 check-docs.sh 与 run-eval.py --validate 实测 100% 可达"
+      "evidence": "全部拆分细则仅留 split-planning.md §一–§三，其余 8 份变更现行规则文件只保留触发条件与跳转指针；原有 3 处 H2 锚点与全部 27 份 Eval rules_ref 锚点经 check-docs.sh 与 run-eval.py --validate 实测 100% 可达"
     },
     {
       "item": "验收、范围与默认一致：预算净减、90% 黄灯预警非阻断、check-docs.sh 守卫、test-run-eval.py 数据驱动重构、Eval 27 与既有 Eval 01–26 回归是否一致无冲突",
       "conclusion": "changed",
-      "evidence": "L0 00-constitution.md 零改动；必读核净降 43 字（16,496→16,453/16,500），全仓现行规则净减 1,653 字（55,123→53,470），26-review-contract（4,499/5,000，89.98%）、25-spec-governance（3,767/4,800，78.5%）与 split-planning（3,598/4,500，80.0%）均脱离 90%+ 红区；check-docs.sh 新增非阻断 90% 预算黄灯与开 spec 必读/免拆举证守卫；test-run-eval.py 抽离通用结构化裁决 helper 净减 176 行（2,241→2,065 行）且全量测试通过（run-eval --validate 27 条、test-check-change 77/77、test-run-eval 22/22）"
+      "evidence": "L0 00-constitution.md 零改动；必读核净降 38 字（16,496→16,458/16,500），全仓现行规则净减 1,650 字（55,123→53,473），26-review-contract（4,497/5,000，89.9%）、25-spec-governance（3,767/4,800，78.5%）与 split-planning（3,598/4,500，80.0%）均脱离 90%+ 红区；check-docs.sh 新增非阻断 90% 预算黄灯（含 SKILL 双维互斥、零超限信息行、整数截断小数百分比）与开 spec 必读（剥 frontmatter）/免拆举证守卫；test-run-eval.py 抽离通用结构化裁决 helper 净减 131 行（2,241→2,110 行）且全量测试通过（run-eval --validate 27 条、test-check-change 77/77、test-run-eval 22/22）"
     },
     {
       "item": "权限与载体错配：Case 27 是否完全匿名化、无祈使语态且明示非授权，历史归档与外部仓是否零改动",

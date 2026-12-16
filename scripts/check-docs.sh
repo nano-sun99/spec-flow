@@ -132,12 +132,20 @@ try:
     }
     ALWAYS_READ_MAX = 16500
     PLAYBOOK_MAX_CHARS = 4500
-    WARN_RATIO = 0.90
+
+    def is_warn(num: int, den: int) -> bool:
+        return num * 10 >= den * 9
+
+    def fmt_pct(num: int, den: int) -> str:
+        return f"{(num * 1000 // den) / 10:.1f}%"
+
     budget_err = []
     budget_warn = []
     always_read_chars = len(body)
-    if len(body) <= 2600 and len(body) / 2600 >= WARN_RATIO:
-        budget_warn.append(f"SKILL.md正文({len(body)}/2600, {len(body) / 2600:.0%})")
+    skill_ok = len(body) <= 2600 and len(lines) <= 60
+    if skill_ok and (is_warn(len(body), 2600) or is_warn(len(lines), 60)):
+        pct = fmt_pct(len(body), 2600) if len(body) * 60 >= len(lines) * 2600 else fmt_pct(len(lines), 60)
+        budget_warn.append(f"SKILL.md正文({len(lines)}/60行, {len(body)}/2600字, {pct})")
     for path, (max_l, max_c) in CORE_BUDGETS.items():
         if not exists_exact(path):
             budget_err.append(f"缺失 {path}")
@@ -149,10 +157,10 @@ try:
             always_read_chars += cc
         if lc > max_l or cc > max_c:
             budget_err.append(f"{path}({lc}/{max_l}行, {cc}/{max_c}字)")
-        elif lc / max_l >= WARN_RATIO or cc / max_c >= WARN_RATIO:
+        elif is_warn(lc, max_l) or is_warn(cc, max_c):
             budget_warn.append(f"{path}({lc}/{max_l}行, {cc}/{max_c}字)")
-    if always_read_chars <= ALWAYS_READ_MAX and always_read_chars / ALWAYS_READ_MAX >= WARN_RATIO:
-        budget_warn.append(f"必读核({always_read_chars:,}/{ALWAYS_READ_MAX:,}字, {always_read_chars / ALWAYS_READ_MAX:.0%})")
+    if always_read_chars <= ALWAYS_READ_MAX and is_warn(always_read_chars, ALWAYS_READ_MAX):
+        budget_warn.append(f"必读核({always_read_chars:,}/{ALWAYS_READ_MAX:,}字, {fmt_pct(always_read_chars, ALWAYS_READ_MAX)})")
     report(not budget_err,
            "核心层单文件预算全部达标"
            if not budget_err else "核心层超预算：" + "；".join(budget_err))
@@ -170,7 +178,7 @@ try:
         cc = len(open(path, encoding="utf-8", newline="").read())
         if cc > PLAYBOOK_MAX_CHARS:
             pb_err.append(f"{path}({cc}/{PLAYBOOK_MAX_CHARS}字)")
-        elif cc / PLAYBOOK_MAX_CHARS >= WARN_RATIO:
+        elif is_warn(cc, PLAYBOOK_MAX_CHARS):
             budget_warn.append(f"{path}({cc}/{PLAYBOOK_MAX_CHARS}字)")
     report(not pb_err,
            f"按需 Playbook 单文件预算全部达标（{len(playbook_files)} 份，每份 ≤ {PLAYBOOK_MAX_CHARS:,} 字）"
@@ -202,14 +210,15 @@ try:
         cc = len(open(path, encoding="utf-8", newline="").read())
         if cc > cap:
             other_err.append(f"{path}({cc}/{cap}字)")
-        elif cc / cap >= WARN_RATIO:
+        elif is_warn(cc, cap):
             budget_warn.append(f"{path}({cc}/{cap}字)")
     report(not other_err,
            f"其余现行规则单文件预算全部达标（{len(other_rule_files)} 份，覆盖全部 {len(active_rule_files)} 份现行规则单文件上限）"
            if not other_err else "其余现行规则超预算：" + "；".join(other_err))
+    any_budget_over = (not skill_ok) or bool(budget_err) or (always_read_chars > ALWAYS_READ_MAX) or bool(pb_err) or bool(other_err)
     if budget_warn:
         print("[黄] 预算预警（≥90%，新增须优先清理复述或合并旧条款）：" + "；".join(budget_warn))
-    else:
+    elif not any_budget_over:
         print("[信息] 全部规则预算余量充足（均 < 90%）")
     total_rule_chars = sum(
         len(open(path, encoding="utf-8", newline="").read())
@@ -322,7 +331,8 @@ try:
         if not exists_exact(path):
             owner_err.append(f"缺失核心文件 {path}")
             continue
-        raw_txt = strip_html_comments(open(path, encoding="utf-8", newline="").read())
+        source_txt = body if path == "SKILL.md" else open(path, encoding="utf-8", newline="").read()
+        raw_txt = strip_html_comments(source_txt)
         body_txt = "\n".join(unfenced(raw_txt))
         for tok in tokens:
             if tok not in body_txt:
