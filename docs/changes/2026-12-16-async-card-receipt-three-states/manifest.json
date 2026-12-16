@@ -3,10 +3,18 @@
   "change": "2026-12-16-async-card-receipt-three-states",
   "title": "交互卡片契约升级为阻塞式优先与回执三态（待答 / 取消或空答 / 已答），补齐异步发卡正文兜底、Case 25 与 Eval 25",
   "base": "1490389059fdc4ace682e9c1e6e6ab5c80bbd734",
-  "head": "HEAD",
+  "head": "f782091b81e8364a1834abe7cbaf688ae76fa4c5",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "批准按推荐方案落地（阻塞式优先 + 回执三态正文兜底，全套含 Case 25、Eval 25、单测与双语 README）、推分支开 PR #215 并执行 R1 轻审（0 发现）",
+    "timestamp": "2026-12-16",
+    "scope": "PR #215：references/20-decisions.md（硬闸阻塞式优先与回执三态）、SKILL.md（指针与 25 案例计数）、匿名 Case 25 与索引/导航、双语 README 同步、scripts/check-docs.sh 守卫词升级、Eval 25 与 test-run-eval.py 单测（含 c1_ok 耦合修复）、v2 manifest 与 Neon 终审 N1/N2 修复（不动 L0 铁律、D0–D7 类型与本机 ~/.codex）",
+    "base": "1490389059fdc4ace682e9c1e6e6ab5c80bbd734",
+    "head": "f782091b81e8364a1834abe7cbaf688ae76fa4c5",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/215#issuecomment-7763123252"
+  },
   "rules": [
     {
       "id": "R-001",
