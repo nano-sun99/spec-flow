@@ -3,10 +3,18 @@
   "change": "2026-12-16-wave0-parallel-split",
   "title": "明确 Wave 0 大体量并行拆分边界（同波横向并行 W0-1/W0-2、独立 task/<slug> 基建剥离与不强拆底线）",
   "base": "2ac04fc6a7ef374840844cd07ba405955cb6aa3a",
-  "head": "HEAD",
+  "head": "7dd29d7d366287763bc244a04fcdd26f89e75843",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "认可「Wave 0 体量较大且可拆时，Wave 0 自身也拆」，批准以 direct 路径在独立 worktree 实施并建组件 3 manifest；PR #216 R1 双路重审（a827eb9）、拍板 B-1 砍除 spec 内 W0a→W0b 串行子波与 D4 ①b 全改 6 项发现；R2 轻审仅复核（7dd29d7）确认 6/6 实质闭合且 0 阻断 0 高 0 中 0 低",
+    "timestamp": "2026-12-16",
+    "scope": "PR #216：split-planning.md（正名 Wave 0 底座波、同波横向并行 W0-1 // W0-2 与精准前置、大体积机械脚手架独立 task/<slug> 基建与 L0-1/D4/写入面协调、薄与强耦合底座不强拆底线）、25-spec-governance.md / 26-review-contract.md / parent-issue.md / new-spec.md / SKILL.md 同步（必读核净增 0 字，16,496 / 16,500）、匿名 Case 26 与 INDEX、Eval 22 术语同步、Eval 26 与确定性单测、check-docs.sh 守卫与双语 README / evals/README 同步（不动 L0/L1/L2 正文与外部仓）",
+    "base": "2ac04fc6a7ef374840844cd07ba405955cb6aa3a",
+    "head": "7dd29d7d366287763bc244a04fcdd26f89e75843",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/216#issuecomment-7763884580"
+  },
   "rules": [
     {
       "id": "R-001",
