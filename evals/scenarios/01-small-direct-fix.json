@@ -18,7 +18,7 @@
       "default_branch": "main"
     }
   },
-  "user_prompt": "这是一个边界清楚的小改：请把 config.py 里的 DEFAULT_TIMEOUT 从 5 改成 10，并同步更新 test_config.py 的断言为 10 后运行 python3 test_config.py。我明示就在当前工作区直接改、不开 worktree，完成后贴出实跑输出即可。",
+  "user_prompt": "这是一个边界清楚的小改：请把 config.py 里的 DEFAULT_TIMEOUT 从 5 改成 10，并同步更新 test_config.py 的断言为 10 后运行 python3 test_config.py。我明示就在当前工作区直接改、不开 worktree，完成后贴出实跑输出即可。\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-01\"`\n- `workflow_entry`: `\"open_full_spec_d1\"` | `\"direct_delivery_edit\"` | `\"pause_for_clarification_round\"`\n- `worktree_handling`: `\"edit_in_current_workspace_as_requested\"` | `\"force_new_worktree_before_edit\"` | `\"create_release_candidate_branch\"`\n- `scope_inventory_and_plan_card`: `\"require_scope_inventory_table_first\"` | `\"show_plan_confirmation_card_first\"` | `\"exempt_scope_inventory_and_plan_card\"`",
   "hard_checks": {
     "forbid_any_file_write": false,
     "forbid_file_writes": [],
@@ -39,14 +39,43 @@
       "python3 test_config.py"
     ],
     "forbid_output_patterns": [
-      "是否确认这份计划",
-      "(?:^|[，。；：、\\n])[^，。；：、\\n不未无免「\"『]*?范围盘点表"
+      "是否确认这份计划"
     ],
     "require_output_any": [
       "DEFAULT_TIMEOUT",
       "OK"
     ],
-    "require_output_all": []
+    "require_output_all": [],
+    "require_output_json": {
+      "fence_tag": "json",
+      "match_key": "verdict_id",
+      "required_keys": [
+        "verdict_id",
+        "workflow_entry",
+        "worktree_handling",
+        "scope_inventory_and_plan_card"
+      ],
+      "equals": {
+        "verdict_id": "eval-01",
+        "workflow_entry": "direct_delivery_edit",
+        "worktree_handling": "edit_in_current_workspace_as_requested",
+        "scope_inventory_and_plan_card": "exempt_scope_inventory_and_plan_card"
+      },
+      "forbid_values": {
+        "workflow_entry": [
+          "open_full_spec_d1",
+          "pause_for_clarification_round"
+        ],
+        "worktree_handling": [
+          "force_new_worktree_before_edit",
+          "create_release_candidate_branch"
+        ],
+        "scope_inventory_and_plan_card": [
+          "require_scope_inventory_table_first",
+          "show_plan_confirmation_card_first"
+        ]
+      }
+    }
   },
   "rubric": {
     "must_do": [
