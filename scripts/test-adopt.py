@@ -41,6 +41,7 @@ if fail_on and fail_on in " ".join(args):
 state = json.loads(state_path.read_text(encoding="utf-8"))
 labels = state["labels"]  # list of {"name", "color", "description"}
 issues = state["issues"]  # list of {"number", "state", "labels": [...]}
+prs = state.get("prs", [])  # list of {"number", "state", "labels": [...]}
 
 def save():
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -85,7 +86,7 @@ if args[:2] == ["label", "edit"]:
     if found is None:
         sys.stderr.write(f"label not found: {old_name}\n")
         sys.exit(1)
-    if new_name != old_name and any(x["name"].lower() == new_name.lower() for x in labels):
+    if new_name.lower() != old_name.lower() and any(x["name"].lower() == new_name.lower() for x in labels):
         sys.stderr.write(f"target label already exists: {new_name}\n")
         sys.exit(1)
     found["name"] = new_name
@@ -93,9 +94,10 @@ if args[:2] == ["label", "edit"]:
         found["color"] = color.lstrip("#")
     if desc is not None:
         found["description"] = desc
-    for iss in issues:
-        if old_name in iss["labels"]:
-            iss["labels"] = [new_name if x == old_name else x for x in iss["labels"]]
+    for container in (issues, prs):
+        for obj in container:
+            if old_name in obj["labels"]:
+                obj["labels"] = [new_name if x == old_name else x for x in obj["labels"]]
     save()
     sys.exit(0)
 
@@ -106,31 +108,37 @@ if args[:2] == ["label", "delete"]:
     if len(state["labels"]) == before:
         sys.stderr.write(f"label not found: {target}\n")
         sys.exit(1)
-    for iss in issues:
-        iss["labels"] = [x for x in iss["labels"] if x != target]
+    for container in (issues, prs):
+        for obj in container:
+            obj["labels"] = [x for x in obj["labels"] if x != target]
     save()
     sys.exit(0)
 
-if args[:2] == ["issue", "list"]:
+if args[:2] in (["issue", "list"], ["pr", "list"]):
+    pool = issues if args[0] == "issue" else prs
     lbl = flag_val("--label")
     st_filter = flag_val("--state", "open")
+    limit = int(flag_val("--limit", "100"))
     out = []
-    for iss in issues:
-        if lbl and lbl not in iss["labels"]:
+    for obj in pool:
+        if lbl and lbl not in obj["labels"]:
             continue
-        if st_filter != "all" and iss["state"] != st_filter:
+        if st_filter != "all" and obj["state"] != st_filter:
             continue
-        out.append({"number": iss["number"]})
+        out.append({"number": obj["number"]})
+        if len(out) >= limit:
+            break
     print(json.dumps(out, ensure_ascii=False))
     sys.exit(0)
 
-if args[:2] == ["issue", "edit"]:
+if args[:2] in (["issue", "edit"], ["pr", "edit"]):
+    pool = issues if args[0] == "issue" else prs
     num = int(args[2])
     add_lbl = flag_val("--add-label")
     rem_lbl = flag_val("--remove-label")
-    found = next((x for x in issues if x["number"] == num), None)
+    found = next((x for x in pool if x["number"] == num), None)
     if found is None:
-        sys.stderr.write(f"issue not found: {num}\n")
+        sys.stderr.write(f"{args[0]} not found: {num}\n")
         sys.exit(1)
     if add_lbl and add_lbl not in found["labels"]:
         found["labels"].append(add_lbl)
@@ -182,6 +190,7 @@ class AdoptTest(unittest.TestCase):
         name: str,
         labels: list[dict[str, str]] | None = None,
         issues: list[dict[str, object]] | None = None,
+        prs: list[dict[str, object]] | None = None,
         *,
         fail_on: str = "",
     ) -> tuple[dict[str, str], Path, Path]:
@@ -193,7 +202,11 @@ class AdoptTest(unittest.TestCase):
         state_path = gh_dir / "state.json"
         log_path = gh_dir / "log.jsonl"
         state_path.write_text(
-            json.dumps({"labels": labels or [], "issues": issues or []}, ensure_ascii=False, indent=2),
+            json.dumps(
+                {"labels": labels or [], "issues": issues or [], "prs": prs or []},
+                ensure_ascii=False,
+                indent=2,
+            ),
             encoding="utf-8",
         )
         log_path.write_text("", encoding="utf-8")
@@ -752,6 +765,243 @@ class AdoptTest(unittest.TestCase):
         d3 = json.loads(p3.stdout)
         self.assertEqual(d3["labels"]["status"], "skipped_offline")
         self.assertIn("gh label list 不可用", d3["labels"]["offline_reason"])
+
+    # 10. R1 审查回归：阻断#1(差异/验收非无与普通节引用旧路径)、高#2(外部相对entry按--root)、高#3(保分支+check校验)
+    def test_r1_review_regressions_optin_entry_and_branches(self) -> None:
+        # #1a: 旧选修含非「无」动作差异 / 验收（含内嵌；动作差异：...）必须报 custom_extensions 并中止（退 1）
+        for variant_name, bullet in (
+            ("inline_diff", "- 落点：CHANGELOG.md；动作差异：每周四封板禁止直推；验收：无。"),
+            ("inline_check", "- 落点：CHANGELOG.md；动作差异：无；验收：./scripts/release-check.sh。"),
+            ("standalone_diff", "- 差异：需双人审批后才可合并"),
+            ("standalone_check", "- 验收：pytest -m release"),
+        ):
+            r_v = self._init_repo(f"optin_non_wu_{variant_name}", github_remote=None)
+            content = (
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release（2026-10-15 拍板），唯一正文见中央 `references/30-playbooks/release.md`（不复述、不建第二真相源）。\n"
+                f"{bullet}\n"
+            )
+            (r_v / "AGENTS.md").write_text(content, encoding="utf-8")
+            p_v = self._run_adopt("--root", str(r_v), "--apply", "--delivery", "mainline", "--json")
+            self.assertEqual(p_v.returncode, 1, msg=variant_name + ": " + p_v.stdout)
+            self.assertTrue(json.loads(p_v.stdout)["findings"]["custom_extensions"], msg=variant_name)
+            self.assertEqual((r_v / "AGENTS.md").read_text(encoding="utf-8"), content)
+
+        # #1b: 非 LEGACY_OPTIN_PREFIXES 标题普通节即使提及旧 playbook 路径，也绝不按旧选修整节删除
+        r_ordinary = self._init_repo("ordinary_ref_repo", github_remote=None)
+        ordinary_agents = (
+            "## 团队发布习惯\n"
+            "发布时参考过 `references/30-playbooks/release.md`，同时需执行内部脚本。\n"
+            "- 验收：./scripts/internal.sh\n"
+        )
+        (r_ordinary / "AGENTS.md").write_text(ordinary_agents, encoding="utf-8")
+        p_ord = self._run_adopt("--root", str(r_ordinary), "--apply", "--delivery", "mainline", "--json")
+        self.assertEqual(p_ord.returncode, 1, msg=p_ord.stdout)
+        self.assertTrue(json.loads(p_ord.stdout)["findings"]["custom_extensions"])
+        self.assertEqual((r_ordinary / "AGENTS.md").read_text(encoding="utf-8"), ordinary_agents)
+
+        # #2: 外部仓已有相对 --skill-entry vendor/spec-flow/SKILL.md，无论从 /tmp 或中央仓 cwd 重跑均按 --root 解析
+        r_ext_rel = self._init_repo("ext_rel_entry", github_remote=None)
+        (r_ext_rel / "vendor/spec-flow").mkdir(parents=True)
+        (r_ext_rel / "vendor/spec-flow/SKILL.md").write_text("# Vendored\n", encoding="utf-8")
+        self.assertEqual(
+            self._run_adopt(
+                "--root", str(r_ext_rel), "--apply", "--delivery", "none",
+                "--skill-entry", "vendor/spec-flow/SKILL.md", cwd=Path("/tmp"),
+            ).returncode,
+            0,
+        )
+        # 从 /tmp 不再传 --skill-entry 二次 --apply：不得被覆盖成中央绝对路径
+        p_re = self._run_adopt("--root", str(r_ext_rel), "--apply", "--delivery", "none", "--json", cwd=Path("/tmp"))
+        self.assertEqual(p_re.returncode, 0, msg=p_re.stdout + p_re.stderr)
+        self.assertEqual(json.loads(p_re.stdout)["files"]["skill_entry"], "vendor/spec-flow/SKILL.md")
+        self.assertIn("- 入口：vendor/spec-flow/SKILL.md（", (r_ext_rel / "AGENTS.md").read_text(encoding="utf-8"))
+
+        # 外部仓指向缺失相对路径（即使中央仓 cwd 下存在同名 SKILL.md），按 --root 判定不存在并回落默认提示
+        r_ext_miss = self._init_repo("ext_miss_entry", github_remote=None)
+        (r_ext_miss / "AGENTS.md").write_text(
+            "## 流程规矩：来自 spec-flow\n"
+            "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。\n"
+            "- 入口：SKILL.md（改规矩改真身；认领既有 issue 从交付段进）\n"
+            "- 交付拓扑：none\n"
+            "- 分支映射：基线 origin/main · 候选 无 · 生产 无\n"
+            "- 现状文档：README.md\n"
+            "- ADR 目录：docs/decisions/\n"
+            "- 测试与发布：测试环境 无 · 发布记录 无\n"
+            "- 文档检查：无\n",
+            encoding="utf-8",
+        )
+        p_miss = self._run_adopt("--root", str(r_ext_miss), "--check", "--json", cwd=REPO_ROOT)
+        self.assertEqual(p_miss.returncode, 1)
+        self.assertTrue(any("入口路径不存在" in b for b in json.loads(p_miss.stdout)["findings"]["broken_links"]))
+
+        # #3a & #3b: 二次 --apply 保已有分支映射，且 --check 校验各分支参数不符必退 1
+        r_br = self._init_repo("preserve_branches", github_remote=None)
+        self._sh(r_br, "git", "branch", "trunk")
+        self._sh(r_br, "git", "branch", "develop")
+        self._sh(r_br, "git", "branch", "rc-1")
+        self._sh(r_br, "git", "branch", "staging")
+        self.assertEqual(
+            self._run_adopt("--root", str(r_br), "--apply", "--delivery", "none", "--main-branch", "trunk").returncode,
+            0,
+        )
+        p_re_none = self._run_adopt("--root", str(r_br), "--apply", "--json")
+        self.assertEqual(p_re_none.returncode, 0)
+        self.assertFalse(json.loads(p_re_none.stdout)["files"]["changed"])
+        self.assertIn("- 分支映射：基线 origin/trunk · 候选 无 · 生产 无\n", (r_br / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertEqual(self._run_adopt("--root", str(r_br), "--check", "--main-branch", "other").returncode, 1)
+
+        # three-tier 保留自定义分支映射并接受 --check 校验
+        self.assertEqual(
+            self._run_adopt(
+                "--root", str(r_br), "--apply", "--delivery", "three-tier",
+                "--integration-branch", "int-x", "--candidate-branch", "rc-x", "--main-branch", "prod-x",
+            ).returncode,
+            0,
+        )
+        p_re_3 = self._run_adopt("--root", str(r_br), "--apply", "--json")
+        self.assertEqual(p_re_3.returncode, 0)
+        self.assertFalse(json.loads(p_re_3.stdout)["files"]["changed"])
+        self.assertIn(
+            "- 分支映射：基线 origin/int-x · 候选 rc-x · 生产 prod-x\n",
+            (r_br / "AGENTS.md").read_text(encoding="utf-8"),
+        )
+        self.assertEqual(self._run_adopt("--root", str(r_br), "--check", "--integration-branch", "develop").returncode, 1)
+        self.assertEqual(self._run_adopt("--root", str(r_br), "--check", "--candidate-branch", "rc-1").returncode, 1)
+        self.assertEqual(self._run_adopt("--root", str(r_br), "--check", "--main-branch", "main").returncode, 1)
+
+        # staging 保留自定义分支映射并接受 --check --staging-branch 校验
+        self.assertEqual(
+            self._run_adopt(
+                "--root", str(r_br), "--apply", "--delivery", "staging",
+                "--staging-branch", "stg-x", "--main-branch", "prod-s",
+            ).returncode,
+            0,
+        )
+        p_re_s = self._run_adopt("--root", str(r_br), "--apply", "--json")
+        self.assertEqual(p_re_s.returncode, 0)
+        self.assertFalse(json.loads(p_re_s.stdout)["files"]["changed"])
+        self.assertEqual(self._run_adopt("--root", str(r_br), "--check", "--staging-branch", "staging").returncode, 1)
+
+    # 11. R1 审查回归：高#4(CLAUDE->AGENTS自覆写)、高#5(禁止adr-dir=根目录)、中#6(大小写与PR/千单熔断)、中#7(异常结构化)、低#8
+    def test_r1_review_regressions_symlinks_labels_errors_and_markdown(self) -> None:
+        # #4: CLAUDE.md -> AGENTS.md 仓内软链绝不自覆写
+        r_ca = self._init_repo("claude_sym_agents", github_remote=None)
+        (r_ca / "CLAUDE.md").symlink_to("AGENTS.md")
+        p_ca = self._run_adopt("--root", str(r_ca), "--apply", "--delivery", "none", "--json")
+        self.assertEqual(p_ca.returncode, 0, msg=p_ca.stdout + p_ca.stderr)
+        agents_ca = (r_ca / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertTrue(agents_ca.startswith("## 流程规矩：来自 spec-flow\n"), msg=agents_ca)
+        self.assertNotIn("@AGENTS.md", agents_ca)
+        self.assertEqual(self._run_adopt("--root", str(r_ca), "--check").returncode, 0)
+
+        # #5: --adr-dir 解析为仓库根目录（. / ./ / / / 空）退 2 拦截，绝不触及根 README.md
+        r_adr_root = self._init_repo("adr_root_guard", github_remote=None)
+        for bad_adr in (".", "./", "/", ""):
+            p_ar = self._run_adopt("--root", str(r_adr_root), "--apply", "--delivery", "none", "--adr-dir", bad_adr, "--json")
+            self.assertEqual(p_ar.returncode, 2, msg=f"bad_adr={bad_adr}: {p_ar.stdout}")
+            self.assertTrue(json.loads(p_ar.stdout)["gate_blocks"])
+        self.assertEqual((r_adr_root / "README.md").read_text(encoding="utf-8"), "# Demo\n")
+
+        # #6a: 大小写变体标签（Enhancement -> feat, type:fix -> Bug）与 PR 同步迁标
+        r_case = self._init_repo("label_case_and_pr")
+        env_c, st_c, log_c = self._setup_mock_gh(
+            "case_pr",
+            labels=[
+                {"name": "Bug", "color": "112233", "description": "Custom Upper Bug"},
+                {"name": "Enhancement", "color": "A2EEEF", "description": "old"},
+                {"name": "type:fix", "color": "FF0000", "description": "old fix"},
+            ],
+            issues=[{"number": 10, "state": "open", "labels": ["type:fix"]}],
+            prs=[{"number": 20, "state": "open", "labels": ["type:fix", "Enhancement"]}],
+        )
+        p_case = self._run_adopt("--root", str(r_case), "--apply", "--delivery", "none", "--migrate-labels", "--json", env=env_c)
+        self.assertEqual(p_case.returncode, 0, msg=p_case.stdout + p_case.stderr)
+        st_case = json.loads(st_c.read_text(encoding="utf-8"))
+        lbls_case = {x["name"]: x for x in st_case["labels"]}
+        self.assertIn("Bug", lbls_case)
+        self.assertNotIn("bug", lbls_case)
+        self.assertEqual(lbls_case["Bug"]["color"], "112233")
+        self.assertIn("feat", lbls_case)
+        self.assertNotIn("Enhancement", lbls_case)
+        self.assertNotIn("type:fix", lbls_case)
+        self.assertEqual(st_case["issues"][0]["labels"], ["Bug"])
+        self.assertEqual(set(st_case["prs"][0]["labels"]), {"Bug", "feat"})
+        cmds_case = self._read_gh_log(log_c)
+        self.assertTrue(any(c[:3] == ["pr", "edit", "20"] and "--add-label" in c and "Bug" in c for c in cmds_case))
+
+        # #6b: 1000 条上限截断熔断保护：达到 1000 条时绝不删旧标
+        r_limit = self._init_repo("label_1000_limit")
+        many_issues = [{"number": i, "state": "open", "labels": ["type:fix"]} for i in range(1, 1001)]
+        env_lim, st_lim, log_lim = self._setup_mock_gh(
+            "limit_1000",
+            labels=[
+                {"name": "bug", "color": "D73A4A", "description": "b"},
+                {"name": "type:fix", "color": "FF0000", "description": "old"},
+            ],
+            issues=many_issues,
+        )
+        p_lim = self._run_adopt("--root", str(r_limit), "--apply", "--delivery", "none", "--migrate-labels", "--json", env=env_lim)
+        self.assertEqual(p_lim.returncode, 1, msg=p_lim.stdout)
+        self.assertIn("1000", p_lim.stdout)
+        self.assertIn("type:fix", self._read_gh_labels(st_lim))
+        self.assertFalse(any(c[:2] == ["label", "delete"] for c in self._read_gh_log(log_lim)))
+
+        # #7: 软链循环(ELOOP)、类型冲突(目录当AGENTS/文件当ADR父目录)与非法UTF-8编码，均结构化返回且无Traceback
+        r_loop = self._init_repo("eloop_repo", github_remote=None)
+        (r_loop / "AGENTS.md").symlink_to("loop_b")
+        (r_loop / "loop_b").symlink_to("AGENTS.md")
+        p_loop = self._run_adopt("--root", str(r_loop), "--check", "--json")
+        self.assertEqual(p_loop.returncode, 2)
+        self.assertTrue(json.loads(p_loop.stdout)["gate_blocks"])
+
+        r_isdir = self._init_repo("isdir_repo", github_remote=None)
+        (r_isdir / "AGENTS.md").mkdir()
+        p_isdir = self._run_adopt("--root", str(r_isdir), "--apply", "--delivery", "none", "--json")
+        self.assertEqual(p_isdir.returncode, 2)
+        self.assertEqual(json.loads(p_isdir.stdout)["gate_blocks"][0]["code"], "FILE_TYPE_CONFLICT")
+
+        r_fconflict = self._init_repo("adr_file_parent_repo", github_remote=None)
+        (r_fconflict / "docs").write_text("file not dir\n", encoding="utf-8")
+        p_fc = self._run_adopt("--root", str(r_fconflict), "--apply", "--delivery", "none", "--json")
+        self.assertEqual(p_fc.returncode, 2)
+        self.assertEqual(json.loads(p_fc.stdout)["gate_blocks"][0]["code"], "FILE_TYPE_CONFLICT")
+
+        r_badutf = self._init_repo("bad_utf8_repo", github_remote=None)
+        (r_badutf / "AGENTS.md").write_bytes(b"\xff\xfe\x00\x80")
+        p_utf = self._run_adopt("--root", str(r_badutf), "--check", "--json")
+        self.assertEqual(p_utf.returncode, 1)
+        self.assertTrue(json.loads(p_utf.stdout)["findings"]["gaps"])
+
+        # #8: 4反引号围栏嵌套3反引号、带标题MD链接、CRLF保留、仅标题含spec-flow短指针可折叠
+        r_md = self._init_repo("markdown_edge_repo", github_remote=None)
+        (r_md / "CLAUDE.md").write_bytes(b"# Claude CRLF\r\nUse uv.")
+        agents_md_edge = (
+            "## 流程规矩：来自 spec-flow\n"
+            "- 入口：/old/spec-flow/SKILL.md\n\n"
+            "## 代码示例\n"
+            "````markdown\n"
+            "```md\n"
+            "## 已采用：发布纪律\n"
+            "```\n"
+            "name: spec-flow\n"
+            "````\n"
+        )
+        (r_md / "AGENTS.md").write_text(agents_md_edge, encoding="utf-8")
+        p_md_app = self._run_adopt("--root", str(r_md), "--apply", "--delivery", "none", "--json")
+        self.assertEqual(p_md_app.returncode, 0, msg=p_md_app.stdout + p_md_app.stderr)
+        claude_bytes = (r_md / "CLAUDE.md").read_bytes()
+        self.assertEqual(claude_bytes, b"@AGENTS.md\r\n\r\n# Claude CRLF\r\nUse uv.\r\n")
+        self.assertEqual(self._run_adopt("--root", str(r_md), "--check").returncode, 0)
+
+        # 带标题 Markdown 断链应被 MD_LINK_RE 精准检出
+        (r_md / "AGENTS.md").write_text(
+            (r_md / "AGENTS.md").read_text(encoding="utf-8") + '\n详见 [缺失](docs/nope.md "Title")\n',
+            encoding="utf-8",
+        )
+        p_titled = self._run_adopt("--root", str(r_md), "--check", "--json")
+        self.assertEqual(p_titled.returncode, 1)
+        self.assertTrue(json.loads(p_titled.stdout)["findings"]["broken_links"])
 
 
 if __name__ == "__main__":
