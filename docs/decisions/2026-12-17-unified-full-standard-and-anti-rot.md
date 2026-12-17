@@ -6,7 +6,7 @@
 - **关联规格**：[2026-12-17-unified-full-standard-and-anti-rot.md](../specs/2026-12-17-unified-full-standard-and-anti-rot.md)
 - **决策人**：用户（2026-12-17 两轮选项卡片裁决 `UF-1`–`UF-9` 与 D1 范围/结构确认）
 - **适用范围**：`spec-flow` 全仓规则树、中央脚本与确定性单测、Eval 行为套件、仓库活跃文档目录及按只指向式契约接入的下游项目
-- **取代关系**：无（纯新增跨任务长期架构决定；现行 [ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md) 的 `UH-1` / `UH-2` / `UH-3` 持续有效，本 ADR 在其基础上将 ADR、文档生命周期、标签与发布安全全面内置化，不改写旧 ADR 原正文）
+- **取代关系**：部分取代 [ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md) 中「不代表本仓采用 `adr` 选修」「若采用 / 未采用」选修条件与「本仓存量旧 spec 维持原地不动」边界条款（`UH-1` / `UH-2` / `UH-3` 核心原则持续有效；`2026-12-02` 顶部部分取代互链与第 10/48 行迁移路径随实施单 `W1-1` 伴同新目录与组件 3 manifest 同提交生效，不动 `UH-1`–`UH-3` 历史原正文）
 
 ---
 
@@ -27,16 +27,16 @@
 
 ### `UF-1` 废除 5 选修开关、全量内置规范与 4 档交付拓扑及目录语义重组
 
-1. **废除选修开关，全量内置生效**：彻底取消 `adr`、`doc-lifecycle`、`issue-status`、`issue-type`、`release` 5 个默认关闭的选修开关；清除全仓规则、Playbook 与交互模板中的「选修」「默认关闭」「若采用」「仅已采用」条件分支；保留 L0 铁律（`references/00-constitution.md`）8 条条文零改动。
+1. **废除选修开关，全量内置生效**：彻底取消 `adr`、`doc-lifecycle`、`issue-status`、`issue-type`、`release` 5 个默认关闭的选修开关；清除全仓规则、Playbook 与交互模板中的「选修」「默认关闭」「若采用」「仅已采用」条件分支；保留 L0 铁律（`references/00-constitution.md`）8 条铁律条文与语义零改动，仅允许因目录迁入 `25-standards/` 对第 41 行相对路径指针做一般同步（不写铁律变更记录）。
 2. **安全底线与客观触发分离**：
    - 发布安全 5 条不变式（只从不可变 tag 构建、生产分支树与 tag 一致、tag 不可变、工作区与历史安全、保护分支边界）升格为永久有效规范，永不因项目无发布流而关闭；
    - ADR、文档竣工回写、类型/状态标签与规格治理改为**按客观事实内置触发**：小改与纯内部重构零额外文书税，仅在命中跨任务长期影响、改变对外可见契约或开 spec 时激活对应产物。
 3. **单一事实字段 `交付拓扑（delivery）` 4 档驱动**：由项目档案中的 `delivery` 字段（`none` / `mainline` / `three-tier` / `staging`）唯一推导分支起点与 PR 目标、激活的阶段标签子集、是否激活 D5（合 staging）与 D6/D7（发布/回滚）及发布段；未声明时按仓库分支事实推断并向用户确认，不可由 agent 静默猜定。
 4. **`references/` 四层纯化重组**：
-   - 保持顶层 `SKILL.md` 与 L0–L2 路径不变（`00-constitution.md`、`10-stages.md`、`15-records.md`、`20-decisions.md`），将纯发布期术语与发布三判据由 L1 下沉至 `references/25-standards/release.md`，必读核总字数压降至 `< 15,000` 字（退出 90% 预算预警）；
+   - 保持顶层 `SKILL.md` 与 L0–L2 路径不变（`00-constitution.md`、`10-stages.md`、`15-records.md`、`20-decisions.md`），将纯发布期术语与发布三判据由 L1 下沉至 `references/25-standards/release.md` 并压缩核心层跨文件括号冗余，将必读核总字数压降至 `< 14,850` 字（真正退出 `16,500 × 90%` 预算预警线）；
    - 新建 `references/25-standards/` 目录统一承接 9 份按需领域硬规范唯一正文：`spec-governance.md`、`review-contract.md`、`adr.md`、`labels.md`、`release.md`（合并原 `release.md` 与 `incident.md`，删除 `incident.md`）、`split-planning.md`、`parent-issue.md`、`ui-handoff.md`、`change-protocol.md`；
    - `references/30-playbooks/` 纯化为 4 份纯操作路线图（`new-spec.md`、`direct.md`、`issue.md`、`worktree.md`），全部标「示例非必须」，彻底消除硬规范与参考走法的目录混装；
-   - `references/40-cases/` 保持 L4 历史案例库不变；`references/50-adapters/README.md` 瘦身为只指向式接入契约、单块 9 行项目档案与老 5 选修折叠迁移协议。
+   - `references/40-cases/` 保持 L4 历史案例叙事与提议零改写，仅对因目录迁入 `25-standards/` 受影响的相对链接与 `#锚点` 指针做一般同步；`references/50-adapters/README.md` 瘦身为只指向式接入契约、单块 9 行项目档案与老 5 选修折叠迁移协议。
 5. **退役兼容桩与过渡包袱**：不在中央仓保留任何旧选修子路径兼容桩，老项目 `AGENTS.md` 中的旧选修段落与旧路径通过显式接入升级一键折叠；物理删除 `references/v2/SKILL.md` 并清空全仓 `TRANSITION_STUBS` 白名单逻辑。
 
 ### `UF-2` 单块 9 行项目档案、中央便携工具与按拓扑精准建标
@@ -59,7 +59,7 @@
    - 核心层（`SKILL.md` 及 L0–L2）引用 `references/25-standards/` 规范时只写「文件指针 + 总门禁名」，禁止复述下游子条目或括号例外，防止底层增补子项时被迫连环修改必读核（散弹耦合）。
 3. **防腐机械化门禁（写入 `scripts/check_docs.py`）**：
    - **分层预算与 90% 预警**：守住必读核 `≤ 16,500` 字（L0 严控 `≤ 62 行 / 2,800 字`）、`25-standards/*.md ≤ 5,000` 字、`30-playbooks/*.md ≤ 3,000` 字、`50-adapters/README.md ≤ 3,500` 字、单行可见字数 `≤ 220`；任一指标达 `90%` 输出 `[黄] 预算预警`；
-   - **Eval 基线欠账 `[黄]` 预警**：比对 `evals/scenarios/*.json` 总数与按文件修改时间/日期最新一份 `evals/baselines/*.json` 的已覆盖场景数，当未覆盖差额 `≥ 5` 条时自动输出 `[黄]` 预警（不阻塞普通开发，督促按 `AGENTS.md` 第 5 条刷新真模型基线）；
+   - **Eval 基线欠账 `[黄]` 预警**：比对 `evals/scenarios/*.json` 总数与按文件名日期排序取最新一份 `evals/baselines/*.json` 的已覆盖场景数，当未覆盖差额 `≥ 5` 条时自动输出 `[黄]` 预警（不阻塞普通开发，督促按 `AGENTS.md` 第 5 条刷新真模型基线）；
    - **`docs/specs/` 滞留稿 `[黄]` 预警**：扫描 `docs/specs/` 顶层活跃 `.md` 文件（排除 `docs/specs/archive/`），超过 3 份或含无活跃 PR 说明的历史陈旧规格时输出 `[黄]` 预警；
    - **规则体量净增观测**：打印全仓现行规则文件数与总字数观测值（不设全仓硬上限，防止借总字数反推合并或截断）。
 
