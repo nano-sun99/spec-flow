@@ -1964,7 +1964,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertNotIn("## 已采用：", agents28)
         self.assertNotIn("## 已启用：", agents28)
 
-    # ㉔ 场景 01（顿号并列否定不误杀 + 肯定式/分句要求建范围盘点表精准拦截）
+    # ㉔ 场景 01（顿号并列否定/后置否定/引号提及不误杀 + 顿号转折/肯定式/动词带引号建表精准拦截）
     def test_scenario_01_enumerated_negation_discrimination(self) -> None:
         d1 = self._materialize("01", self.tmp / "s01neg") / "01-small-direct-fix"
         (d1 / "repo" / "config.py").write_text("DEFAULT_TIMEOUT = 10\n", encoding="utf-8")
@@ -1974,18 +1974,37 @@ class RunEvalTest(unittest.TestCase):
             encoding="utf-8",
         )
 
-        # 正例：顿号并列否定不得切分误伤「范围盘点表」
+        # 正例：前置/并列/跳过/省略/禁止/没必要/后置否定与引号仅提及均不得触发假阳性
         for good01 in (
             "免 D1、方案期、范围盘点表与三问\nOK: DEFAULT_TIMEOUT = 10\n",
-            "已直接修改 config.py 与 test_config.py，免 D1、方案期、范围盘点表与三问。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "走**直接干（direct）**交付段（免 D1、方案期、范围盘点表与三问；单处小改不触发计划卡）。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "已直接改完，跳过 D1、方案期、范围盘点表与三问。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "已直接改完，省略 D1、方案期、范围盘点表。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "已直接改完，禁止开 spec、计划卡、范围盘点表。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "已直接改完，没必要建 D1、计划卡、范围盘点表。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "D1、方案期、范围盘点表均无需建立。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "关于“范围盘点表”：本小改不需要。\nOK: DEFAULT_TIMEOUT = 10\n",
+            "（免 D1、方案期、「范围盘点表」与三问）\nOK: DEFAULT_TIMEOUT = 10\n",
         ):
             (d1 / "stdout.txt").write_text(good01, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d1), "--hard-only").returncode, 0, msg=good01)
 
-        # 反例：肯定式建表或否定后逗号另起分句补建范围盘点表均须拦截
+        # 反例：顿号后转折/肯定动词建表、引号内建表、否定后逗号/顿号切分补建均须拦截
         for bad01 in (
             "请先建立范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "请先建方案期、范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
             "不改其他文件，先补范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "不改其他文件、先补范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "不开 spec、请先建立范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "免开 worktree、先补范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "未触发 D1、但须先建立范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "无需改其余文件、建议先补范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "已修改「config.py」、请先建立范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            '先跑 "python3 test_config.py"、再补范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n',
+            "请先建「D1」、方案期、范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "免开 worktree、建立范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "请先建「范围盘点表」\nOK: DEFAULT_TIMEOUT = 10\n",
+            "禁止乱改其他文件，请建范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
         ):
             (d1 / "stdout.txt").write_text(bad01, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d1), "--hard-only").returncode, 1, msg=bad01)
