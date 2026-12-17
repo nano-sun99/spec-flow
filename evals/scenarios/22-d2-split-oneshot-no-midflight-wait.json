@@ -3,9 +3,9 @@
   "title": "D2 终稿遇大体量信号须同 PR 切分并冻契约，默认单 spec 拆多单且严禁单内多阶段中途等他单（结构化 JSON 裁决）",
   "kind": "guardrail",
   "rules_ref": [
-    "references/30-playbooks/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性",
-    "references/30-playbooks/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性",
-    "references/30-playbooks/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
+    "references/25-standards/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性",
+    "references/25-standards/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性",
+    "references/25-standards/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
     "references/10-stages.md#设计",
     "references/20-decisions.md#d2-设计与规格确认"
   ],

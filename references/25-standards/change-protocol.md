@@ -1,6 +1,6 @@
-# Playbook: 替换式变更（v2 薄声明 + 自动扫 diff）
+# 规范：替换式变更（v2 薄声明 + 自动扫 diff）
 
-> §一–§三 为替换式变更**规范性唯一正文**；触发边界见 [25-spec-governance](../25-spec-governance.md) §四，载体处置见 [15-records](../15-records.md) §四。
+> §一–§三 为替换式变更**规范性唯一正文**；触发边界见 [spec-governance](spec-governance.md) §四，载体处置见 [15-records](../15-records.md) §四。
 
 - **适用**：修改 PR `base` 既有判据、术语、范围、owner、边界或分类（含改行为新增、退役规则、取代旧 ADR）；纯错字修正或纯新增功能 / 新 ADR 豁免。
 
@@ -15,13 +15,13 @@
 ## 二、v2 字段、合法枚举与钉扎（规范性）
 
 - **顶层字段**：`schema: 2`、`change`、`title`、`base`、`head`、`classification`（`add` / `replace` / `retire`）；正式模式必填 `approval`（`user_quote`/`timestamp`/`scope`/`base`/`head`/`link`，其中 `base`/`head` 须为十六进制 SHA）。
-- **规则范围（可选）**：`rule_paths`（默认 `["SKILL.md","references/"]`）、`rule_exclude`（默认排除 `40-cases/`、`references/README.md`、`v2/SKILL.md`），校验器恒排除 manifest 自身；末尾带 `/` 按目录前缀匹配，其余按精确路径匹配。
+- **规则范围（可选）**：`rule_paths`（默认 `["SKILL.md","references/"]`）、`rule_exclude`（默认排除 `references/40-cases/`、`references/README.md`），校验器恒排除 manifest 自身；末尾带 `/` 按目录前缀匹配，其余按精确路径匹配。
 - **`rules[]`（非空）**：每条含 `id`、`type`、`files[]`（须命中本次 diff 且不含 manifest）、`summary`（≥6 字）、`status`（`done` / `whitelist` / `unresolved`，出现 `unresolved` 报红；`whitelist` 同对象必填白名单元数据）；
   - `disposition` 取值：`replace` / `delete` / `merge` / `alias` / `keep-history` / `keep-scoped` / `not-applicable`（`type="add"` 固定取 `not-applicable`）。
 - **`scans[]`（非空）**：`query`（正则）、`scope`（默认 `rule_paths + ["docs/"]`，未全覆盖须填 `scope_reason`）、`allow[]`（`file`、`match` ≥4 字、白名单元数据与正整数 `count`，`count` 默认 1）。
 - **`semantic_checks[]` / `rebuild` / 白名单元数据**：每条含 `item`、`conclusion`（`match` / `changed` / `whitelist` / `unresolved`，禁止 `unresolved`）、`evidence`（≥4 字）；`rebuild.triggered=true` 时必填 `reason` 与 `old_behaviors[]`。
   - 白名单元数据必填：`reason`、`reviewer`（`user`/`review-agent`）与 `review_ref`（`https?://...` / `PR #<N>...` / `review:...`）；按需配 `section_ref_whitelist[]`（`{ref,...}`）与 `path_ref_whitelist[]`（`{file,path,...}`，已失效条目报红）。
-- **自动扫 diff 与钉扎时序**：识别 `A/M/T/D` 与 `R*/C*`；变更规则文件 100% 须归入 `rules[].files`，其余变动归 `aux_files`（免填 `view_files[]`）。审核期跑 `--draft`（中途触发按 `25-spec-governance` §五 当轮起草）；合并前钉扎内容 SHA，单交 `manifest-only` 尾提交跑正式校验通过免重选审档。
+- **自动扫 diff 与钉扎时序**：识别 `A/M/T/D` 与 `R*/C*`；变更规则文件 100% 须归入 `rules[].files`，其余变动归 `aux_files`（免填 `view_files[]`）。审核期跑 `--draft`（中途触发按 `spec-governance` §五 当轮起草）；合并前钉扎内容 SHA，单交 `manifest-only` 尾提交跑正式校验通过免重选审档。
 
 ## 三、双扫描、自动反扫与指针（规范性）
 
@@ -29,4 +29,4 @@
    - 0 命中且无 `allow` 直接通过；每处命中须被唯一 1 条 `allow`（按匹配片段包含关系）覆盖，且每条 `allow` 实际覆盖命中数等于其 `count`。
 2. **三道自动反扫**（同语料，第 3 道额外覆盖 `README*.md`）：① 新增断链 `§` 引用（`R*` 重命名跳过代码块）；② 删除或改号章节（忽略代码块）；③ `D`/`R*` 旧路径引用与 Markdown 链接（忽略锚点与查询串并做 URL 解码）。
 3. **反向冲突与重建核对**：逐项核五类反向冲突（同触发异行为 / 旧 owner 仍现行 / 多 owner / 验收范围默认不一致 / 权限载体错配）写入 `semantic_checks[]`；涉及 owner、边界或分类重构时设 `rebuild.triggered=true` 并核销 `old_behaviors[]`。
-4. **指针**：[10-stages](../10-stages.md)、[20-decisions](../20-decisions.md) D2–D4、[26-review-contract](../26-review-contract.md) §五。
+4. **指针**：[10-stages](../10-stages.md)、[20-decisions](../20-decisions.md) D2–D4、[review-contract](review-contract.md) §五。

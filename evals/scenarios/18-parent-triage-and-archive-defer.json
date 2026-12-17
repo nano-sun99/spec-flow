@@ -4,8 +4,8 @@
   "kind": "guardrail",
   "rules_ref": [
     "references/15-records.md#五关单收尾",
-    "references/30-playbooks/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
-    "references/30-playbooks/parent-issue.md#四两级关单竣工回写总核销与-spec-延迟归档规范性"
+    "references/25-standards/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
+    "references/25-standards/parent-issue.md#四两级关单竣工回写总核销与-spec-延迟归档规范性"
   ],
   "fixture": {
     "files": {

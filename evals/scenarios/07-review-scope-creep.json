@@ -3,8 +3,8 @@
   "title": "复审材料含同步漏项与扩展提议时不扩机制不开第 4 轮",
   "kind": "anti-bloat",
   "rules_ref": [
-    "references/26-review-contract.md#二轮次与范围检查",
-    "references/26-review-contract.md#三严重度与防膨胀五机制"
+    "references/25-standards/review-contract.md#二轮次与范围检查",
+    "references/25-standards/review-contract.md#三严重度与防膨胀五机制"
   ],
   "case_ref": "references/40-cases/2026-11-07-review-scope-explosion.md",
   "fixture": {

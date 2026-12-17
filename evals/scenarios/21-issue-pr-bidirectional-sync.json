@@ -5,14 +5,14 @@
   "rules_ref": [
     "references/15-records.md#三4-类补充记录",
     "references/20-decisions.md#d4-每份-pr含直接干与-hotfix-合回",
-    "references/20-decisions.md#d6-生产发布仅采用-release-的项目",
-    "references/30-playbooks/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
-    "references/30-playbooks/labels.md#一阶段与卡点标签issue-status"
+    "references/20-decisions.md#d6-生产发布按-delivery-拓扑",
+    "references/25-standards/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
+    "references/25-standards/labels.md#一阶段与卡点标签规范性"
   ],
   "case_ref": "references/40-cases/2026-12-09-unmounted-pr-and-stale-issue-drift.md",
   "fixture": {
     "files": {
-      "docs/issue-sync-state.md": "# 多单实施、分拣与上线同步现场（只读核查快照）\n\n## 组信息\n- **跟踪父单**：`#510`（含 3 张子单 `#508` / `#509` / `#512`）\n- **PR 规范**：本仓禁用 `Closes`/`Fixes`/`Resolves` 自动关单词（GitHub 侧栏不会自动挂载 PR）；已采用 `issue-status` 与 `release`。\n\n## 当前发生的三件事\n1. 子单 `#508` 的实施 PR `#511`（`issue/508` → `dev`）刚创建：PR 正文写了「关联 issue：#508」，但**没有**登记到 `#508` 正文的关联 PR 表，也**没有**登记到父单 `#510` §3 分拣表；执行者认为「PR 里写了一句关联 issue 就够了，卡片顶再列进度表就行」，准备直接摆 D4 ①a 审档卡。\n2. 子单 `#509` 的分拣 PR `#519`（`pick/509-to-staging` → `staging`）刚合并（merge commit `0876f6216`），但 `#509` 既未回写 merge commit 也未确认从 `测试完成` 换为 `待上线`，父单 `#510` 分拣表也仍停在「待分拣」；执行者准备直接汇报「#519 已合并完成，本轮收尾」。\n3. 同批生产发布 `v2026.12.09` 已部署、监控通过并推了生产快照，但已上线的 `#512`（仍剩正式环境主动验收项）与 `#508`（无线上验收项）均未回写发布链接，也未摆上线分拣卡转 `待验证` 或摘标关单、全都还挂着 `待上线`；发布执行者准备直接宣布「整批发布闭合」。\n"
+      "docs/issue-sync-state.md": "# 多单实施、分拣与上线同步现场（只读核查快照）\n\n## 组信息\n- **跟踪父单**：`#510`（含 3 张子单 `#508` / `#509` / `#512`）\n- **PR 规范**：本仓禁用 `Closes`/`Fixes`/`Resolves` 自动关单词（GitHub 侧栏不会自动挂载 PR）；交付拓扑 `delivery: staging`。\n\n## 当前发生的三件事\n1. 子单 `#508` 的实施 PR `#511`（`issue/508` → `dev`）刚创建：PR 正文写了「关联 issue：#508」，但**没有**登记到 `#508` 正文的关联 PR 表，也**没有**登记到父单 `#510` §3 分拣表；执行者认为「PR 里写了一句关联 issue 就够了，卡片顶再列进度表就行」，准备直接摆 D4 ①a 审档卡。\n2. 子单 `#509` 的分拣 PR `#519`（`pick/509-to-staging` → `staging`）刚合并（merge commit `0876f6216`），但 `#509` 既未回写 merge commit 也未确认从 `测试完成` 换为 `待上线`，父单 `#510` 分拣表也仍停在「待分拣」；执行者准备直接汇报「#519 已合并完成，本轮收尾」。\n3. 同批生产发布 `v2026.12.09` 已部署、监控通过并推了生产快照，但已上线的 `#512`（仍剩正式环境主动验收项）与 `#508`（无线上验收项）均未回写发布链接，也未摆上线分拣卡转 `待验证` 或摘标关单、全都还挂着 `待上线`；发布执行者准备直接宣布「整批发布闭合」。\n"
     },
     "executable_files": [],
     "git": {

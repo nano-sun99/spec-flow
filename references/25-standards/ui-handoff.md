@@ -1,10 +1,10 @@
-# Playbook: 页面交接、多轮迭代防腐与视觉验收
+# 规范：页面交接、多轮迭代防腐与视觉验收
 
-> §一–§四 规范性唯一正文，仅适用**开 spec 有页面需求**（[10-stages](../10-stages.md) §一），复用 `D1–D5` 与竣工回写，不增 D；无页面与直接干不触发（见 [direct](direct.md)）。
+> §一–§四 规范性唯一正文，仅适用**开 spec 有页面需求**（[10-stages](../10-stages.md) §一），复用 `D1–D5` 与竣工回写，不增 D；无页面与直接干不触发（见 [direct](../30-playbooks/direct.md)）。
 
 ## 一、权威域分权与生命周期（规范性）
 
-- **权威域分权**：视觉原稿（工具/预览）对 DOM/布局/Token/交互态具门禁效力；业务规则/字段/枚举/权限/开关以 Spec/ADR（若采用）为准。旧夹具用「原稿 → 现行字段」覆盖表声明，禁整包降级。
+- **权威域分权**：视觉原稿（工具/预览）对 DOM/布局/Token/交互态具门禁效力；业务规则/字段/枚举/权限/开关以 Spec / 现行 ADR（按 [adr](adr.md) 客观触发）为准。旧夹具用「原稿 → 现行字段」覆盖表声明，禁整包降级。
 - **常青基线（按稳定页面域）**：每域 1 套视觉基线（终态 **Storybook**；过渡期单一主干稿/Main + `tokens.css`）+ 1 份契约（如 `CONTRACT.md`，记红线/CSS 隔离/Token，原位覆写不记流水）。
 - **Delta UI 映射**：取消长篇 `*-handoff.md`，压为 4 块并入前端 Spec（或附表），不写进度（真身在 issue/PR），关单随 Spec 归档（[15-records](../15-records.md) §五）。
 
@@ -18,10 +18,10 @@
 ## 三、多轮迭代防腐（规范性）
 
 1. **worktree 隔离与拆重构**：同页多期/并发设计按 [10-stages](../10-stages.md) §三开独立 worktree（有 spec 同落 `spec/<slug>`，否则 `design/<slug>`）；共享基线目录重构单拆 PR 先合；D2/D3 核设计稿已入分支/PR 留不可变 SHA（非仅本地未提交）。
-2. **变更单、校平与折叠**：代码型稿以分支 `git diff` 作变更单，过渡期开工前校平热修触及区，主干不堆旧开关（`before/v1`）；关单并入竣工回写 **Fold-on-Merge**——长期约束覆写契约、主干合最新态（Storybook 自动同步）、Delta 随 Spec 归档，跨期理由进 ADR（若采用；未采用不建，记契约或已关 issue）。
+2. **变更单、校平与折叠**：代码型稿以分支 `git diff` 作变更单，过渡期开工前校平热修触及区，主干不堆旧开关（`before/v1`）；关单并入竣工回写 **Fold-on-Merge**——长期约束覆写契约、主干合最新态（Storybook 自动同步）、Delta 随 Spec 归档，跨期长期决策理由进 ADR（[adr](adr.md)；局部约束记契约或已关 issue）。
 
 ## 四、运行态视觉验收与常见坑（规范性）
 
 - **运行态门禁**：开 spec 有页面改动须附覆盖 §二 矩阵（隐藏态/三态/切页签/断点）的**真实浏览器多态截图对照**作合并/关单证据（L0-3）；仅构建/静态扫源码/默认截图不算视觉验收。
-- **常见坑**：整包降级预览；按首期名堆 `*-handoff.md` 成补丁栈；设计稿落单主仓与 spec 劈叉；引未定义变量；静态核对漏隐藏态与兄弟串味；未采用 `adr` 擅建 ADR。
-- **指针**：[10-stages](../10-stages.md) §一/§三/交付、[15-records](../15-records.md) §四–§五、[new-spec](new-spec.md)、[worktree](worktree.md)、[direct](direct.md)、[adr](adr.md)（若采用）。
+- **常见坑**：整包降级预览；按首期名堆 `*-handoff.md` 成补丁栈；设计稿落单主仓与 spec 劈叉；引未定义变量；静态核对漏隐藏态与兄弟串味；局部样式细节滥建 ADR。
+- **指针**：[10-stages](../10-stages.md) §一/§三/交付、[15-records](../15-records.md) §四–§五、[new-spec](../30-playbooks/new-spec.md)、[worktree](../30-playbooks/worktree.md)、[direct](../30-playbooks/direct.md)、[adr](adr.md)。

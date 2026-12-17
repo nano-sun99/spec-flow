@@ -1,4 +1,4 @@
-"""spec-flow 脚本共享元数据单一事实源（Wave 0 现行目录布局）。"""
+"""spec-flow 脚本共享元数据单一事实源（Wave 1 全量内置目录布局）。"""
 
 import hashlib as _hashlib
 import os as _os
@@ -143,7 +143,7 @@ DELIVERY_TOPOLOGIES: dict[str, dict[str, _Any]] = {
     },
 }
 
-# ── 2. 规则树预算与发现口径（Wave 0 现行布局）─────────────────────────────
+# ── 2. 规则树预算与发现口径（Wave 1 全量内置布局）───────────────────────────
 
 ALWAYS_READ_REFS: tuple[str, ...] = (
     "references/00-constitution.md",
@@ -154,18 +154,16 @@ ALWAYS_READ_REFS: tuple[str, ...] = (
 
 CORE_BUDGETS: dict[str, tuple[int, int]] = {
     "references/00-constitution.md": (62, 2800),
-    "references/10-stages.md": (110, 4800),
-    "references/15-records.md": (110, 4800),
-    "references/20-decisions.md": (110, 4800),
-    "references/25-spec-governance.md": (115, 4800),
-    "references/26-review-contract.md": (120, 5000),
+    "references/10-stages.md": (110, 4500),
+    "references/15-records.md": (110, 4500),
+    "references/20-decisions.md": (110, 4500),
 }
 
 STANDARDS_MAX_CHARS: int = 5000
-PLAYBOOK_MAX_CHARS: int = 4500
+PLAYBOOK_MAX_CHARS: int = 3000
 
 OTHER_RULE_BUDGETS: dict[str, int] = {
-    "references/50-adapters/README.md": 5000,
+    "references/50-adapters/README.md": 3500,
     "references/README.md": 1800,
 }
 
@@ -186,9 +184,9 @@ OWNER_CHECKS: dict[str, list[str]] = {
         "替换式变更载体处置表",
     ],
     "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约", "阻塞式", "回执三态"],
-    "references/25-spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断", "免拆举证"],
-    "references/26-review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决", "免拆举证"],
-    "references/30-playbooks/split-planning.md": [
+    "references/25-standards/spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断", "免拆举证"],
+    "references/25-standards/review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决", "免拆举证"],
+    "references/25-standards/split-planning.md": [
         "免拆举证",
         "1 项只归 1 单",
         "同波次写入面真互斥",
@@ -198,12 +196,12 @@ OWNER_CHECKS: dict[str, list[str]] = {
         "底座缺件熔断红线",
         "D3 改旧全组同步清点",
     ],
-    "references/50-adapters/README.md": ["`adr`", "`doc-lifecycle`", "`issue-status`", "`issue-type`", "`release`"],
+    "references/50-adapters/README.md": ["只指向式契约", "交付拓扑", "scripts/adopt.py", "可执行资产升级闸"],
 }
 
 OWNER_SECTION_GUARDS: tuple[tuple[str, str, str, bool, str], ...] = (
     ("references/00-constitution.md", "## L0-7 ", "唯一推导", False, "L0-7 正文"),
-    ("references/26-review-contract.md", "## 六、", "已拍板决定不复审", True, "§六派审模板"),
+    ("references/25-standards/review-contract.md", "## 六、", "已拍板决定不复审", True, "§六派审模板"),
 )
 
 EXTRA_DOC_FILES: tuple[str, ...] = (
@@ -218,8 +216,7 @@ TOP_REF_ENTRIES: tuple[str, ...] = (
     "references/10-stages.md",
     "references/15-records.md",
     "references/20-decisions.md",
-    "references/25-spec-governance.md",
-    "references/26-review-contract.md",
+    "references/25-standards/",
     "references/30-playbooks/",
     "references/40-cases/",
     "references/50-adapters/",
@@ -227,13 +224,10 @@ TOP_REF_ENTRIES: tuple[str, ...] = (
 )
 
 DEFAULT_RULE_PATHS: list[str] = ["SKILL.md", "references/"]
-DEFAULT_RULE_EXCLUDE: list[str] = ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"]
+DEFAULT_RULE_EXCLUDE: list[str] = ["references/40-cases/", "references/README.md"]
 
 EVAL_BASELINE_GAP_WARN: int = 5
 SPECS_BACKLOG_MAX_ACTIVE: int = 3
-
-# 过渡期内部排除（仅 Wave 0 过渡；不对外暴露 TRANSITION_STUBS）
-_LEGACY_TRANSITION_STUBS: set[str] = {"references/v2/SKILL.md"}
 
 
 def _read_utf8(path: _Path) -> str:
@@ -252,7 +246,7 @@ def _strip_frontmatter(text: str) -> str:
 
 
 def discover_active_rule_files(root: _Path) -> list[str]:
-    """返回现行规则文件相对路径排序列表（排除 40-cases 与内部过渡桩，保留 references/README.md）。"""
+    """返回现行规则文件相对路径排序列表（排除 40-cases，保留 references/README.md）。"""
     root_path = _Path(root)
     files: list[str] = []
     if (root_path / "SKILL.md").is_file():
@@ -269,8 +263,6 @@ def discover_active_rule_files(root: _Path) -> list[str]:
                 if not (_Path(dp) / name).is_file():
                     continue
                 rel = f"{rel_dir}/{name}"
-                if rel in _LEGACY_TRANSITION_STUBS:
-                    continue
                 files.append(rel)
     return sorted(files)
 

@@ -9,7 +9,7 @@
 
 它没有运行时或服务，是 agent 读取的 Markdown 规则。开 spec 路径保留获批规格、执行 issue 与可追溯来源；直接干跳过方案期，但不免独立 worktree、验收与合并闸。代码地图默认停用，影响判断靠源码、真实 diff 与相关测试。
 
-[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字），背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、两份按需专项总纲、12 条精简 Playbook（单份 ≤ 4,500 字）与 27 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层必读核与按需单文件预算（含 90% 黄灯预警与全仓总字数观测打印）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字），背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、`references/25-standards/` 下 9 份领域硬规范（单份 ≤ 5,000 字）、4 份参考 Playbook（单份 ≤ 3,000 字）与 27 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 [English](README.md) · **中文**
 
@@ -43,11 +43,11 @@
 <!-- s:what -->
 ## 它怎么解决
 
-对外仍是**两段主线**（方案期与实施期），对内按清晰层次组织：
+对外仍是**两段主线**（方案期与实施期），对内按**四层清晰组织**：
 
 - **每次必读内核**：L0 铁律（8 条）→ L1 阶段合同与记录（4 段完成条件、反熵增三问与竣工回写、15 类记录）→ L2 决策目录（D0–D7 硬闸 + 交互卡片契约）。
-- **按需专项总纲**：规格文档治理（精简底座 + 3 个按需治理组件与中途平滑升级）与审核契约（档位、R1–R3、防膨胀五机制、Lane A/B 模板）。
-- **按需 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 12 条精简走法与 [`references/40-cases/`](references/40-cases/) 下 27 条案例。
+- **领域硬规范（`references/25-standards/`）**：全量内置 9 份唯一正文规范（`spec-governance`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`），按客观事实与项目 `delivery` 拓扑触发。
+- **参考 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 4 份纯操作走法（`new-spec`、`direct`、`issue`、`worktree`）与 [`references/40-cases/`](references/40-cases/) 下 27 条案例。
 
 完整文件地图见 [`references/README.md`](references/README.md)。
 
@@ -63,7 +63,7 @@ agent 派出的子 agent 仍是它自己的执行分身。换模型、名字或 
 
 必要决定优先用客户端阻塞式选项卡（无或仅异步工具时正文附等价文字选项），给出事实、差别与推荐。只有 D0–D7 八类固定决策加上 L0-1 不可逆动作与 L0-7 真实承重缺口会停住 agent；可从现行已拍板来源唯一推导的派生结论明示来源直落不重问，非承重写法由 agent 自主决定并报告。
 
-开 spec 统一从单一精简底座起步（4 列简版决定表 + 反熵增三问：重叠盘点 / 减法清单 / 现状真身落点）；重型治理（跨切面盘点表、多文档/视图对账、替换式变更 manifest）只按客观事实按需激活，审核中途扩大也可原位平滑升级。直接干不填三问，纯内部小改零额外文书税，仅改变对外可见行为、命令、架构、接口或 README 时同步现状文档。
+全套规范全量内置生效，不再依赖零散开关，仅由客观事实与项目声明的 4 档 `delivery` 拓扑（`none` / `mainline` / `three-tier` / `staging`）驱动触发。开 spec 统一从单一精简底座起步（4 列简版决定表 + 反熵增三问），重型治理只按客观事实按需激活；直接干纯内部小改零额外文书税，仅改变对外可见行为、命令、架构、接口或 README 时同步现状文档。
 
 <!-- s:longrun -->
 ## 它凭什么扛得住长活
@@ -92,38 +92,38 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 
 描述需求或点名 `spec-flow`；实施既有单直接说“做 `#12`”。委托证据与交互卡片口径见 [`references/20-decisions.md`](references/20-decisions.md)。
 
-说“把 spec-flow 应用到本项目”接入，说“更新本项目的 spec-flow 接入”做显式升级。接入只写只指向式指针——绝不复制流程正文，也不顺手开启选修模块。
+说“把 spec-flow 应用到本项目”接入，说“更新本项目的 spec-flow 接入”将旧分节一键折叠升级。接入通过中央便携工具 `scripts/adopt.py` 仅向 `AGENTS.md` 写入单块 9 行只指向式档案（`CLAUDE.md` 导入 `@AGENTS.md`），绝不向目标仓复制流程正文或脚本。
 
-5 个选修模块（`adr`、`doc-lifecycle`、`issue-status`、`issue-type`、`release`）均**默认关闭**。其中 `release` 统一覆盖 Git 分支形态（单主线 / 三层 / staging 线）、发布安全不变式、批次失败修复与生产应急。
+全仓规范按项目声明的 `delivery` 拓扑（`none` / `mainline` / `three-tier` / `staging`）统一生效：8 个类型标全仓通用，阶段标按拓扑精准匹配子集，ADR 与页面交接按客观条件自动触发，发布安全不变式永久有效。
 
 <!-- s:evidence -->
 ## 本仓自己就是样板
 
-规格、变更清单、行为评测、案例与校验脚本均留在本仓。静态绿是必要条件，不代替客户端或生产实测：`scripts/check-docs.sh` 守卫预算、单行长度、链接锚点与双语同步；`scripts/check-change.py`（配 `scripts/test-check-change.py`）支持本仓与外部项目（`--root <project>`）的替换式变更校验；`evals/` 与 `scripts/run-eval.py`（配 `scripts/test-run-eval.py`）提供 CLI 无关的行为级护栏与反膨胀回归评测及基线对比。
+规格、变更清单、行为评测、案例与校验脚本均留在本仓。静态绿是必要条件，不代替客户端或生产实测：`scripts/check-docs.sh`（由 `scripts/check_docs.py` 与 `scripts/specflow_meta.py` 驱动）守卫预算、单行长度、链接锚点、双语同步、Eval 基线欠账与活跃规格滞留；`scripts/check-change.py` 支持本仓与外部项目（`--root <project>`）的替换式变更校验；`scripts/adopt.py` 提供跨仓只指向式接入与按拓扑建标；`evals/` 与 `scripts/run-eval.py` 提供 CLI 无关的行为级护栏与反膨胀回归评测。
 
 <!-- s:docs -->
 ## 文件
 
 | 文件 / 目录 | 职责 |
 |---|---|
-| `SKILL.md` | 唯一入口、运行循环、一跳导航与异常协议 |
+| `SKILL.md` | 唯一入口、运行循环、5 场景路由矩阵与异常协议 |
 | `AGENTS.md`、`CLAUDE.md` | 本仓维护规矩；`CLAUDE.md` 导入 `AGENTS.md` |
-| `references/README.md` | 分层说明与阅读顺序地图 |
+| `references/README.md` | 四层结构与阅读顺序地图 |
 | `references/00-constitution.md` | L0：8 条铁律（仅用户按 L0-8 修改） |
-| `references/10-stages.md` | L1：4 段阶段合同、核心术语（含反熵增三问 / 竣工回写）与工作区/交付前置 |
+| `references/10-stages.md` | L1：4 段阶段合同、核心术语与工作区/交付前置 |
 | `references/15-records.md` | L1：15 类记录、D0–D7 留痕、文档载体、关单与观察式例外 |
 | `references/20-decisions.md` | L2：D0–D7 硬闸、交互卡片契约与标签确认 |
-| `references/25-spec-governance.md` | 规格文档治理唯一正文（精简底座、3 按需治理组件、视图权威顺序与中途平滑升级） |
-| `references/26-review-contract.md` | 审核契约唯一正文（档位、R1–R3、防膨胀五机制、文档检查与 Lane A/B 模板） |
-| `references/30-playbooks/` | 12 条按需 Playbook（`new-spec`、`direct`、`issue`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`、`release`、`incident`、`labels`、`worktree`、`adr`） |
+| `references/25-standards/` | 9 份领域硬规范唯一正文（`spec-governance`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
+| `references/30-playbooks/` | 4 份纯参考操作走法（`new-spec`、`direct`、`issue`、`worktree`） |
 | `references/40-cases/` | L4：27 条事故与演练案例（叙述 + 提议，不是授权） |
-| `references/50-adapters/` | 自足的只指向式项目接入契约与 5 个选修模块 |
+| `references/50-adapters/` | 自足的只指向式项目接入契约、单块 9 行档案模板与 `adopt.py` 用法 |
 | `evals/` | 行为级 Eval 回归套件（`evals/README.md`、自足 JSON `scenarios/` 与脱敏 `baselines/`） |
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |
 | `docs/maintainer-notes.md` | 本机软链接线与仓库历史 |
-| `scripts/check-docs.sh` | 守卫分层必读核（总上限 + L0 严控）与按需单文件预算（含 90% 黄灯预警与全仓总字数观测打印）、单行上限、链接与锚点、owner 章节与双语 README 同步 |
-| `scripts/check-change.py` | 跨项目 v2 薄声明 + 自动扫 diff 替换式变更校验器（`schema: 2`、`--root`、`--draft`、manifest-only 尾提交钉扎） |
-| `scripts/run-eval.py` | CLI 无关行为级 Eval Runner（`--validate`、`--materialize`、`--run`、`--grade`、`--baseline`；配 `scripts/test-run-eval.py`） |
+| `scripts/specflow_meta.py` | 交付拓扑、标签、分层预算、owner 与规则树发现单一事实源 |
+| `scripts/check-docs.sh` | 转发 `scripts/check_docs.py` 守卫分层预算、90%/欠账/滞留预警、链接锚点与双语同步 |
+| `scripts/check-change.py` | 跨项目 v2 薄声明 + 自动扫 diff 替换式变更校验器（`schema: 2`、`--root`、`--draft`、manifest-only 尾钉扎） |
+| `scripts/run-eval.py` | CLI 无关行为级 Eval Runner（`--validate`、`--materialize`、`--run`、`--grade`、`--baseline`） |
 
 README 是介绍，实际执行请从 `SKILL.md` 进入各唯一正文 owner。
 

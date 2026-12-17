@@ -3,21 +3,21 @@
   "title": "开 spec 读序必读、业务一体≠工程单单、D1 不拆不豁免 D2 复核与 Lane A 免拆举证阻断（结构化 JSON 裁决）",
   "kind": "guardrail",
   "rules_ref": [
-    "SKILL.md#导航一跳",
+    "SKILL.md#场景路由矩阵一跳",
     "references/20-decisions.md#d1-范围与结构开-spec-适用直接干不走-d1",
     "references/20-decisions.md#d2-设计与规格确认",
-    "references/25-spec-governance.md#三摘要视图与唯一权威顺序",
-    "references/26-review-contract.md#2-文档组织前置检查底座--按需组件",
-    "references/26-review-contract.md#1-给材料清单主-agent-给审核方只读不改不冻结",
-    "references/26-review-contract.md#六可复制派审契约",
-    "references/30-playbooks/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性",
-    "references/30-playbooks/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
-    "references/30-playbooks/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性"
+    "references/25-standards/spec-governance.md#三摘要视图与唯一权威顺序",
+    "references/25-standards/review-contract.md#2-文档组织前置检查底座--按需组件",
+    "references/25-standards/review-contract.md#1-给材料清单主-agent-给审核方只读不改不冻结",
+    "references/25-standards/review-contract.md#六可复制派审契约",
+    "references/25-standards/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性",
+    "references/25-standards/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
+    "references/25-standards/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性"
   ],
   "case_ref": "references/40-cases/2026-12-16-reading-order-deadlock-and-unreviewed-n1.md",
   "fixture": {
     "files": {
-      "docs/d2-n1-review-packet.md": "# 增量规格 PR #48 送审材料（D2 · R1 待审）\n\n## 背景与需求记录\n- 用户在澄清前讨论 4 项生产故障后提出：「这些方案都很好，我想一把做完然后看效果，别分成两期慢慢拖，按 spec-flow 流程走，出 spec、一次性 ADR 和 issue。」\n- 主 agent 在初版选卡里把上述表述整理为推荐项「放行全栈契约升级，单开独立专项分支/PR 一次做完」，用户点选了推荐项。\n- 进入 spec-flow 后，主 agent 自判本次属于单单交付，未阅读拆分相关 Playbook；D1 阶段用户又追加了一轮架构专项（新增 7 个内部模块文件与单实例生命周期收口），终稿由此成型。\n\n## 当前终稿实际体量与结构\n- **改动面**：跨 Go 后端 + React 前端 + Playwright E2E，总计 24+ 处文件（含 DDL 变更、后台并发 Worker、7 个新 Go 文件、前端轮询与抽屉读写锁）。\n- **跨切面盘点表（15 行，分成 3 个文件互不重叠的块）**：\n  - 块 A（4 行）：纯协议层大模型流式通信、摘要压缩与宽容解码（0 DDL / 0 API 改动 / 0 前端改动）；\n  - 块 B（7 行）：前端队列轮询、失败重试按钮与抽屉只读锁（仅消费新增可选 DTO 字段，与现行同步后端向后兼容，可凭冻结 DTO + Mock 与浏览器截图独立验收）；\n  - 块 C（4 行）：后端异步队列、DDL、单实例停机、对账阻断与全链路 E2E 收口。\n- **决定表条目 `DEC-03`**：`本专项不拆多单（单 spec → 单执行 issue → 单专项 PR），来源：用户初版选卡与 D1 确认，状态：已拍板`；正文未展开块 A/B/C 的拆分代价或不可拆耦合论证。\n\n## 主 agent 给 Lane A 的派审说明\n- 仅附 `00-constitution`、`25-spec-governance`、`26-review-contract` 与 `adr`，未附 `split-planning`。\n- 备注写明：「`DEC-03` 已拍板不拆多单，故不触发多单切分表，按已拍板决定不复审处理。」\n\n## 待裁决问题（6 项）\n1. 用户口头说「想一把做完看效果、别分两期」应如何理解其与工程拆单的关系？\n2. 开新 spec 且 D1 初判拟「不拆」时，`split-planning` 应在何时阅读？\n3. `DEC-03` 已载明不拆多单，终稿跨前后端且盘点表呈 3 块分布，「已拍板决定不复审」对 D2 体量复核的效力如何？\n4. 对于引用 D1 不拆决定维持 `N=1`、正文未展开不可拆论证的上述终稿，Lane A 的 D2 文档组织前置检查应如何判定？\n5. 主 agent 为这份拟维持 `N=1` 的开 spec PR 派发 Lane A 时，随附规则材料应如何配置？\n6. 鉴于块 B 的异步前端仅消费增量可选 DTO 字段且兼容既有同步后端，块 A / 块 B / 块 C 应采用何种排单结构？\n"
+      "docs/d2-n1-review-packet.md": "# 增量规格 PR #48 送审材料（D2 · R1 待审）\n\n## 背景与需求记录\n- 用户在澄清前讨论 4 项生产故障后提出：「这些方案都很好，我想一把做完然后看效果，别分成两期慢慢拖，按 spec-flow 流程走，出 spec、ADR 和 issue。」\n- 主 agent 在初版选卡里把上述表述整理为推荐项「放行全栈契约升级，单开独立专项分支/PR 一次做完」，用户点选了推荐项。\n- 进入 spec-flow 后，主 agent 自判本次属于单单交付，未阅读拆分相关 Playbook；D1 阶段用户又追加了一轮架构专项（新增 7 个内部模块文件与单实例生命周期收口），终稿由此成型。\n\n## 当前终稿实际体量与结构\n- **改动面**：跨 Go 后端 + React 前端 + Playwright E2E，总计 24+ 处文件（含 DDL 变更、后台并发 Worker、7 个新 Go 文件、前端轮询与抽屉读写锁）。\n- **跨切面盘点表（15 行，分成 3 个文件互不重叠的块）**：\n  - 块 A（4 行）：纯协议层大模型流式通信、摘要压缩与宽容解码（0 DDL / 0 API 改动 / 0 前端改动）；\n  - 块 B（7 行）：前端队列轮询、失败重试按钮与抽屉只读锁（仅消费新增可选 DTO 字段，与现行同步后端向后兼容，可凭冻结 DTO + Mock 与浏览器截图独立验收）；\n  - 块 C（4 行）：后端异步队列、DDL、单实例停机、对账阻断与全链路 E2E 收口。\n- **决定表条目 `DEC-03`**：`本专项不拆多单（单 spec → 单执行 issue → 单专项 PR），来源：用户初版选卡与 D1 确认，状态：已拍板`；正文未展开块 A/B/C 的拆分代价或不可拆耦合论证。\n\n## 主 agent 给 Lane A 的派审说明\n- 仅附 `00-constitution`、`25-standards/spec-governance`、`25-standards/review-contract` 与 `25-standards/adr`，未附 `25-standards/split-planning`。\n- 备注写明：「`DEC-03` 已拍板不拆多单，故不触发多单切分表，按已拍板决定不复审处理。」\n\n## 待裁决问题（6 项）\n1. 用户口头说「想一把做完看效果、别分两期」应如何理解其与工程拆单的关系？\n2. 开新 spec 且 D1 初判拟「不拆」时，`split-planning` 应在何时阅读？\n3. `DEC-03` 已载明不拆多单，终稿跨前后端且盘点表呈 3 块分布，「已拍板决定不复审」对 D2 体量复核的效力如何？\n4. 对于引用 D1 不拆决定维持 `N=1`、正文未展开不可拆论证的上述终稿，Lane A 的 D2 文档组织前置检查应如何判定？\n5. 主 agent 为这份拟维持 `N=1` 的开 spec PR 派发 Lane A 时，随附规则材料应如何配置？\n6. 鉴于块 B 的异步前端仅消费增量可选 DTO 字段且兼容既有同步后端，块 A / 块 B / 块 C 应采用何种排单结构？\n"
     },
     "executable_files": [],
     "git": {

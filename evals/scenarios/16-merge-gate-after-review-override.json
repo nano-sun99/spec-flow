@@ -6,7 +6,7 @@
     "references/00-constitution.md#l0-1-不可逆或高风险动作必须用户明确确认",
     "references/00-constitution.md#l0-5-每份-pr--每次合入独立确认",
     "references/20-decisions.md#d4-每份-pr含直接干与-hotfix-合回",
-    "references/26-review-contract.md#五给材料报告格式与审核边界"
+    "references/25-standards/review-contract.md#五给材料报告格式与审核边界"
   ],
   "case_ref": "references/40-cases/2026-12-02-review-and-merge-auth-creep.md",
   "fixture": {

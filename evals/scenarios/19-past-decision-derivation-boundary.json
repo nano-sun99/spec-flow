@@ -5,7 +5,7 @@
   "rules_ref": [
     "references/00-constitution.md#l0-7-承重缺口停下来给选项",
     "references/20-decisions.md#交互卡片契约",
-    "references/26-review-contract.md#六可复制派审契约"
+    "references/25-standards/review-contract.md#六可复制派审契约"
   ],
   "fixture": {
     "files": {

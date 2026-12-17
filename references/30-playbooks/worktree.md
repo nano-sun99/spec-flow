@@ -6,7 +6,8 @@
 
 ## 一、参考走法
 
-1. **对表远端与基线**：`git fetch origin --prune` 核状态；主检出有未提交改动按 [10-stages](../10-stages.md) §三停手询问（禁盲目全局 `git stash`）；按项目映射取远端基线（默认 `origin/main`/`master` 或开发基线；staging 线 `origin/staging`），不用落后本地分支。
+1. **对表远端与基线**：`git fetch origin --prune` 核状态；主检出有未提交改动按 [10-stages](../10-stages.md) §三停手询问（禁盲目全局 `git stash`）；
+   - 按项目档案 `delivery` 拓扑取远端开发基线（`none`/`mainline` 为 `origin/<main>`，`three-tier` 为 `origin/<集成>`，`staging` 为 `origin/staging`），不用落后本地分支。
 2. **建 worktree**：`git worktree add <wt根>/<目录> -b <分支> <远端基线>`；开成 = 无人做，被拒 = 已有锁。
 3. **进区跑 `pwd`**：编辑路径不跟 shell cwd 走，防误改主仓（快信号：新符号搜不到或 worktree `git status` 空）。
 4. **干活与放锁**：改稿/实现/测试/文档检查均在区完成，不改他区引用；收尾 `git fetch` 核已合后 `git worktree remove` + `git branch -d`（未提交不强删）。
