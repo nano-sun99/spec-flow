@@ -410,15 +410,18 @@ class AdoptTest(unittest.TestCase):
         self.assertTrue(d_ext["files"]["skill_entry_needs_confirm"])
         self.assertEqual(d_ext["files"]["skill_entry"], str((central / "SKILL.md").resolve()))
 
-        # 对当前真实工作区跑 --check --json：退出码 1 报缺口、同仓相对 SKILL.md、工作区 0 修改
+        # 对当前真实工作区跑 --check --json：兼容 Wave 3 落档前（exit=1）与落档后（exit=0），严保工作区 0 修改
         status_before = self._sh(REPO_ROOT, "git", "status", "--porcelain")
         p_real = self._run_adopt("--root", str(REPO_ROOT), "--check", "--json", cwd=Path("/tmp"))
-        self.assertEqual(p_real.returncode, 1, msg=p_real.stdout + p_real.stderr)
+        self.assertIn(p_real.returncode, (0, 1), msg=p_real.stdout + p_real.stderr)
         d_real = json.loads(p_real.stdout)
         self.assertTrue(d_real["same_repo"])
         self.assertEqual(d_real["files"]["skill_entry"], "SKILL.md")
         self.assertEqual(d_real["delivery"]["selected"], "none")
-        self.assertIn("AGENTS.md 缺少「## 流程规矩：来自 spec-flow」单块 9 行档案", d_real["findings"]["gaps"])
+        real_agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        if "## 流程规矩：来自 spec-flow" not in real_agents:
+            self.assertEqual(p_real.returncode, 1, msg=p_real.stdout)
+            self.assertIn("AGENTS.md 缺少「## 流程规矩：来自 spec-flow」单块 9 行档案", d_real["findings"]["gaps"])
         self.assertEqual(self._sh(REPO_ROOT, "git", "status", "--porcelain"), status_before)
 
     # 4. 安全闸退出码 2（非 Git、--migrate-labels 误用、仓外软链拦截）与仓内软链解析写入
@@ -1109,6 +1112,211 @@ class AdoptTest(unittest.TestCase):
                 ).returncode,
                 0,
             )
+
+    # 13. R3 重构回归：正语法白名单 Fail-Closed（14 组对抗逃逸拦截 + 8 组历史/半残合法正例 + --candidate-branch origin/ 归一化）
+    def test_r3_redesign_positive_grammar_and_candidate_branch(self) -> None:
+        # 1. R3 Lane B 全部 14 组对抗逃逸用例 + 引用块等边界变体，必全拦（rc=1, custom_extensions 非空, 原文 0 修改）
+        adversarial_cases: tuple[tuple[str, str], ...] = (
+            (
+                "01_unquoted_path_swallow_tail",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 references/30-playbooks/release.md且每周四禁止直推。\n",
+            ),
+            (
+                "02_unquoted_path_comma_prose",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 references/30-playbooks/release.md，热修直推。\n",
+            ),
+            (
+                "03_date_parens_rule_injection",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release（2026-10-15 拍板：禁止周五合并），唯一正文见 `references/30-playbooks/release.md`。\n",
+            ),
+            (
+                "04_date_parens_free_text",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release（周五封板），唯一正文见 `references/30-playbooks/release.md`。\n",
+            ),
+            (
+                "05_after_no_copy_parens_rule",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 `references/30-playbooks/release.md`（不复述、不建第二真相源）（紧急单直推）\n",
+            ),
+            (
+                "06_comma_half_colon_diff",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 落点：CHANGELOG.md，差异:热修跳过\n",
+            ),
+            (
+                "07_comma_half_colon_check",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 落点：README.md，验收:./scripts/custom.sh\n",
+            ),
+            (
+                "08_comma_half_colon_action_diff",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 落点：CHANGELOG.md，动作差异:每周四封板\n",
+            ),
+            (
+                "09_pointer_heading_suffix_parens",
+                "## 流程规矩：来自 spec-flow（周五封板热修直推）\n"
+                "- 入口：SKILL.md\n",
+            ),
+            (
+                "10_optin_heading_suffix_parens",
+                "## 已采用：发布纪律（周五封板热修直推）\n"
+                "本仓已采用 release，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 落点：CHANGELOG.md；动作差异：无；验收：无。\n",
+            ),
+            (
+                "11_entry_parens_rule",
+                "## 流程规矩：来自 spec-flow\n"
+                "- 入口：SKILL.md（仅热修可用）\n",
+            ),
+            (
+                "12_test_env_parens_rule",
+                "## 流程规矩：来自 spec-flow\n"
+                "- 测试环境：staging（周五禁测）\n",
+            ),
+            (
+                "13_trailing_html_comment",
+                "## 流程规矩：来自 spec-flow\n"
+                "- 入口：SKILL.md <!-- 内部必须双审 -->\n",
+            ),
+            (
+                "14_entry_comma_colon_diff",
+                "## 流程规矩：来自 spec-flow\n"
+                "- 入口：https://github.com/org/repo/blob/main/SKILL.md，差异:热修跳过\n",
+            ),
+            (
+                "15_blockquote_in_pointer",
+                "## 流程规矩：来自 spec-flow\n"
+                "- 入口：SKILL.md\n"
+                "> 自定义条款：必须通知架构组。\n",
+            ),
+            (
+                "16_free_chinese_prose_in_loc",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 落点：CHANGELOG.md 热修直推；动作差异：无；验收：无。\n",
+            ),
+            (
+                "17_dec_optin_heading_suffix",
+                "## 已采用：决策记录（恶意扩展）\n"
+                "本仓已采用 adr，唯一正文见 `references/30-playbooks/adr.md`。\n",
+            ),
+        )
+        for case_name, content in adversarial_cases:
+            r_adv = self._init_repo(f"r3_adv_{case_name}", github_remote=None)
+            (r_adv / "AGENTS.md").write_text(content, encoding="utf-8")
+            p_adv = self._run_adopt("--root", str(r_adv), "--apply", "--delivery", "none", "--json")
+            self.assertEqual(p_adv.returncode, 1, msg=f"{case_name}: {p_adv.stdout}")
+            d_adv = json.loads(p_adv.stdout)
+            self.assertTrue(d_adv["findings"]["custom_extensions"], msg=f"{case_name}: {d_adv}")
+            self.assertEqual((r_adv / "AGENTS.md").read_text(encoding="utf-8"), content, msg=case_name)
+
+        # 2. R3 Lane B 全 8 组历史/半残合法正例 + `- 差异：无.` + `动作与差异：无` -> 全部正常折叠退 0 且 --check 退 0
+        positive_cases: tuple[tuple[str, str], ...] = (
+            (
+                "doc_lifecycle_sec4",
+                "## 已采用：文档生命周期备忘录\n"
+                "本仓已采用 doc-lifecycle（2026-10-15 拍板），唯一正文见中央 `references/15-records.md` §四（不复述、不建第二真相源）。\n"
+                "- 落点：README.md；动作差异：无；验收：无。\n",
+            ),
+            (
+                "issue_status_sec1",
+                "## 已采用：issue 状态标签\n"
+                "本仓已采用 issue-status（2026-10-15 拍板），唯一正文见中央 `references/30-playbooks/labels.md` §一（不复述、不建第二真相源）。\n"
+                "- 落点：8 个阶段/卡点标签；动作差异：无；验收：无。\n",
+            ),
+            (
+                "md_link_adr",
+                "## 已启用：决策记录（ADR）\n"
+                "本仓已启用 ADR，唯一正文见 [adr.md](references/30-playbooks/adr.md)（不复述正文、不放副本）。\n"
+                "- 落点：docs/decisions/；动作与差异：无；验收：无。\n",
+            ),
+            (
+                "no_copy_body_variant",
+                "## 已采用：issue 类型标签\n"
+                "本仓已采用 issue-type，唯一正文见 `references/30-playbooks/labels.md`（不复述正文、不建第二真相源）。\n"
+                "- 落点：8 个类型标签；差异：无.\n",
+            ),
+            (
+                "half_archive_8_lines",
+                "## 流程规矩：来自 spec-flow\n"
+                "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。\n"
+                "- 入口：/old/SKILL.md（改规矩改真身；认领既有 issue 从交付段进）\n"
+                "- 交付拓扑：none\n"
+                "- 分支映射：基线 origin/main · 候选 无 · 生产 无\n"
+                "- 现状文档：README.md\n"
+                "- ADR 目录：docs/decisions/\n"
+                "- 测试与发布：测试环境 无 · 发布记录 无\n",
+            ),
+            (
+                "central_true_body",
+                "## 流程规矩：来自 spec-flow\n"
+                "唯一真相源在中央真身。\n"
+                "- 入口：/old/SKILL.md\n",
+            ),
+            (
+                "bold_this_file_no_copy",
+                "## 流程规矩：来自 spec-flow\n"
+                "**本文件不复述正文、不放副本、不做同步机制**\n"
+                "- 入口：/old/SKILL.md\n",
+            ),
+            (
+                "bold_central_no_copy",
+                "## 流程规矩：来自 spec-flow\n"
+                "**唯一真相源在中央，不复述正文、不放副本、不做同步机制**\n"
+                "- 入口：/old/SKILL.md\n",
+            ),
+            (
+                "diff_dot_and_action_diff",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release，唯一正文见 references/30-playbooks/release.md\n"
+                "- 落点：GitHub Releases；动作与差异：无；差异：无.\n",
+            ),
+        )
+        for case_name, content in positive_cases:
+            r_pos = self._init_repo(f"r3_pos_{case_name}", github_remote=None)
+            (r_pos / "AGENTS.md").write_text(content, encoding="utf-8")
+            p_pos = self._run_adopt("--root", str(r_pos), "--apply", "--delivery", "none", "--json")
+            self.assertEqual(p_pos.returncode, 0, msg=f"{case_name}: {p_pos.stdout}\n{p_pos.stderr}")
+            d_pos = json.loads(p_pos.stdout)
+            self.assertEqual(d_pos["findings"]["custom_extensions"], [], msg=case_name)
+            folded = (r_pos / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertEqual(len(folded.splitlines()), 9, msg=f"{case_name}: {folded}")
+            self.assertEqual(self._run_adopt("--root", str(r_pos), "--check").returncode, 0, msg=case_name)
+
+        # 3. R3 低 #2: --candidate-branch origin/rc 与 rc 双向 --apply / --check 均退 0 且写入纯分支名「候选 rc」
+        r_cb = self._init_repo("cand_origin_prefix", github_remote=None)
+        p_cb = self._run_adopt(
+            "--root", str(r_cb), "--apply", "--delivery", "three-tier",
+            "--integration-branch", "develop", "--candidate-branch", "origin/rc",
+            "--main-branch", "origin/prod", "--json",
+        )
+        self.assertEqual(p_cb.returncode, 0, msg=p_cb.stdout + p_cb.stderr)
+        agents_cb = (r_cb / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("- 分支映射：基线 origin/develop · 候选 rc · 生产 prod\n", agents_cb)
+        self.assertEqual(
+            self._run_adopt(
+                "--root", str(r_cb), "--check", "--delivery", "three-tier",
+                "--integration-branch", "develop", "--candidate-branch", "origin/rc",
+                "--main-branch", "origin/prod",
+            ).returncode,
+            0,
+        )
+        self.assertEqual(
+            self._run_adopt(
+                "--root", str(r_cb), "--check", "--delivery", "three-tier",
+                "--integration-branch", "develop", "--candidate-branch", "rc",
+                "--main-branch", "prod",
+            ).returncode,
+            0,
+        )
 
 
 if __name__ == "__main__":

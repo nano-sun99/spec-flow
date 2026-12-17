@@ -35,8 +35,24 @@ ARCHIVE_TITLE = "## 流程规矩：来自 spec-flow"
 ARCHIVE_LEAD = "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。"
 ARCHIVE_ENTRY_SUFFIX = "（改规矩改真身；认领既有 issue 从交付段进）"
 
+CANONICAL_OPTIN_HEADINGS: frozenset[str] = frozenset(
+    {
+        "## 已启用：决策记录（ADR）",
+        "## 已启用：决策记录",
+        "## 已采用：决策记录（ADR）",
+        "## 已采用：决策记录",
+        "## 已采用：文档生命周期备忘录",
+        "## 已采用：文档生命周期",
+        "## 已采用：issue 状态标签",
+        "## 已采用：issue 状态",
+        "## 已采用：issue 类型标签",
+        "## 已采用：issue 类型",
+        "## 已采用：发布纪律",
+    }
+)
 LEGACY_OPTIN_PREFIXES: tuple[str, ...] = (
     "## 已启用：决策记录",
+    "## 已采用：决策记录",
     "## 已采用：文档生命周期",
     "## 已采用：issue 状态",
     "## 已采用：issue 类型",
@@ -55,6 +71,7 @@ STANDARD_LEGACY_BULLET_PREFIXES: tuple[str, ...] = (
     "- 动作：",
     "- 差异：",
     "- 动作差异：",
+    "- 动作与差异：",
     "- 验收：",
     "- 唯一正文：",
     "- 现状文档：",
@@ -319,6 +336,8 @@ def _parse_document_sections(text: str) -> list[SectionBlock]:
 
 
 def _parse_archive_fields(lines: list[str]) -> dict[str, str] | None:
+    if _has_html_comment("\n".join(lines)):
+        return None
     non_empty = [ln for ln in lines if ln.strip()]
     if len(non_empty) != 9:
         return None
@@ -353,68 +372,255 @@ def _has_structural_extras(body_lines: list[str]) -> bool:
         st = ln.strip()
         if not st:
             continue
-        if st.startswith(("### ", "#### ", "```", "~~~", "|")):
+        if st.startswith((">", "### ", "#### ", "```", "~~~", "|")):
             return True
         if re.match(r"^\d+\.\s", st):
             return True
     return False
 
 
-_POINTER_LEAD_RE = re.compile(
-    r"^(?:(?:复杂任务按\s*`?spec-flow`?\s*执行|本项目全量遵循\s*`?spec-flow`?\s*规范|本项目按\s*`?spec-flow`?\s*执行)[；;]\s*)?"
-    r"唯一真相源在中央[，,]\s*(?:\*\*)?不复述正文[、,，]\s*不放副本[、,，]\s*不做同步机制(?:\*\*)?[。.]?$"
+_OPTIN_RULE_KEYWORDS = ("禁止", "必须", "严禁", "不得", "自定义", "例外", "审批", "通知", "冻结", "跳过", "抄送")
+
+_CANONICAL_POINTER_HEADING_RE = re.compile(
+    r"^## 流程规矩(?:：\s*(?:来自\s*)?`?spec-flow`?|（`?spec-flow`?）)?$"
 )
+_CANONICAL_POINTER_LEAD_RE = re.compile(
+    r"^(?:(?:(?:复杂任务按|本项目按)\s*`?spec-flow`?\s*执行|本项目全量遵循\s*`?spec-flow`?\s*规范)[；;]\s*)?"
+    r"(?:"
+    r"(?:唯一真相源在中央(?:真身)?[，,]\s*)?(?:\*\*)?(?:本文件)?不复述正文[、,，]\s*不放副本[、,，]\s*不做同步机制(?:\*\*)?[。.]?"
+    r"|唯一真相源在中央(?:真身)?[。.]?"
+    r")$"
+)
+_CANONICAL_OPTIN_LEAD_RE = re.compile(
+    r"^(?:本仓|本项目)已(?:采用|启用)\s+"
+    r"(?:`?(?:adr|doc-lifecycle|issue-status|issue-type|release)`?"
+    r"|决策记录(?:（ADR）)?|文档生命周期(?:备忘录)?|issue\s*状态(?:标签)?|issue\s*类型(?:标签)?|发布纪律)"
+    r"(?:（\s*\d{4}-\d{2}-\d{2}(?:\s*拍板)?\s*）)?[，,]\s*唯一正文见(?:中央)?\s*"
+    r"(?:"
+    r"`references/[A-Za-z0-9_./-]+(?:#[A-Za-z0-9_\u4e00-\u9fff.-]+)?`"
+    r"|references/[A-Za-z0-9_./-]+(?:#[A-Za-z0-9_.-]+)?"
+    r"|\[[A-Za-z0-9_./-]+\]\(references/[A-Za-z0-9_./-]+(?:#[A-Za-z0-9_\u4e00-\u9fff.-]+)?\)"
+    r")"
+    r"(?:\s*§[一二三四五六七八九十0-9]+(?:\.[0-9]+)?)?"
+    r"(?:\s*（(?:本文件)?不复述(?:正文)?[、,，]\s*(?:不建第二真相源|不放副本(?:[、,，]\s*不做同步机制)?)）)?"
+    r"[。.]?$",
+    re.IGNORECASE,
+)
+
 _POINTER_FIXED_BULLET_RE = re.compile(
     r"^- 入口与已采选修不随中央自改[；;]\s*补齐须明示更新接入[。.]?$"
 )
 _POINTER_ENTRY_BULLET_RE = re.compile(
-    r"^- 入口：(?P<entry>[^；;\n]+?)(?:[；;]\s*(?:认领既有 issue 从交付段进|改规矩改真身)){0,2}[。.]?$"
+    r"^- 入口：(?P<entry>[^；;，,（()）\n]+?)(?:[；;]\s*(?:认领既有 issue 从交付段进|改规矩改真身)){0,2}[。.]?$"
 )
-_OPTIN_LEAD_RE = re.compile(
-    r"^(?:本仓|本项目)已(?:采用|启用)\s+[^（()。\n]{1,40}(?:（[^）\n]{1,30}）)?[，,]\s*"
-    r"唯一正文见(?:中央)?\s*`?references/[^\s`()]+`?\s*"
-    r"(?:（不复述[、,，]\s*(?:不建第二真相源|不放副本(?:[、,，]\s*不做同步机制)?)）)?[。.]?$"
+
+_PLAIN_MD_LINK_RE = re.compile(r"\[([^\[\]\n]+)\]\(([^()\s\n]+)\)")
+_PROTO_URL_STRIP_RE = re.compile(
+    r"(?:https?|ssh)://[A-Za-z0-9_./?&=%~#:-]+|git@[A-Za-z0-9_.-]+:[A-Za-z0-9_./-]+"
 )
-_OPTIN_RULE_KEYWORDS = ("禁止", "必须", "严禁", "不得", "自定义", "例外", "审批", "通知", "冻结", "跳过", "抄送")
+_SAFE_LOCAL_ENTRY_RE = re.compile(r"^[A-Za-z0-9_./~-][A-Za-z0-9_./~-]*$")
+_SAFE_URL_ENTRY_RE = re.compile(
+    r"^(?:(?:https?|ssh)://[A-Za-z0-9_./?&=%~#:-]+|git@[A-Za-z0-9_.-]+:[A-Za-z0-9_./-]+)$"
+)
+_SAFE_BRANCH_TOKEN_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+_SAFE_PATH_GLOB_RE = re.compile(r"^[A-Za-z0-9_./~*-]+(?:#[A-Za-z0-9_\u4e00-\u9fff.-]+)?$")
+_SAFE_ENV_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_LABEL_COUNT_PHRASE_RE = re.compile(
+    r"^\d+\s*个?(?:阶段|状态|卡点|类型)(?:/(?:阶段|状态|卡点|类型))*标(?:签)?$"
+)
+_NEUTRAL_LOC_LITERALS: frozenset[str] = frozenset(
+    {
+        "无",
+        "现有记录",
+        "GitHub",
+        "Releases",
+        "Release",
+        "GitHub Releases",
+        "Labels",
+        "标签",
+        "单主线",
+        "三层",
+        "三层发布",
+        "无发布",
+        "staging",
+        "mainline",
+        "three-tier",
+        "none",
+    }
+)
+_NEUTRAL_ENV_LITERALS: frozenset[str] = frozenset(
+    {"无", "测试", "测试环境", "预发", "本地", "开发环境", "正式环境", "生产环境"}
+)
+_TOPOLOGY_OPTIN_LITERALS: frozenset[str] = frozenset(
+    {"none", "mainline", "three-tier", "staging", "无发布", "单主线", "三层", "三层发布", "无"}
+)
 
 
-def _is_standard_legacy_pointer(heading: str, body_lines: list[str]) -> bool:
-    if not heading.startswith("## 流程规矩"):
+def _normalize_heading_text(heading: str) -> str:
+    return heading.replace(":", "：").replace("(", "（").replace(")", "）").strip()
+
+
+def _strip_outer_backticks(token: str) -> str:
+    s = token.strip()
+    if len(s) >= 2 and s.startswith("`") and s.endswith("`") and "`" not in s[1:-1]:
+        return s[1:-1].strip()
+    return s
+
+
+def _has_html_comment(text: str) -> bool:
+    return "<!--" in text or "-->" in text
+
+
+def _is_safe_md_target(target: str) -> bool:
+    t = target.strip()
+    if not t or _has_html_comment(t):
         return False
-    text = "\n".join(body_lines)
-    if "spec-flow" not in heading and "spec-flow" not in text:
+    return bool(_SAFE_PATH_GLOB_RE.fullmatch(t) or _SAFE_URL_ENTRY_RE.fullmatch(t))
+
+
+def _check_and_strip_md_links(val: str) -> tuple[bool, str]:
+    """校验值内全部 Markdown 链接并将其剥离，校验剩余文本不含括号、句号或非协议头冒号。"""
+    if _has_html_comment(val):
+        return False, ""
+
+    def _repl(match: re.Match[str]) -> str:
+        label, target = match.group(1).strip(), match.group(2).strip()
+        if (
+            not label
+            or any(ch in label for ch in (":", "：", "(", ")", "（", "）", "。"))
+            or any(kw in label for kw in _OPTIN_RULE_KEYWORDS)
+            or not _is_safe_md_target(target)
+        ):
+            raise ValueError("unsafe md link")
+        return " " + target + " "
+
+    try:
+        replaced = _PLAIN_MD_LINK_RE.sub(_repl, val)
+    except ValueError:
+        return False, ""
+
+    # 剥离已验证的安全协议 URL，确保剩余文本中绝无非协议冒号、括号、句号或未闭合方括号
+    rem = _PROTO_URL_STRIP_RE.sub(" ", replaced)
+    if any(ch in rem for ch in ("(", ")", "（", "）", ":", "：", "。", "[", "]")):
+        return False, ""
+    if any(kw in rem for kw in _OPTIN_RULE_KEYWORDS):
+        return False, ""
+    return True, replaced
+
+
+def _is_safe_entry_token(val: str) -> bool:
+    raw = val.strip()
+    if not raw or _has_html_comment(raw):
         return False
-    if _has_structural_extras(body_lines):
+    if any(ch in raw for ch in (",", "，")):
         return False
-    non_empty = [ln.strip() for ln in body_lines if ln.strip()]
-    if len(non_empty) > 8:
-        return False
-    for ln in non_empty:
-        if any(kw in ln for kw in _OPTIN_RULE_KEYWORDS):
+    s = _strip_outer_backticks(raw)
+    m_link = _PLAIN_MD_LINK_RE.fullmatch(s)
+    if m_link:
+        label, target = m_link.group(1).strip(), m_link.group(2).strip()
+        if (
+            any(ch in label for ch in (":", "：", "(", ")", "（", "）", "。", ",", "，"))
+            or any(kw in label for kw in _OPTIN_RULE_KEYWORDS)
+        ):
             return False
-        if ln.startswith("- "):
-            if _POINTER_FIXED_BULLET_RE.fullmatch(ln):
+        return _is_safe_md_target(target) and not any(ch in target for ch in (",", "，", "(", ")", "（", "）"))
+    if any(ch in s for ch in ("(", ")", "（", "）", " ", "\t", "。")):
+        return False
+    if any(kw in s for kw in _OPTIN_RULE_KEYWORDS):
+        return False
+    return bool(_SAFE_URL_ENTRY_RE.fullmatch(s) or _SAFE_LOCAL_ENTRY_RE.fullmatch(s))
+
+
+def _is_safe_branch_token(val: str) -> bool:
+    s = _strip_outer_backticks(val.strip())
+    return s == "无" or bool(_SAFE_BRANCH_TOKEN_RE.fullmatch(s))
+
+
+def _is_safe_loc_value(val: str) -> bool:
+    raw = val.strip()
+    if not raw:
+        return False
+    ok, stripped = _check_and_strip_md_links(raw)
+    if not ok:
+        return False
+    phrases = [p.strip() for p in re.split(r"[、,，·]+|->|→", stripped) if p.strip()]
+    if not phrases:
+        return False
+    for ph in phrases:
+        if ph in _NEUTRAL_LOC_LITERALS or _LABEL_COUNT_PHRASE_RE.fullmatch(ph):
+            continue
+        for sub in ph.split():
+            tok = _strip_outer_backticks(sub)
+            if not tok:
                 continue
-            m_ent = _POINTER_ENTRY_BULLET_RE.fullmatch(ln)
-            if m_ent:
-                ent = m_ent.group("entry").strip()
-                if ent and len(ent) <= 140 and "差异：" not in ent and "验收：" not in ent and "。" not in ent:
-                    continue
-                return False
-            if _is_safe_optin_bullet(ln):
+            if (
+                tok in _NEUTRAL_LOC_LITERALS
+                or _LABEL_COUNT_PHRASE_RE.fullmatch(tok)
+                or _SAFE_PATH_GLOB_RE.fullmatch(tok)
+                or _SAFE_URL_ENTRY_RE.fullmatch(tok)
+            ):
                 continue
             return False
-        if _POINTER_LEAD_RE.fullmatch(ln):
+    return True
+
+
+def _is_safe_env_value(val: str) -> bool:
+    raw = val.strip()
+    if not raw or len(raw) > 40:
+        return False
+    ok, stripped = _check_and_strip_md_links(raw)
+    if not ok:
+        return False
+    for part in re.split(r"[、,，·\s]+", stripped):
+        tok = _strip_outer_backticks(part)
+        if not tok:
+            continue
+        if tok in _NEUTRAL_ENV_LITERALS or _SAFE_ENV_TOKEN_RE.fullmatch(tok):
             continue
         return False
     return True
 
 
-def _is_safe_optin_bullet(ln: str) -> bool:
-    if not ln.startswith(STANDARD_LEGACY_BULLET_PREFIXES):
+def _is_safe_cmd_value(val: str) -> bool:
+    raw = val.strip()
+    if not raw or _has_html_comment(raw):
         return False
-    body = ln[2:].strip()
-    segments = [seg.strip().rstrip("。") for seg in re.split(r"[；;]", body) if seg.strip()]
+    s = _strip_outer_backticks(raw)
+    if s == "无":
+        return True
+    if not s or len(s) > 80 or CJK_RE.search(s):
+        return False
+    ok, _ = _check_and_strip_md_links(s)
+    return ok
+
+
+def _is_canonical_pointer_lead(ln: str) -> bool:
+    s = ln.strip()
+    if not s or _has_html_comment(s):
+        return False
+    if s.startswith("**") and s.endswith("**") and len(s) >= 4:
+        inner = s[2:-2]
+        if "**" not in inner:
+            s = inner.strip()
+    if any(kw in s for kw in _OPTIN_RULE_KEYWORDS):
+        return False
+    return bool(_CANONICAL_POINTER_LEAD_RE.fullmatch(s))
+
+
+def _is_canonical_optin_lead(ln: str) -> bool:
+    s = ln.strip()
+    if not s or _has_html_comment(s):
+        return False
+    if any(kw in s for kw in _OPTIN_RULE_KEYWORDS):
+        return False
+    return bool(_CANONICAL_OPTIN_LEAD_RE.fullmatch(s))
+
+
+def _is_safe_optin_bullet(ln: str) -> bool:
+    if not ln.startswith(STANDARD_LEGACY_BULLET_PREFIXES) or _has_html_comment(ln):
+        return False
+    body = ln[2:].strip().rstrip("。.")
+    segments = [seg.strip() for seg in re.split(r"[；;]", body) if seg.strip()]
     if not segments:
         return False
     for seg in segments:
@@ -426,44 +632,101 @@ def _is_safe_optin_bullet(ln: str) -> bool:
             return False
         key = key.strip()
         val = val.strip()
-        if key in ("差异", "动作差异", "验收"):
-            if val != "无":
+        if key in ("差异", "动作差异", "验收", "动作与差异"):
+            if val.rstrip("。.") != "无":
                 return False
         elif key == "动作":
-            if val not in ("无", "默认"):
+            if val.rstrip("。.") not in ("无", "默认"):
                 return False
-        elif key in (
-            "落点",
-            "目录",
-            "ADR 目录",
-            "现状文档",
-            "测试环境",
-            "发布记录",
-            "测试与发布",
-            "文档检查",
-            "入口",
-            "唯一正文",
-            "交付拓扑",
-            "分支映射",
-            "形态",
-            "文档",
-        ):
-            if (
-                not val
-                or len(val) > 80
-                or "。" in val
-                or "差异：" in val
-                or "验收：" in val
-                or any(kw in val for kw in _OPTIN_RULE_KEYWORDS)
-            ):
+        elif key == "入口":
+            if not _is_safe_entry_token(val):
+                return False
+        elif key in ("落点", "目录", "ADR 目录", "现状文档", "文档", "唯一正文", "发布记录"):
+            if not _is_safe_loc_value(val):
+                return False
+        elif key == "测试环境":
+            if not _is_safe_env_value(val):
+                return False
+        elif key == "测试与发布":
+            m_tr = re.fullmatch(r"测试环境\s+(.+?)\s*·\s*发布记录\s+(.+)", val)
+            if not m_tr or not (_is_safe_env_value(m_tr.group(1)) and _is_safe_loc_value(m_tr.group(2))):
+                return False
+        elif key == "文档检查":
+            if not _is_safe_cmd_value(val):
+                return False
+        elif key in ("形态", "交付拓扑"):
+            if _strip_outer_backticks(val) not in _TOPOLOGY_OPTIN_LITERALS:
+                return False
+        elif key == "分支映射":
+            m_br = re.fullmatch(r"基线\s+(.+?)\s*·\s*候选\s+(.+?)\s*·\s*生产\s+(.+)", val)
+            if not m_br or not all(_is_safe_branch_token(g) for g in m_br.groups()):
                 return False
         else:
             return False
     return True
 
 
+def _is_safe_pointer_bullet(ln: str) -> bool:
+    if not ln.startswith("- ") or _has_html_comment(ln):
+        return False
+    if _POINTER_FIXED_BULLET_RE.fullmatch(ln):
+        return True
+    m_entry = ARCHIVE_RE_ENTRY.fullmatch(ln)
+    if m_entry:
+        return _is_safe_entry_token(m_entry.group(1).strip())
+    m_deliv = ARCHIVE_RE_DELIVERY.fullmatch(ln)
+    if m_deliv:
+        return m_deliv.group(1).strip() in specflow_meta.DELIVERY_TOPOLOGIES
+    m_br = ARCHIVE_RE_BRANCHES.fullmatch(ln)
+    if m_br:
+        return all(_is_safe_branch_token(g.strip()) for g in m_br.groups())
+    m_docs = ARCHIVE_RE_DOCS.fullmatch(ln)
+    if m_docs:
+        return _is_safe_loc_value(m_docs.group(1).strip())
+    m_adr = ARCHIVE_RE_ADR.fullmatch(ln)
+    if m_adr:
+        return _is_safe_loc_value(m_adr.group(1).strip())
+    m_tr = ARCHIVE_RE_TEST_REL.fullmatch(ln)
+    if m_tr:
+        return _is_safe_env_value(m_tr.group(1).strip()) and _is_safe_loc_value(m_tr.group(2).strip())
+    m_dc = ARCHIVE_RE_DOC_CHECK.fullmatch(ln)
+    if m_dc:
+        return _is_safe_cmd_value(m_dc.group(1).strip())
+    m_old_ent = _POINTER_ENTRY_BULLET_RE.fullmatch(ln)
+    if m_old_ent:
+        return _is_safe_entry_token(m_old_ent.group("entry").strip())
+    return _is_safe_optin_bullet(ln)
+
+
+def _is_standard_legacy_pointer(heading: str, body_lines: list[str]) -> bool:
+    text = "\n".join(body_lines)
+    if _has_html_comment(heading) or _has_html_comment(text):
+        return False
+    if not _CANONICAL_POINTER_HEADING_RE.fullmatch(_normalize_heading_text(heading)):
+        return False
+    if "spec-flow" not in heading and "spec-flow" not in text:
+        return False
+    if _has_structural_extras(body_lines):
+        return False
+    non_empty = [ln.strip() for ln in body_lines if ln.strip()]
+    if len(non_empty) > 8:
+        return False
+    for ln in non_empty:
+        if ln.startswith("- "):
+            if _is_safe_pointer_bullet(ln):
+                continue
+            return False
+        if _is_canonical_pointer_lead(ln):
+            continue
+        return False
+    return True
+
+
 def _is_standard_legacy_optin(heading: str, body_lines: list[str]) -> bool:
-    if not any(heading.startswith(p) for p in LEGACY_OPTIN_PREFIXES):
+    text = "\n".join(body_lines)
+    if _has_html_comment(heading) or _has_html_comment(text):
+        return False
+    if _normalize_heading_text(heading) not in CANONICAL_OPTIN_HEADINGS:
         return False
     if _has_structural_extras(body_lines):
         return False
@@ -471,11 +734,11 @@ def _is_standard_legacy_optin(heading: str, body_lines: list[str]) -> bool:
     if len(non_empty) > 6:
         return False
     for ln in non_empty:
-        if any(kw in ln for kw in _OPTIN_RULE_KEYWORDS):
+        if ln.startswith("- "):
+            if _is_safe_optin_bullet(ln):
+                continue
             return False
-        if _is_safe_optin_bullet(ln):
-            continue
-        if _OPTIN_LEAD_RE.fullmatch(ln):
+        if _is_canonical_optin_lead(ln):
             continue
         return False
     return True
@@ -679,10 +942,10 @@ def _resolve_branch_mapping(
         else:
             integ_ref = _format_origin_branch(integ)
 
-        cand_br = args.candidate_branch
+        cand_br = _strip_origin_prefix(args.candidate_branch) if args.candidate_branch else None
         if not cand_br:
             if prev_deliv == "three-tier" and prev_cand and prev_cand != "无":
-                cand_br = prev_cand
+                cand_br = _strip_origin_prefix(prev_cand)
             else:
                 for cand in ("candidate", "release", "rc", "pre", "uat"):
                     if cand in branches:
@@ -1424,10 +1687,10 @@ def _collect_local_findings(
             if (
                 args.candidate_branch
                 and eff_deliv == "three-tier"
-                and existing_fields["candidate_branch"] != args.candidate_branch
+                and existing_fields["candidate_branch"] != _strip_origin_prefix(args.candidate_branch)
             ):
                 res["findings"]["gaps"].append(
-                    f"候选分支与预期不一致（当前 {existing_fields['candidate_branch']} vs {args.candidate_branch}）"
+                    f"候选分支与预期不一致（当前 {existing_fields['candidate_branch']} vs {_strip_origin_prefix(args.candidate_branch)}）"
                 )
             exp_adr = None if not args.adr_dir else ("无" if args.adr_dir == "无" else args.adr_dir.strip().rstrip("/") + "/")
             for arg_val, field_key, label in (
