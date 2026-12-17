@@ -1,3 +1,5 @@
+> 历史快照（2026-12-17）：现状见 `SKILL.md`、`references/`（`25-standards/` 9 份与 `30-playbooks/` 4 份）、`scripts/{specflow_meta,check_docs,adopt}.py`、`evals/baselines/2026-12-17-full-standard.{json,md}` 与 `docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md`（已随 #219 全 6 张子单关单物理归档；冻结正文原样保留）。
+
 # 规格：废除选修制并全量内置规范、目录分层重组与机械化防腐加固
 
 - **日期**：2026-12-17（R1、R2 修订：2026-12-17）

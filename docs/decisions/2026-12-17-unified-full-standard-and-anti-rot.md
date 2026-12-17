@@ -3,7 +3,7 @@
 - **ID**：`ADR-20261217-unified-full-standard-and-anti-rot`
 - **状态**：生效中（待随方案 PR D3 合并生效）
 - **日期**：2026-12-17
-- **关联规格**：[2026-12-17-unified-full-standard-and-anti-rot.md](../specs/2026-12-17-unified-full-standard-and-anti-rot.md)
+- **关联规格**：[2026-12-17-unified-full-standard-and-anti-rot.md](../specs/archive/2026-12-17-unified-full-standard-and-anti-rot.md)
 - **决策人**：用户（2026-12-17 两轮选项卡片裁决 `UF-1`–`UF-9` 与 D1 范围/结构确认）
 - **适用范围**：`spec-flow` 全仓规则树、中央脚本与确定性单测、Eval 行为套件、仓库活跃文档目录及按只指向式契约接入的下游项目
 - **取代关系**：部分取代 [ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md) 中「不代表本仓采用 `adr` 选修」「若采用 / 未采用」选修条件与「本仓存量旧 spec 维持原地不动」边界条款（`UH-1` / `UH-2` / `UH-3` 核心原则持续有效；`2026-12-02` 顶部部分取代互链与第 10/48 行迁移路径随实施单 `W1-1` 伴同新目录与组件 3 manifest 同提交生效，不动 `UH-1`–`UH-3` 历史原正文）
