@@ -22,7 +22,7 @@
 2. **核 D0 并留痕**：按 [20-decisions](../20-decisions.md) D0 核授权，将 [15-records](../15-records.md) §二 8 字段只追加写原 issue。
 3. **认领 worktree**：按 [worktree](worktree.md) 开 `issue/<N>` 与 `issue-<N>`；开成=无人做，撞锁停；与项目角色/worktree 规矩冲突先停报（L0-7），禁私建多份自创 worktree。
 4. **影响分析**：用业务词/符号查源码、diff、测试（核调用方与分母）及同仓派生文档/契约产物（防漏改裂变 PR）。
-5. **实现与 D4**：按 `delivery` 拓扑（`staging`/`three-tier` PR 回 `issue/<N>`，`none`/`mainline` 回 `<main>`），逐份走 D4 与 [review-contract](../25-standards/review-contract.md)；
+5. **实现与 D4**：按 `delivery` 拓扑定 PR 目标（`none`/`mainline` 回 `<main>`；`three-tier` 回 `<集成>`，单内多 PR 先合 `issue/<N>` 再 PR 回 `<集成>`；`staging` 先回 `issue/<N>` 后走 D5 合 `staging`），逐份走 D4 与 [review-contract](../25-standards/review-contract.md)；
    - 按 [15-records](../15-records.md) §三执行 PR 双向挂载（写「关联 issue：#N」禁自动关单词，同步登原单 PR 表与父单表，见 [parent-issue](../25-standards/parent-issue.md) §二）与合后同轮回写 merge SHA/阶段标；中间子 PR 回写口径见 [10-stages](../10-stages.md) 交付段。
    - **单单多 PR**（如前置契约+代码）：开工亮全单 PR 地图，同类前置文档合单 PR 不裂变，代码尽早建 PR；前置修订合入后代码须同步基线复核再进 D4（进度表与性质标注见 D4）。
 6. **验收与回写**：在 `issue/<N>` 按获批 spec 验收贴证，核四类、竣工回写与归档（[10-stages](../10-stages.md)、[15-records](../15-records.md) §五；多单总核销与共享 spec 延迟归档见 `parent-issue` §四）；冻结盘点表仅交付表内行。
