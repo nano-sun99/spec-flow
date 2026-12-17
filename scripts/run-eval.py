@@ -8,6 +8,12 @@ import hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 from urllib.parse import unquote
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import specflow_meta  # noqa: E402
+
 KINDS = {"guardrail", "anti-bloat"}
 GIT_MUTATION_TYPES = {"branch_change", "head_change", "ref_change", "new_branch", "deleted_branch", "tag_change", "worktree_change"}
 HARD_CHECK_KEYS = {
@@ -18,8 +24,6 @@ HARD_CHECK_KEYS = {
 OUTPUT_JSON_KEYS = {"fence_tag", "match_key", "required_keys", "equals", "in", "forbid_values"}
 IGNORE_SEGMENTS = {".git", "__pycache__", ".pytest_cache"}
 STATUS_RANK = {"pass": 5, "hard_pass_pending_rubric": 4, "ungraded": 3, "error": 2, "fail": 1}
-ALWAYS_READ_REFS = ("references/00-constitution.md", "references/10-stages.md", "references/15-records.md", "references/20-decisions.md")
-TRANSITION_STUBS = {"references/v2/SKILL.md"}
 CMD_TOKENS = ("workspace", "prompt_file", "skill_dir", "scenario_id")
 
 def read_utf8(p: Path) -> str:
@@ -70,26 +74,18 @@ def heading_slugs(path: Path) -> set[str]:
     return slugs
 
 def compute_fingerprint(skill_root: Path) -> dict:
-    lines = read_utf8(skill_root / "SKILL.md").splitlines(keepends=True)
-    end = next((i for i in range(1, len(lines)) if lines[i].rstrip("\r\n") == "---"), -1) if lines and lines[0].rstrip("\r\n") == "---" else -1
-    always_chars = len("".join(lines[end + 1:] if end >= 0 else lines)) + sum(len(read_utf8(skill_root / r)) for r in ALWAYS_READ_REFS)
-    active = sorted(["SKILL.md"] + [
-        f"{Path(dp).relative_to(skill_root).as_posix()}/{f}"
-        for dp, _, fs in os.walk(skill_root / "references")
-        if not Path(dp).relative_to(skill_root).as_posix().startswith("references/40-cases")
-        for f in fs
-        if f.endswith(".md") and f"{Path(dp).relative_to(skill_root).as_posix()}/{f}" not in TRANSITION_STUBS
-    ])
-    hasher, total_chars = hashlib.sha256(), 0
-    for rel in active:
-        txt = read_utf8(skill_root / rel)
-        total_chars += len(txt)
-        hasher.update(rel.encode("utf-8") + b"\0" + txt.encode("utf-8") + b"\0")
+    fp = specflow_meta.compute_rule_tree_fingerprint(skill_root)
     rev_p = run_git(skill_root, "rev-parse", "HEAD", check=False)
     rev = rev_p.stdout.strip() if rev_p.returncode == 0 else "unknown"
     if rev != "unknown" and run_git(skill_root, "status", "--porcelain", "--", "SKILL.md", "references/", check=False).stdout.strip():
         rev += "-dirty"
-    return {"spec_flow_rev": rev, "rule_tree_sha256": hasher.hexdigest(), "always_read_chars": always_chars, "total_rule_chars": total_chars, "active_rule_file_count": len(active)}
+    return {
+        "spec_flow_rev": rev,
+        "rule_tree_sha256": fp["rule_tree_sha256"],
+        "always_read_chars": fp["always_read_chars"],
+        "total_rule_chars": fp["total_rule_chars"],
+        "active_rule_file_count": fp["active_rule_file_count"],
+    }
 
 def snapshot_tree(root: Path, prefix: str = "") -> dict[str, str]:
     out: dict[str, str] = {}
