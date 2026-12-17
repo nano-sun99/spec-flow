@@ -360,6 +360,24 @@ def _has_structural_extras(body_lines: list[str]) -> bool:
     return False
 
 
+_POINTER_LEAD_RE = re.compile(
+    r"^(?:(?:复杂任务按\s*`?spec-flow`?\s*执行|本项目全量遵循\s*`?spec-flow`?\s*规范|本项目按\s*`?spec-flow`?\s*执行)[；;]\s*)?"
+    r"唯一真相源在中央[，,]\s*(?:\*\*)?不复述正文[、,，]\s*不放副本[、,，]\s*不做同步机制(?:\*\*)?[。.]?$"
+)
+_POINTER_FIXED_BULLET_RE = re.compile(
+    r"^- 入口与已采选修不随中央自改[；;]\s*补齐须明示更新接入[。.]?$"
+)
+_POINTER_ENTRY_BULLET_RE = re.compile(
+    r"^- 入口：(?P<entry>[^；;\n]+?)(?:[；;]\s*(?:认领既有 issue 从交付段进|改规矩改真身)){0,2}[。.]?$"
+)
+_OPTIN_LEAD_RE = re.compile(
+    r"^(?:本仓|本项目)已(?:采用|启用)\s+[^（()。\n]{1,40}(?:（[^）\n]{1,30}）)?[，,]\s*"
+    r"唯一正文见(?:中央)?\s*`?references/[^\s`()]+`?\s*"
+    r"(?:（不复述[、,，]\s*(?:不建第二真相源|不放副本(?:[、,，]\s*不做同步机制)?)）)?[。.]?$"
+)
+_OPTIN_RULE_KEYWORDS = ("禁止", "必须", "严禁", "不得", "自定义", "例外", "审批", "通知", "冻结", "跳过", "抄送")
+
+
 def _is_standard_legacy_pointer(heading: str, body_lines: list[str]) -> bool:
     if not heading.startswith("## 流程规矩"):
         return False
@@ -372,19 +390,24 @@ def _is_standard_legacy_pointer(heading: str, body_lines: list[str]) -> bool:
     if len(non_empty) > 8:
         return False
     for ln in non_empty:
+        if any(kw in ln for kw in _OPTIN_RULE_KEYWORDS):
+            return False
         if ln.startswith("- "):
-            if ln.startswith(STANDARD_LEGACY_BULLET_PREFIXES):
+            if _POINTER_FIXED_BULLET_RE.fullmatch(ln):
+                continue
+            m_ent = _POINTER_ENTRY_BULLET_RE.fullmatch(ln)
+            if m_ent:
+                ent = m_ent.group("entry").strip()
+                if ent and len(ent) <= 140 and "差异：" not in ent and "验收：" not in ent and "。" not in ent:
+                    continue
+                return False
+            if _is_safe_optin_bullet(ln):
                 continue
             return False
-        if re.match(r"^(?:复杂任务按|本项目(?:全量遵循|按)|唯一真相源)", ln) and any(
-            tok in ln for tok in ("唯一真相源", "不复述", "不放副本")
-        ):
+        if _POINTER_LEAD_RE.fullmatch(ln):
             continue
         return False
     return True
-
-
-_OPTIN_RULE_KEYWORDS = ("禁止", "必须", "严禁", "不得", "自定义", "例外", "审批", "通知", "冻结")
 
 
 def _is_safe_optin_bullet(ln: str) -> bool:
@@ -448,11 +471,11 @@ def _is_standard_legacy_optin(heading: str, body_lines: list[str]) -> bool:
     if len(non_empty) > 6:
         return False
     for ln in non_empty:
+        if any(kw in ln for kw in _OPTIN_RULE_KEYWORDS):
+            return False
         if _is_safe_optin_bullet(ln):
             continue
-        if re.match(r"^(?:本仓|本项目)已(?:采用|启用)\s+", ln) and any(
-            tok in ln for tok in ("唯一正文", "不复述", "不建第二真相源", "references/")
-        ):
+        if _OPTIN_LEAD_RE.fullmatch(ln):
             continue
         return False
     return True
@@ -607,15 +630,16 @@ def _resolve_branch_mapping(
     existing_fields: dict[str, str] | None = None,
 ) -> tuple[str, str, str]:
     branches = set(git_facts["branches"])
-    default_main = args.main_branch or git_facts["default_branch"] or "main"
+    explicit_main = _strip_origin_prefix(args.main_branch) if args.main_branch else None
+    default_main = explicit_main or git_facts["default_branch"] or "main"
     prev_deliv = existing_fields.get("delivery") if existing_fields else None
     prev_base = existing_fields.get("base_branch") if existing_fields else None
     prev_cand = existing_fields.get("candidate_branch") if existing_fields else None
     prev_prod = existing_fields.get("prod_branch") if existing_fields else None
 
     if delivery == "none":
-        if args.main_branch:
-            base = _format_origin_branch(args.main_branch)
+        if explicit_main:
+            base = _format_origin_branch(explicit_main)
         elif prev_deliv in ("none", "mainline") and prev_base:
             base = prev_base
         elif prev_prod and prev_prod != "无":
@@ -625,16 +649,16 @@ def _resolve_branch_mapping(
         return base, "无", "无"
 
     if delivery == "mainline":
-        if args.main_branch:
-            base = _format_origin_branch(args.main_branch)
-            prod = args.main_branch
+        if explicit_main:
+            base = _format_origin_branch(explicit_main)
+            prod = explicit_main
         else:
             if prev_deliv in ("none", "mainline") and prev_base:
                 base = prev_base
             else:
                 base = _format_origin_branch(default_main)
             if prev_deliv in ("mainline", "three-tier", "staging") and prev_prod and prev_prod != "无":
-                prod = prev_prod
+                prod = _strip_origin_prefix(prev_prod)
             elif prev_deliv == "none" and prev_base:
                 prod = _strip_origin_prefix(prev_base)
             else:
@@ -671,10 +695,10 @@ def _resolve_branch_mapping(
                             break
                 cand_br = cand_br or "candidate"
 
-        prod = args.main_branch
+        prod = explicit_main
         if not prod:
             if prev_deliv in ("mainline", "three-tier", "staging") and prev_prod and prev_prod != "无":
-                prod = prev_prod
+                prod = _strip_origin_prefix(prev_prod)
             elif prev_deliv == "none" and prev_base:
                 prod = _strip_origin_prefix(prev_base)
             else:
@@ -693,10 +717,10 @@ def _resolve_branch_mapping(
         else:
             stg_ref = _format_origin_branch("staging")
 
-        prod = args.main_branch
+        prod = explicit_main
         if not prod:
             if prev_deliv in ("mainline", "three-tier", "staging") and prev_prod and prev_prod != "无":
-                prod = prev_prod
+                prod = _strip_origin_prefix(prev_prod)
             elif prev_deliv == "none" and prev_base:
                 prod = _strip_origin_prefix(prev_base)
             else:
@@ -1371,15 +1395,15 @@ def _collect_local_findings(
         if mode == "check":
             eff_deliv = args.delivery or existing_fields["delivery"]
             if args.main_branch:
-                if eff_deliv in ("none", "mainline") and existing_fields["base_branch"] != _format_origin_branch(
-                    args.main_branch
-                ):
+                exp_main_base = _format_origin_branch(args.main_branch)
+                exp_main_prod = _strip_origin_prefix(args.main_branch)
+                if eff_deliv in ("none", "mainline") and existing_fields["base_branch"] != exp_main_base:
                     res["findings"]["gaps"].append(
-                        f"主干基线分支与预期不一致（当前 {existing_fields['base_branch']} vs {_format_origin_branch(args.main_branch)}）"
+                        f"主干基线分支与预期不一致（当前 {existing_fields['base_branch']} vs {exp_main_base}）"
                     )
-                if eff_deliv in ("mainline", "three-tier", "staging") and existing_fields["prod_branch"] != args.main_branch:
+                if eff_deliv in ("mainline", "three-tier", "staging") and existing_fields["prod_branch"] != exp_main_prod:
                     res["findings"]["gaps"].append(
-                        f"生产分支与预期不一致（当前 {existing_fields['prod_branch']} vs {args.main_branch}）"
+                        f"生产分支与预期不一致（当前 {existing_fields['prod_branch']} vs {exp_main_prod}）"
                     )
             if (
                 args.integration_branch
@@ -1669,6 +1693,15 @@ def _run_adopt_inner(args: argparse.Namespace, res: dict[str, Any], central_root
         )
 
     docs_val = args.docs or (existing_fields["docs"] if existing_fields else _resolve_single_default_docs(raw_root))
+    if args.adr_dir is not None and not args.adr_dir.strip():
+        res["gate_blocks"].append(
+            {
+                "code": "INVALID_ADR_DIR",
+                "message": "安全闸拦截：ADR 目录参数不能为空，请指定子目录（如 docs/decisions/）或传「无」。",
+            }
+        )
+        res["exit_code"] = EXIT_GATE
+        return res
     adr_raw = (
         args.adr_dir
         if args.adr_dir is not None
@@ -1678,7 +1711,14 @@ def _run_adopt_inner(args: argparse.Namespace, res: dict[str, Any], central_root
     if adr_stripped == "无":
         adr_norm = "无"
     elif not adr_stripped:
-        adr_norm = "."
+        res["gate_blocks"].append(
+            {
+                "code": "INVALID_ADR_DIR",
+                "message": "安全闸拦截：ADR 目录不能为空，请指定子目录（如 docs/decisions/）或设为「无」。",
+            }
+        )
+        res["exit_code"] = EXIT_GATE
+        return res
     elif adr_stripped.rstrip("/") == "":
         adr_norm = "/"
     else:
@@ -1829,12 +1869,22 @@ def _run_adopt_inner(args: argparse.Namespace, res: dict[str, Any], central_root
 def _run_adopt(args: argparse.Namespace) -> dict[str, Any]:
     central_root = Path(__file__).resolve().parent.parent
     mode = "apply" if args.apply else "check"
-    raw_root = Path(args.root).resolve()
-    res = _base_result(mode, str(raw_root), central_root)
+    res = _base_result(mode, str(args.root), central_root)
     try:
+        try:
+            os.stat(args.root)
+        except FileNotFoundError:
+            if os.path.lexists(args.root):
+                raise
+        raw_root = Path(args.root).resolve()
+        res["root"] = str(raw_root)
         return _run_adopt_inner(args, res, central_root, mode, raw_root)
-    except OSError as exc:
-        code = "SYMLINK_LOOP_OR_OS_ERROR" if exc.errno == errno.ELOOP else "FILESYSTEM_ERROR"
+    except (OSError, RuntimeError) as exc:
+        code = (
+            "SYMLINK_LOOP_OR_OS_ERROR"
+            if (isinstance(exc, RuntimeError) or getattr(exc, "errno", None) == errno.ELOOP)
+            else "FILESYSTEM_ERROR"
+        )
         res["gate_blocks"].append({"code": code, "message": f"文件系统安全拦截：{exc}"})
         res["exit_code"] = EXIT_GATE
         return res

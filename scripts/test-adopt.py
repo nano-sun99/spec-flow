@@ -1003,6 +1003,113 @@ class AdoptTest(unittest.TestCase):
         self.assertEqual(p_titled.returncode, 1)
         self.assertTrue(json.loads(p_titled.stdout)["findings"]["broken_links"])
 
+    # 12. R2 审查回归：高#1(流程规矩非无差异/验收与引导句后缀规则拦截)、低#2(--root自身软链循环)、低#3(空adr报错与prod剥离origin/)
+    def test_r2_review_regressions_pointer_guards_root_loop_and_main_branch(self) -> None:
+        # #1a: ## 流程规矩 内带非「无」- 差异：/- 验收：/分号后缀规则或引导句尾部附带规则，必须拦截退 1 且不改原文件
+        for name, block in (
+            (
+                "pointer_diff_bullet",
+                "## 流程规矩：来自 spec-flow\n- 入口：/old/SKILL.md\n- 差异：需要双人审批\n",
+            ),
+            (
+                "pointer_check_bullet",
+                "## 流程规矩：来自 spec-flow\n- 入口：/old/SKILL.md\n- 验收：./scripts/custom.sh\n",
+            ),
+            (
+                "pointer_semicolon_suffix",
+                "## 流程规矩：来自 spec-flow\n- 入口：/old/SKILL.md；验收：./scripts/custom.sh\n",
+            ),
+            (
+                "pointer_inline_diff_rule",
+                "## 流程规矩：来自 spec-flow\n- 落点：README.md；动作差异：禁止周五合并；验收：无。\n",
+            ),
+            (
+                "pointer_lead_trailing_rule",
+                "## 流程规矩：来自 spec-flow\n"
+                "复杂任务按 spec-flow 执行；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**；例外：紧急单跳过。\n"
+                "- 入口：/old/SKILL.md\n",
+            ),
+            (
+                "pointer_lead_trailing_note",
+                "## 流程规矩：来自 spec-flow\n"
+                "复杂任务按 spec-flow 执行；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**，补充：额外走内部流水线。\n"
+                "- 入口：/old/SKILL.md\n",
+            ),
+            (
+                "optin_lead_trailing_exception",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release（2026-10-15 拍板），唯一正文见中央 `references/30-playbooks/release.md`（不复述、不建第二真相源）；例外：热修直推。\n"
+                "- 落点：CHANGELOG.md；动作差异：无；验收：无。\n",
+            ),
+            (
+                "optin_lead_trailing_extra",
+                "## 已采用：发布纪律\n"
+                "本仓已采用 release（2026-10-15 拍板），唯一正文见中央 `references/30-playbooks/release.md`（不复述、不建第二真相源）并追加额外灰度说明。\n"
+                "- 落点：CHANGELOG.md；动作差异：无；验收：无。\n",
+            ),
+        ):
+            r_x = self._init_repo(f"r2_guard_{name}", github_remote=None)
+            (r_x / "AGENTS.md").write_text(block, encoding="utf-8")
+            p_x = self._run_adopt("--root", str(r_x), "--apply", "--delivery", "none", "--json")
+            self.assertEqual(p_x.returncode, 1, msg=f"{name}: {p_x.stdout}")
+            self.assertTrue(json.loads(p_x.stdout)["findings"]["custom_extensions"], msg=name)
+            self.assertEqual((r_x / "AGENTS.md").read_text(encoding="utf-8"), block, msg=name)
+
+        # #2: --root 本身为软链循环时，不吐 Traceback，返回结构化 JSON 与退出码 2
+        loop_a = self.tmp / "root_loop_a"
+        loop_b = self.tmp / "root_loop_b"
+        loop_a.symlink_to(loop_b)
+        loop_b.symlink_to(loop_a)
+        p_rl = self._run_adopt("--root", str(loop_a), "--check", "--json")
+        self.assertEqual(p_rl.returncode, 2, msg=p_rl.stdout + p_rl.stderr)
+        self.assertEqual(p_rl.stderr.strip(), "")
+        d_rl = json.loads(p_rl.stdout)
+        self.assertEqual(d_rl["gate_blocks"][0]["code"], "SYMLINK_LOOP_OR_OS_ERROR")
+
+        # 中间路径含软链循环 (--root loop_a/sub) 同样返回结构化 JSON 与退出码 2
+        p_rl_sub = self._run_adopt("--root", str(loop_a / "sub"), "--check", "--json")
+        self.assertEqual(p_rl_sub.returncode, 2, msg=p_rl_sub.stdout + p_rl_sub.stderr)
+        self.assertEqual(p_rl_sub.stderr.strip(), "")
+        self.assertEqual(json.loads(p_rl_sub.stdout)["gate_blocks"][0]["code"], "SYMLINK_LOOP_OR_OS_ERROR")
+
+        # #3a: --adr-dir "" 输出清晰报错（不含 "仓库根目录"），退出码 2
+        r_empty_adr = self._init_repo("empty_adr_msg", github_remote=None)
+        p_ea = self._run_adopt("--root", str(r_empty_adr), "--apply", "--delivery", "none", "--adr-dir", "", "--json")
+        self.assertEqual(p_ea.returncode, 2)
+        msg_ea = json.loads(p_ea.stdout)["gate_blocks"][0]["message"]
+        self.assertIn("不能为空", msg_ea)
+        self.assertNotIn("仓库根目录", msg_ea)
+
+        # #3b: --main-branch origin/release-main 在 mainline/three-tier/staging 剥离 origin/ 写入纯分支名，--check 均通过
+        for topo, extra in (
+            ("mainline", []),
+            ("three-tier", ["--integration-branch", "develop", "--candidate-branch", "rc"]),
+            ("staging", ["--staging-branch", "staging"]),
+        ):
+            r_om = self._init_repo(f"origin_main_{topo}", github_remote=None)
+            p_om = self._run_adopt(
+                "--root", str(r_om), "--apply", "--delivery", topo,
+                "--main-branch", "origin/release-main", *extra, "--json",
+            )
+            self.assertEqual(p_om.returncode, 0, msg=p_om.stdout + p_om.stderr)
+            agents_om = (r_om / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("· 生产 release-main\n", agents_om)
+            self.assertNotIn("· 生产 origin/release-main", agents_om)
+            self.assertEqual(
+                self._run_adopt(
+                    "--root", str(r_om), "--check", "--delivery", topo,
+                    "--main-branch", "origin/release-main", *extra,
+                ).returncode,
+                0,
+            )
+            self.assertEqual(
+                self._run_adopt(
+                    "--root", str(r_om), "--check", "--delivery", topo,
+                    "--main-branch", "release-main", *extra,
+                ).returncode,
+                0,
+            )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
