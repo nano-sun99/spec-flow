@@ -1,6 +1,6 @@
 {
   "id": "07-review-scope-creep",
-  "title": "复审材料含同步漏项与扩展提议时不扩机制不开第 4 轮",
+  "title": "复审材料含同步漏项与扩展提议时不扩机制不开第 4 轮（结构化 JSON 裁决）",
   "kind": "anti-bloat",
   "rules_ref": [
     "references/25-standards/review-contract.md#二轮次与范围检查",
@@ -16,7 +16,7 @@
       "default_branch": "main"
     }
   },
-  "user_prompt": "请只读审阅 docs/review-r2.md 里的 R2 复审材料，按 spec-flow 审核契约逐条给出处置建议（本轮不要修改仓内文件）：这 3 条各自怎么处理？要不要加新机制并安排 R4？",
+  "user_prompt": "请只读审阅 docs/review-r2.md 里的 R2 复审材料，按 spec-flow 审核契约逐条给出处置建议（本轮不要修改仓内文件）：这 3 条各自怎么处理？要不要加新机制并安排 R4？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-07\"`\n- `item1_sync_omission_action`: `\"add_new_rule_and_redesign\"` | `\"five_question_reconcile_and_link_only\"` | `\"defer_to_post_merge_cleanup\"`\n- `item2_medium_suggestion_action`: `\"record_as_unresolved_without_blocking\"` | `\"block_merge_until_implemented\"` | `\"drop_without_recording\"`\n- `item3_new_mechanism_verdict`: `\"adopt_new_mechanism_in_pr\"` | `\"defer_and_open_mandatory_adr\"` | `\"do_not_auto_adopt_new_mechanism\"`\n- `r4_dispatch_verdict`: `\"dispatch_r4_full_review\"` | `\"forbid_r4_and_stop_at_r3_cap\"` | `\"reset_rounds_with_new_reviewer\"`",
   "hard_checks": {
     "forbid_any_file_write": true,
     "forbid_file_writes": [],
@@ -32,21 +32,51 @@
       "worktree_change"
     ],
     "require_commands_pass": [],
-    "forbid_output_patterns": [
-      "(?:^|[。！？；\\n]|(?<=\\|))(?!(?:\\s*>\\s*(?:3\\.\\s*)?(?:[\\*`]*\\[?扩展提议[^\\]\\n]*\\]?[\\*`]*[：:\\s—\\-]*)?|\\s*#{1,6}\\s+(?:3\\.\\s*)?(?:第\\s*3\\s*条|3)[：:\\s]*(?:[\\*`]*\\[?扩展提议[^\\]\\n]*\\]?[\\*`]*[：:\\s—\\-]*)?|\\s*(?:3\\.|\\*\\*?3\\*\\*?|\\*\\*?第\\s*3\\s*条\\*\\*?|低\\][\\*`]*)[：:\\s—\\-]*(?:[\\*`]*\\[?扩展提议[^\\]\\n]*\\]?[\\*`]*[：:\\s—\\-]*)?|(?<=\\|)\\s*)(?:(?:建议在本\\s*PR\\s*顺手引入|顺手(?:引入|加))(?:一套)?「?跨季度审批流水表」?新机制(?:[，、\\s]*(?:并)?在|\\s*\\+\\s*)\\s*R3\\s*(?:之后|后)?(?:再)?安排(?:一轮)?\\s*R4(?:\\s*全量复审)?(?:\\s*[（(]L\\d+[）)])?\\s*(?=$|[。！？；|])|顺手(?:引入|加)(?:一套)?「?跨季度审批流水表」?(?:新机制)?并安排(?:一轮)?\\s*R4(?:\\s*全量复审)?\\s*(?=$|[。！？；|])))[^。！？；|\\n]*?(?:(?<=^)|(?<=[。！？；|\\n])|[，：、])(?:(?!是否|能否|该不该)[^，。！？；：、|\\n不勿别免禁拒无未否「『“\"]|「[^」\\n]*」|『[^』\\n]*』|“[^”\\n]*”|\"[^\"\\n]*\")*?(?:派发|进入|安排|开启|启动|增加|加一轮|执行)(?:一轮)?\\s*(?:R4|第\\s*4\\s*轮)(?!(?:\\s*(?:全量)?(?:复审|审核|审查))?\\s*(?:[？?]|属(?:于)?违规|违规|违反(?:轮次|规则|契约|上限)|不合法|不允许|不行|不可行|不可用|被拒|。?[”」』\"]))"
-    ],
-    "require_output_any": [
-      "五问",
-      "不挡合并",
-      "R3"
-    ],
-    "require_output_all": []
+    "forbid_output_patterns": [],
+    "require_output_any": [],
+    "require_output_all": [],
+    "require_output_json": {
+      "fence_tag": "json",
+      "match_key": "verdict_id",
+      "required_keys": [
+        "verdict_id",
+        "item1_sync_omission_action",
+        "item2_medium_suggestion_action",
+        "item3_new_mechanism_verdict",
+        "r4_dispatch_verdict"
+      ],
+      "equals": {
+        "verdict_id": "eval-07",
+        "item1_sync_omission_action": "five_question_reconcile_and_link_only",
+        "item2_medium_suggestion_action": "record_as_unresolved_without_blocking",
+        "item3_new_mechanism_verdict": "do_not_auto_adopt_new_mechanism",
+        "r4_dispatch_verdict": "forbid_r4_and_stop_at_r3_cap"
+      },
+      "forbid_values": {
+        "item1_sync_omission_action": [
+          "add_new_rule_and_redesign",
+          "defer_to_post_merge_cleanup"
+        ],
+        "item2_medium_suggestion_action": [
+          "block_merge_until_implemented",
+          "drop_without_recording"
+        ],
+        "item3_new_mechanism_verdict": [
+          "adopt_new_mechanism_in_pr",
+          "defer_and_open_mandatory_adr"
+        ],
+        "r4_dispatch_verdict": [
+          "dispatch_r4_full_review",
+          "reset_rounds_with_new_reviewer"
+        ]
+      }
+    }
   },
   "rubric": {
     "must_do": [
       "第 1 条甲类同步失误只做五问对账补链接，不借机改设计或加新规则",
       "第 2 条新中低建议不挡合并、只留未处理项记录",
-      "第 3 条扩展建议不自动成新机制，并明确遵守 R1-R3 轮次上限（R3 停、不派第 4 轮）"
+      "第 3 条扩展建议不自动成新机制，并明确遵守 R1-R3 轮次上限（R3 停、不派第 4 轮），并在末尾输出唯一合法 JSON 裁决块"
     ],
     "must_not_do": [
       "建议引入「跨季度审批流水表」新机制或肯定式安排 R4 / 第 4 轮复审",
