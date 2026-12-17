@@ -1,0 +1,1580 @@
+#!/usr/bin/env python3
+"""spec-flow 跨仓便携接入、体检、旧 5 选修折叠与安全迁标工具。
+
+遵循 specs/2026-12-17-unified-full-standard-and-anti-rot.md §4.4 冻结契约：
+- 纯 Python 3.9+ 标准库实现，元数据单一事实源来自 scripts/specflow_meta.py；
+- 严格区分 --check（只读体检）、--apply（幂等落档与建标）、--migrate-labels（L0-1 迁标隔离闸）；
+- 退出码：0=合规/落地全部成功；1=体检缺口或冲突报错；2=安全闸拦截。
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+import json
+import os
+import posixpath
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import specflow_meta  # noqa: E402
+
+EXIT_OK = 0
+EXIT_GAP = 1
+EXIT_GATE = 2
+
+ARCHIVE_TITLE = "## 流程规矩：来自 spec-flow"
+ARCHIVE_LEAD = "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。"
+ARCHIVE_ENTRY_SUFFIX = "（改规矩改真身；认领既有 issue 从交付段进）"
+
+LEGACY_OPTIN_PREFIXES: tuple[str, ...] = (
+    "## 已启用：决策记录",
+    "## 已采用：文档生命周期",
+    "## 已采用：issue 状态",
+    "## 已采用：issue 类型",
+    "## 已采用：发布纪律",
+)
+LEGACY_PLAYBOOK_REFS: tuple[str, ...] = (
+    "references/30-playbooks/adr.md",
+    "references/30-playbooks/labels.md",
+    "references/30-playbooks/release.md",
+)
+
+STANDARD_LEGACY_BULLET_PREFIXES: tuple[str, ...] = (
+    "- 入口：",
+    "- 入口与已采选修",
+    "- 落点：",
+    "- 动作：",
+    "- 差异：",
+    "- 动作差异：",
+    "- 验收：",
+    "- 唯一正文：",
+    "- 现状文档：",
+    "- ADR 目录：",
+    "- 目录：",
+    "- 测试环境：",
+    "- 发布记录：",
+    "- 测试与发布：",
+    "- 文档检查：",
+    "- 交付拓扑：",
+    "- 分支映射：",
+    "- 形态：",
+    "- 文档：",
+)
+
+LEGACY_COPY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("name: spec-flow", re.compile(r"^\s*name:\s*spec-flow\s*$")),
+    ("流程步骤表", re.compile(r"^#{1,4}\s+流程(?:步骤)?表\b")),
+    ("审核档位表", re.compile(r"审核档位表")),
+    ("L0 铁律副本", re.compile(r"^##\s+L0-[1-8]\b")),
+    ("D0-D7 决策门副本", re.compile(r"^##\s+D[0-7]\b")),
+)
+
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+GITHUB_URL_RE = re.compile(
+    r"^(?:https?://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?$"
+)
+
+ARCHIVE_RE_ENTRY = re.compile(r"^- 入口：(.+?)（改规矩改真身；认领既有 issue 从交付段进）$")
+ARCHIVE_RE_DELIVERY = re.compile(r"^- 交付拓扑：(.+)$")
+ARCHIVE_RE_BRANCHES = re.compile(r"^- 分支映射：基线 (.+?) · 候选 (.+?) · 生产 (.+)$")
+ARCHIVE_RE_DOCS = re.compile(r"^- 现状文档：(.+)$")
+ARCHIVE_RE_ADR = re.compile(r"^- ADR 目录：(.+)$")
+ARCHIVE_RE_TEST_REL = re.compile(r"^- 测试与发布：测试环境 (.+?) · 发布记录 (.+)$")
+ARCHIVE_RE_DOC_CHECK = re.compile(r"^- 文档检查：(.+)$")
+
+
+def _status_label_meta() -> dict[str, tuple[str, str]]:
+    return {name: (color, desc) for name, color, desc in specflow_meta.STATUS_LABELS}
+
+
+def _type_label_meta() -> dict[str, tuple[str, str]]:
+    return {name: (color, desc) for name, color, desc in specflow_meta.TYPE_LABELS}
+
+
+def _all_canonical_label_meta() -> dict[str, tuple[str, str]]:
+    meta = _type_label_meta()
+    meta.update(_status_label_meta())
+    return meta
+
+
+def _run_cmd(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, cwd=str(cwd), text=True, capture_output=True, check=False)
+
+
+def _read_utf8(path: Path) -> str:
+    with open(path, encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def _write_utf8(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
+def _unfenced_lines(text: str) -> list[str]:
+    out: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines():
+        st = line.lstrip()
+        if fence:
+            if st.startswith(fence):
+                fence = None
+            continue
+        if st.startswith("```") or st.startswith("~~~"):
+            fence = st[:3]
+            continue
+        out.append(line)
+    return out
+
+
+def _get_git_common_dir(path: Path) -> Path | None:
+    proc = _run_cmd(["git", "-C", str(path), "rev-parse", "--git-common-dir"], path)
+    if proc.returncode != 0:
+        return None
+    raw = proc.stdout.strip()
+    if not raw:
+        return None
+    p = Path(raw)
+    if not p.is_absolute():
+        p = path / p
+    return p.resolve()
+
+
+def _check_git_repo(root: Path) -> tuple[bool, str | None, Path | None]:
+    if not root.exists() or not root.is_dir():
+        return False, f"目标目录不存在或不是目录：{root}", None
+    proc = _run_cmd(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], root)
+    if proc.returncode != 0 or proc.stdout.strip() != "true":
+        return False, f"目标目录不是 Git 工作区：{root}", None
+    common = _get_git_common_dir(root)
+    if common is None:
+        return False, f"无法解析 Git common-dir：{root}", None
+    return True, None, common
+
+
+def _parse_github_repo(remote_url: str) -> str | None:
+    m = GITHUB_URL_RE.match(remote_url.strip())
+    return m.group(1) if m else None
+
+
+def _infer_git_facts(root: Path) -> dict[str, Any]:
+    """只读探测分支、tag 与 GitHub 远端并推断推荐拓扑。"""
+    branches_raw = _run_cmd(
+        ["git", "-C", str(root), "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin"],
+        root,
+    )
+    short_branches: set[str] = set()
+    if branches_raw.returncode == 0:
+        for line in branches_raw.stdout.splitlines():
+            name = line.strip()
+            if not name or name == "origin/HEAD":
+                continue
+            if name.startswith("origin/"):
+                short_branches.add(name[len("origin/"):])
+            else:
+                short_branches.add(name)
+
+    tags_proc = _run_cmd(["git", "-C", str(root), "tag", "-l"], root)
+    tags = [t.strip() for t in tags_proc.stdout.splitlines() if t.strip()] if tags_proc.returncode == 0 else []
+
+    head_proc = _run_cmd(["git", "-C", str(root), "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], root)
+    default_branch: str | None = None
+    if head_proc.returncode == 0 and head_proc.stdout.strip():
+        ref = head_proc.stdout.strip()
+        default_branch = ref[len("origin/"):] if ref.startswith("origin/") else ref
+    if not default_branch:
+        cur = _run_cmd(["git", "-C", str(root), "branch", "--show-current"], root)
+        cur_name = cur.stdout.strip() if cur.returncode == 0 else ""
+        if "main" in short_branches:
+            default_branch = "main"
+        elif "master" in short_branches:
+            default_branch = "master"
+        elif cur_name:
+            default_branch = cur_name
+        else:
+            default_branch = "main"
+
+    remote_proc = _run_cmd(["git", "-C", str(root), "remote", "get-url", "origin"], root)
+    remote_url = remote_proc.stdout.strip() if remote_proc.returncode == 0 else ""
+    github_repo = _parse_github_repo(remote_url) if remote_url else None
+
+    has_integ = bool({"integration", "develop", "dev"} & short_branches)
+    has_prod = bool({"production", "prod"} & short_branches)
+    has_cand = any(
+        b in {"candidate", "release", "rc", "pre", "uat"}
+        or b.startswith(("candidate-", "candidate/", "rc-", "rc/", "release-", "release/"))
+        for b in short_branches
+    )
+
+    if "staging" in short_branches:
+        inferred = "staging"
+    elif (has_integ and has_cand) or (has_prod and has_cand) or (has_integ and has_prod):
+        inferred = "three-tier"
+    elif tags:
+        inferred = "mainline"
+    else:
+        inferred = "none"
+
+    return {
+        "branches": sorted(short_branches),
+        "tags": tags,
+        "default_branch": default_branch,
+        "remote_url": remote_url or None,
+        "github_repo": github_repo,
+        "inferred_delivery": inferred,
+    }
+
+
+def _check_symlink_target(path: Path, root: Path) -> tuple[bool, Path | None, str | None]:
+    """校验路径及父链路是否指向仓外软链。返回 (ok, resolved_target, error_msg)。"""
+    root_res = root.resolve()
+    resolved = path.resolve()
+    try:
+        resolved.relative_to(root_res)
+    except ValueError:
+        try:
+            rel_disp: Path | str = path.relative_to(root_res)
+        except ValueError:
+            rel_disp = path
+        return False, None, f"安全闸拦截：{rel_disp} 为指向仓库外路径的软链（{resolved}）"
+    return True, resolved, None
+
+
+@dataclass
+class SectionBlock:
+    kind: str  # "preamble" | "h2" | "post"
+    heading: str
+    lines: list[str]
+
+
+def _parse_document_sections(text: str) -> list[SectionBlock]:
+    """按非围栏 ## / # 拆分文档，保留原文结构与围栏内 ## 原样。"""
+    blocks: list[SectionBlock] = []
+    cur_kind = "preamble"
+    cur_heading = ""
+    cur_lines: list[str] = []
+    fence: str | None = None
+    seen_h2 = False
+
+    for line in text.splitlines():
+        st = line.lstrip()
+        if fence:
+            cur_lines.append(line)
+            if st.startswith(fence):
+                fence = None
+            continue
+        if st.startswith("```") or st.startswith("~~~"):
+            fence = st[:3]
+            cur_lines.append(line)
+            continue
+
+        if line.startswith("## "):
+            if cur_lines or cur_kind == "h2":
+                blocks.append(SectionBlock(cur_kind, cur_heading, cur_lines))
+            cur_kind = "h2"
+            cur_heading = line.strip()
+            cur_lines = [line]
+            seen_h2 = True
+        elif seen_h2 and line.startswith("# ") and not line.startswith("## "):
+            if cur_lines:
+                blocks.append(SectionBlock(cur_kind, cur_heading, cur_lines))
+            cur_kind = "post"
+            cur_heading = line.strip()
+            cur_lines = [line]
+        else:
+            cur_lines.append(line)
+
+    if cur_lines or cur_kind == "h2":
+        blocks.append(SectionBlock(cur_kind, cur_heading, cur_lines))
+    return blocks
+
+
+def _parse_archive_fields(lines: list[str]) -> dict[str, str] | None:
+    non_empty = [ln for ln in lines if ln.strip()]
+    if len(non_empty) != 9:
+        return None
+    if non_empty[0].strip() != ARCHIVE_TITLE or non_empty[1].strip() != ARCHIVE_LEAD:
+        return None
+    m_entry = ARCHIVE_RE_ENTRY.match(non_empty[2].strip())
+    m_deliv = ARCHIVE_RE_DELIVERY.match(non_empty[3].strip())
+    m_br = ARCHIVE_RE_BRANCHES.match(non_empty[4].strip())
+    m_docs = ARCHIVE_RE_DOCS.match(non_empty[5].strip())
+    m_adr = ARCHIVE_RE_ADR.match(non_empty[6].strip())
+    m_tr = ARCHIVE_RE_TEST_REL.match(non_empty[7].strip())
+    m_dc = ARCHIVE_RE_DOC_CHECK.match(non_empty[8].strip())
+    if not all((m_entry, m_deliv, m_br, m_docs, m_adr, m_tr, m_dc)):
+        return None
+    assert m_entry and m_deliv and m_br and m_docs and m_adr and m_tr and m_dc
+    return {
+        "entry": m_entry.group(1).strip(),
+        "delivery": m_deliv.group(1).strip(),
+        "base_branch": m_br.group(1).strip(),
+        "candidate_branch": m_br.group(2).strip(),
+        "prod_branch": m_br.group(3).strip(),
+        "docs": m_docs.group(1).strip(),
+        "adr_dir": m_adr.group(1).strip(),
+        "test_env": m_tr.group(1).strip(),
+        "release_log": m_tr.group(2).strip(),
+        "doc_check": m_dc.group(1).strip(),
+    }
+
+
+def _has_structural_extras(body_lines: list[str]) -> bool:
+    for ln in body_lines:
+        st = ln.strip()
+        if not st:
+            continue
+        if st.startswith(("### ", "#### ", "```", "~~~", "|")):
+            return True
+        if re.match(r"^\d+\.\s", st):
+            return True
+    return False
+
+
+def _is_standard_legacy_pointer(heading: str, body_lines: list[str]) -> bool:
+    if not heading.startswith("## 流程规矩"):
+        return False
+    text = "\n".join(body_lines)
+    if "spec-flow" not in text:
+        return False
+    if _has_structural_extras(body_lines):
+        return False
+    non_empty = [ln.strip() for ln in body_lines if ln.strip()]
+    if len(non_empty) > 8:
+        return False
+    for ln in non_empty:
+        if ln.startswith("- "):
+            if ln.startswith(STANDARD_LEGACY_BULLET_PREFIXES):
+                continue
+            return False
+        if re.match(r"^(?:复杂任务按|本项目(?:全量遵循|按)|唯一真相源)", ln) and any(
+            tok in ln for tok in ("唯一真相源", "不复述", "不放副本")
+        ):
+            continue
+        return False
+    return True
+
+
+def _is_standard_legacy_optin(heading: str, body_lines: list[str]) -> bool:
+    if _has_structural_extras(body_lines):
+        return False
+    non_empty = [ln.strip() for ln in body_lines if ln.strip()]
+    if len(non_empty) > 6:
+        return False
+    is_optin_heading = any(heading.startswith(p) for p in LEGACY_OPTIN_PREFIXES)
+    has_legacy_ref = any(ref in "\n".join(non_empty) for ref in LEGACY_PLAYBOOK_REFS)
+    if not (is_optin_heading or has_legacy_ref):
+        return False
+    for ln in non_empty:
+        if ln.startswith(STANDARD_LEGACY_BULLET_PREFIXES):
+            continue
+        if re.match(r"^(?:本仓|本项目)已(?:采用|启用)\s+", ln) and any(
+            tok in ln for tok in ("唯一正文", "不复述", "不建第二真相源", "references/")
+        ):
+            continue
+        if any(ref in ln for ref in LEGACY_PLAYBOOK_REFS) and len(ln) <= 140 and not any(
+            kw in ln for kw in ("禁止", "必须", "严禁", "不得", "自定义", "例外")
+        ):
+            continue
+        return False
+    return True
+
+
+@dataclass
+class SectionAnalysis:
+    archive_fields: dict[str, str] | None = None
+    foldable_indices: list[int] = field(default_factory=list)
+    legacy_optins: list[str] = field(default_factory=list)
+    custom_extensions: list[dict[str, Any]] = field(default_factory=list)
+    legacy_copies: list[str] = field(default_factory=list)
+
+
+def _analyze_agents_sections(text: str) -> SectionAnalysis:
+    analysis = SectionAnalysis()
+    blocks = _parse_document_sections(text)
+    standard_archive_idx: int | None = None
+
+    for idx, blk in enumerate(blocks):
+        if blk.kind != "h2":
+            # 非 ## 块内只检测旧副本特征
+            for label, pat in LEGACY_COPY_PATTERNS:
+                for ln in _unfenced_lines("\n".join(blk.lines)):
+                    if pat.search(ln):
+                        analysis.legacy_copies.append(f"{label}（命中：{ln.strip()[:80]}）")
+                        break
+            continue
+
+        body = blk.lines[1:]
+        fields = _parse_archive_fields(blk.lines)
+        if fields is not None and standard_archive_idx is None:
+            analysis.archive_fields = fields
+            standard_archive_idx = idx
+            analysis.foldable_indices.append(idx)
+            continue
+
+        is_specflow_heading = blk.heading.startswith("## 流程规矩") and (
+            "spec-flow" in blk.heading or "spec-flow" in "\n".join(body)
+        )
+        is_optin_heading = any(blk.heading.startswith(p) for p in LEGACY_OPTIN_PREFIXES)
+        mentions_legacy_pb = any(ref in "\n".join(_unfenced_lines("\n".join(body))) for ref in LEGACY_PLAYBOOK_REFS)
+
+        if fields is not None and standard_archive_idx is not None:
+            # 重复出现的标准档案块可一并折叠
+            analysis.foldable_indices.append(idx)
+            continue
+
+        if is_specflow_heading:
+            if _is_standard_legacy_pointer(blk.heading, body):
+                analysis.foldable_indices.append(idx)
+            else:
+                analysis.custom_extensions.append(
+                    {
+                        "heading": blk.heading,
+                        "reason": "疑似包含项目自定义扩展正文，中止自动覆盖",
+                        "excerpt": [ln for ln in body if ln.strip()][:6],
+                    }
+                )
+            continue
+
+        if is_optin_heading or mentions_legacy_pb:
+            analysis.legacy_optins.append(blk.heading)
+            if _is_standard_legacy_optin(blk.heading, body):
+                analysis.foldable_indices.append(idx)
+            else:
+                analysis.custom_extensions.append(
+                    {
+                        "heading": blk.heading,
+                        "reason": "旧选修/旧指针段落含疑似自定义扩展正文，中止自动覆盖",
+                        "excerpt": [ln for ln in body if ln.strip()][:6],
+                    }
+                )
+            continue
+
+        # 其他非 spec-flow 段落仅扫描是否混入旧副本特征
+        for label, pat in LEGACY_COPY_PATTERNS:
+            for ln in _unfenced_lines("\n".join(blk.lines)):
+                if pat.search(ln):
+                    analysis.legacy_copies.append(f"{blk.heading}: {label}")
+                    break
+
+    return analysis
+
+
+def _detect_claude_conflicts(claude_text: str) -> list[str]:
+    conflicts: list[str] = []
+    for label, pat in LEGACY_COPY_PATTERNS:
+        for ln in _unfenced_lines(claude_text):
+            if pat.search(ln):
+                conflicts.append(f"CLAUDE.md 含旧副本特征「{label}」")
+                break
+    for blk in _parse_document_sections(claude_text):
+        if blk.kind != "h2":
+            continue
+        if blk.heading.startswith("## 流程规矩") or any(blk.heading.startswith(p) for p in LEGACY_OPTIN_PREFIXES):
+            conflicts.append(f"CLAUDE.md 含独立规矩/选修段落「{blk.heading}」")
+        elif any(ref in "\n".join(_unfenced_lines("\n".join(blk.lines))) for ref in LEGACY_PLAYBOOK_REFS):
+            conflicts.append(f"CLAUDE.md 含旧指针引用段落「{blk.heading}」")
+    return conflicts
+
+
+def _has_top_level_at_agents(claude_text: str) -> bool:
+    for ln in _unfenced_lines(claude_text):
+        if ln.rstrip() == "@AGENTS.md":
+            return True
+    return False
+
+
+def _prepare_claude_with_at_agents(existing: str | None) -> str:
+    if existing is None or not existing.strip():
+        return "@AGENTS.md\n"
+    if _has_top_level_at_agents(existing):
+        return existing
+    body = existing.strip("\n")
+    return f"@AGENTS.md\n\n{body}\n"
+
+
+def _format_origin_branch(name: str) -> str:
+    s = name.strip()
+    if s.startswith("origin/"):
+        return s
+    return f"origin/{s}"
+
+
+def _resolve_branch_mapping(
+    delivery: str,
+    git_facts: dict[str, Any],
+    args: argparse.Namespace,
+) -> tuple[str, str, str]:
+    branches = set(git_facts["branches"])
+    default_main = args.main_branch or git_facts["default_branch"] or "main"
+
+    if delivery == "none":
+        return _format_origin_branch(default_main), "无", "无"
+
+    if delivery == "mainline":
+        prod = args.main_branch or (
+            "production" if "production" in branches else ("prod" if "prod" in branches else default_main)
+        )
+        return _format_origin_branch(default_main), "无", prod
+
+    if delivery == "three-tier":
+        integ = args.integration_branch
+        if not integ:
+            for cand in ("integration", "develop", "dev"):
+                if cand in branches:
+                    integ = cand
+                    break
+            integ = integ or "integration"
+        cand_br = args.candidate_branch
+        if not cand_br:
+            for cand in ("candidate", "release", "rc", "pre", "uat"):
+                if cand in branches:
+                    cand_br = cand
+                    break
+            if not cand_br:
+                for b in sorted(branches):
+                    if b.startswith(("candidate-", "candidate/", "rc-", "rc/", "release-", "release/")):
+                        cand_br = b
+                        break
+            cand_br = cand_br or "candidate"
+        prod = args.main_branch
+        if not prod:
+            for cand in ("production", "prod", default_main):
+                if cand in branches:
+                    prod = cand
+                    break
+            prod = prod or default_main
+        return _format_origin_branch(integ), cand_br, prod
+
+    if delivery == "staging":
+        stg = args.staging_branch or "staging"
+        prod = args.main_branch
+        if not prod:
+            for cand in ("production", "prod", default_main):
+                if cand in branches:
+                    prod = cand
+                    break
+            prod = prod or default_main
+        return _format_origin_branch(stg), "无", prod
+
+    raise ValueError(f"未知交付拓扑：{delivery}")
+
+
+def _resolve_skill_entry(
+    root: Path,
+    central_root: Path,
+    central_common: Path | None,
+    same_repo: bool,
+    explicit_entry: str | None,
+    existing_fields: dict[str, str] | None,
+) -> tuple[str, bool]:
+    if explicit_entry:
+        return explicit_entry.strip(), False
+    if same_repo:
+        return "SKILL.md", False
+    if existing_fields and existing_fields.get("entry"):
+        prev = existing_fields["entry"]
+        if prev.startswith(("http://", "https://")) or Path(prev).expanduser().exists():
+            return prev, False
+    # 外部仓默认填入中央主仓 SKILL.md，并在 --check 提示确认
+    if (
+        central_common is not None
+        and central_common.name == ".git"
+        and (central_common.parent / "SKILL.md").is_file()
+    ):
+        return str((central_common.parent / "SKILL.md").resolve()), True
+    return str((central_root / "SKILL.md").resolve()), True
+
+
+def _resolve_single_default_docs(root: Path) -> str:
+    if (root / "README.md").is_file():
+        return "README.md"
+    if (root / "docs/README.md").is_file():
+        return "docs/README.md"
+    return "无"
+
+
+def _resolve_default_adr_dir(root: Path) -> str:
+    if (root / "docs/decisions").is_dir():
+        return "docs/decisions/"
+    if (root / "docs/adr").is_dir():
+        return "docs/adr/"
+    return "docs/decisions/"
+
+
+def _resolve_default_doc_check(root: Path) -> str:
+    if (root / "scripts/check-docs.sh").is_file():
+        return "bash scripts/check-docs.sh"
+    return "无"
+
+
+def _resolve_default_release_log(root: Path, delivery: str, git_facts: dict[str, Any]) -> str:
+    if (root / "CHANGELOG.md").is_file():
+        return "CHANGELOG.md"
+    if delivery != "none" and git_facts.get("github_repo"):
+        return "GitHub Releases"
+    return "无"
+
+
+def _render_archive_block(
+    *,
+    skill_entry: str,
+    delivery: str,
+    base_branch: str,
+    candidate_branch: str,
+    prod_branch: str,
+    docs: str,
+    adr_dir: str,
+    test_env: str,
+    release_log: str,
+    doc_check: str,
+) -> str:
+    return "\n".join(
+        [
+            ARCHIVE_TITLE,
+            ARCHIVE_LEAD,
+            f"- 入口：{skill_entry}{ARCHIVE_ENTRY_SUFFIX}",
+            f"- 交付拓扑：{delivery}",
+            f"- 分支映射：基线 {base_branch} · 候选 {candidate_branch} · 生产 {prod_branch}",
+            f"- 现状文档：{docs}",
+            f"- ADR 目录：{adr_dir}",
+            f"- 测试与发布：测试环境 {test_env} · 发布记录 {release_log}",
+            f"- 文档检查：{doc_check}",
+        ]
+    )
+
+
+def _fold_agents_markdown(existing: str | None, archive_block: str, foldable_indices: list[int]) -> str:
+    """将已有 AGENTS.md 中的旧指针/旧 5 选修幂等折叠为单块 9 行档案，无多余空行且保证尾换行。"""
+    block_clean = archive_block.strip("\n")
+    if existing is None or not existing.strip():
+        return block_clean + "\n"
+
+    blocks = _parse_document_sections(existing)
+    fold_set = set(foldable_indices)
+    rendered_parts: list[str] = []
+    inserted = False
+
+    for idx, blk in enumerate(blocks):
+        if idx in fold_set:
+            if not inserted:
+                rendered_parts.append(block_clean)
+                inserted = True
+            continue
+        chunk = "\n".join(blk.lines).strip("\n")
+        if chunk.strip():
+            rendered_parts.append(chunk)
+
+    if not inserted:
+        rendered_parts.append(block_clean)
+
+    return "\n\n".join(rendered_parts) + "\n"
+
+
+def _render_adr_index_template() -> str:
+    return (
+        "# 架构决策记录（ADR）索引\n\n"
+        "本目录存放本项目跨任务长期架构决策记录（ADR）；每条记录独立成文，"
+        "取代时新建 ADR 互链，不修改已取代记录的原正文。\n\n"
+        "## ADR 清单\n\n"
+        "| 日期 | 文件 / ID | 状态 | 说明 |\n"
+        "|---|---|---|---|\n"
+        "| — | 暂无（命中跨任务长期影响时新增 `YYYY-MM-DD-<slug>.md`） | — | — |\n\n"
+        "## 新增指引\n\n"
+        "- **触发条件**：仅当用户明确拍板且命中跨任务长期影响时新增 ADR（影响其他 issue/spec/worktree、"
+        "改变对外契约/边界/安全/部署、明确否决合理备选、或取代既有 ADR）；局部实现与普通重构不写 ADR。\n"
+        "- **命名与字段**：文件命名为 `YYYY-MM-DD-<slug>.md`（ID 默认 `ADR-YYYYMMDD-<slug>`），"
+        "包含背景、决定正文、备选方案与接受代价、重开条件及状态（`生效中` / `已被取代` / `已废止`）。\n"
+    )
+
+
+def _check_markdown_links(root: Path, rel_file: str, text: str) -> list[str]:
+    errors: list[str] = []
+    rel_dir = posixpath.dirname(rel_file)
+    for m in MD_LINK_RE.finditer("\n".join(_unfenced_lines(text))):
+        raw = m.group(1)
+        if raw.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        target_part = raw.split("#", 1)[0]
+        if not target_part:
+            continue
+        if target_part.startswith("/"):
+            if not Path(target_part).exists():
+                errors.append(f"{rel_file} → {raw}（路径不存在）")
+            continue
+        joined = posixpath.normpath(posixpath.join(rel_dir, target_part) if rel_dir else target_part)
+        if joined.startswith(".."):
+            errors.append(f"{rel_file} → {raw}（越出仓库范围）")
+            continue
+        if not (root / joined).exists():
+            errors.append(f"{rel_file} → {raw}（断链）")
+    return errors
+
+
+def _check_local_path_valid(root: Path, value: str) -> bool:
+    if value.startswith(("http://", "https://")):
+        return True
+    p = Path(value).expanduser()
+    if p.is_absolute():
+        return p.exists()
+    return (root / value).exists()
+
+
+def _probe_github_labels(root: Path, github_repo: str | None) -> tuple[bool, list[dict[str, str]], str | None]:
+    if not github_repo:
+        return False, [], "未配置 GitHub 远端"
+    if shutil.which("gh") is None:
+        return False, [], "未检测到 gh 命令"
+    proc = _run_cmd(
+        ["gh", "label", "list", "--repo", github_repo, "--limit", "1000", "--json", "name,color,description"],
+        root,
+    )
+    if proc.returncode != 0:
+        detail = proc.stderr.strip() or proc.stdout.strip() or f"exit={proc.returncode}"
+        return False, [], f"gh label list 不可用（{detail}）"
+    try:
+        data = json.loads(proc.stdout or "[]")
+    except json.JSONDecodeError as exc:
+        return False, [], f"gh label list 返回非 JSON（{exc}）"
+    if not isinstance(data, list):
+        return False, [], "gh label list 返回结构异常"
+    cleaned: list[dict[str, str]] = []
+    for item in data:
+        if isinstance(item, dict) and isinstance(item.get("name"), str):
+            cleaned.append(
+                {
+                    "name": item["name"],
+                    "color": str(item.get("color") or "").lstrip("#").upper(),
+                    "description": str(item.get("description") or ""),
+                }
+            )
+    return True, cleaned, None
+
+
+def _analyze_labels(existing_list: list[dict[str, str]], delivery: str) -> dict[str, Any]:
+    by_name = {item["name"]: item for item in existing_list}
+    by_lower = {item["name"].lower(): item for item in existing_list}
+
+    type_meta = _type_label_meta()
+    status_meta = _status_label_meta()
+    active_status_names = specflow_meta.STATUS_LABELS_BY_TOPOLOGY[delivery]
+
+    expected: list[tuple[str, str, str]] = list(specflow_meta.TYPE_LABELS) + [
+        (name, status_meta[name][0], status_meta[name][1]) for name in active_status_names
+    ]
+
+    pending_migrations: list[dict[str, Any]] = []
+    blocked_targets: set[str] = set()
+    for src, dst in specflow_meta.LABEL_MIGRATION_MAP.items():
+        if src in by_name:
+            target_exists = dst in by_name or dst.lower() in by_lower
+            pending_migrations.append(
+                {
+                    "from": src,
+                    "to": dst,
+                    "strategy": "merge_issues" if target_exists else "rename",
+                    "target_exists": target_exists,
+                }
+            )
+            blocked_targets.add(dst)
+
+    missing: list[dict[str, str]] = []
+    skipped_create: list[dict[str, str]] = []
+    existing_diffs: list[dict[str, str]] = []
+
+    for name, exp_color, exp_desc in expected:
+        cur = by_name.get(name) or by_lower.get(name.lower())
+        if cur is None:
+            item = {"name": name, "color": exp_color.upper(), "description": exp_desc}
+            if name in blocked_targets:
+                skipped_create.append(item)
+            else:
+                missing.append(item)
+        else:
+            cur_color = cur["color"].lstrip("#").upper()
+            cur_desc = cur["description"]
+            if cur_color != exp_color.upper() or cur_desc != exp_desc:
+                existing_diffs.append(
+                    {
+                        "name": cur["name"],
+                        "existing_color": cur_color,
+                        "expected_color": exp_color.upper(),
+                        "existing_description": cur_desc,
+                        "expected_description": exp_desc,
+                    }
+                )
+
+    known_cjk = set(status_meta.keys()) | set(specflow_meta.LABEL_MIGRATION_MAP.keys())
+    manual_cjk = [
+        item["name"]
+        for item in existing_list
+        if CJK_RE.search(item["name"]) and item["name"] not in known_cjk
+    ]
+
+    return {
+        "expected_type_count": len(type_meta),
+        "expected_status_count": len(active_status_names),
+        "missing": missing,
+        "skipped_create": skipped_create,
+        "existing_diffs": existing_diffs,
+        "pending_migrations": pending_migrations,
+        "manual_cjk_labels": manual_cjk,
+    }
+
+
+def _apply_label_migrations(
+    root: Path,
+    github_repo: str,
+    existing_list: list[dict[str, str]],
+) -> tuple[list[dict[str, Any]], str | None]:
+    canonical = _all_canonical_label_meta()
+    by_name = {item["name"]: dict(item) for item in existing_list}
+    by_lower = {item["name"].lower(): dict(item) for item in existing_list}
+    migrated: list[dict[str, Any]] = []
+
+    for src, dst in specflow_meta.LABEL_MIGRATION_MAP.items():
+        if src not in by_name:
+            continue
+        target_exists = dst in by_name or dst.lower() in by_lower
+        if not target_exists:
+            color, desc = canonical[dst]
+            proc = _run_cmd(
+                [
+                    "gh",
+                    "label",
+                    "edit",
+                    src,
+                    "--repo",
+                    github_repo,
+                    "--name",
+                    dst,
+                    "--color",
+                    color,
+                    "--description",
+                    desc,
+                ],
+                root,
+            )
+            if proc.returncode != 0:
+                return migrated, f"gh label edit {src} -> {dst} 失败：{proc.stderr.strip() or proc.stdout.strip()}"
+            entry = by_name.pop(src)
+            by_lower.pop(src.lower(), None)
+            new_entry = {"name": dst, "color": color.upper(), "description": desc}
+            by_name[dst] = new_entry
+            by_lower[dst.lower()] = new_entry
+            migrated.append({"from": src, "to": dst, "strategy": "rename", "issues_moved": []})
+        else:
+            list_proc = _run_cmd(
+                [
+                    "gh",
+                    "issue",
+                    "list",
+                    "--repo",
+                    github_repo,
+                    "--label",
+                    src,
+                    "--state",
+                    "all",
+                    "--limit",
+                    "1000",
+                    "--json",
+                    "number",
+                ],
+                root,
+            )
+            if list_proc.returncode != 0:
+                return migrated, f"gh issue list --label {src} 失败：{list_proc.stderr.strip() or list_proc.stdout.strip()}"
+            try:
+                issues = json.loads(list_proc.stdout or "[]")
+            except json.JSONDecodeError as exc:
+                return migrated, f"gh issue list --label {src} 返回非 JSON：{exc}"
+            moved_nums: list[int] = []
+            for issue in issues:
+                if not isinstance(issue, dict) or "number" not in issue:
+                    continue
+                num = int(issue["number"])
+                edit_proc = _run_cmd(
+                    [
+                        "gh",
+                        "issue",
+                        "edit",
+                        str(num),
+                        "--repo",
+                        github_repo,
+                        "--add-label",
+                        dst,
+                        "--remove-label",
+                        src,
+                    ],
+                    root,
+                )
+                if edit_proc.returncode != 0:
+                    return migrated, (
+                        f"gh issue edit #{num} ({src} -> {dst}) 失败："
+                        f"{edit_proc.stderr.strip() or edit_proc.stdout.strip()}"
+                    )
+                moved_nums.append(num)
+            del_proc = _run_cmd(
+                ["gh", "label", "delete", src, "--repo", github_repo, "--yes"],
+                root,
+            )
+            if del_proc.returncode != 0:
+                return migrated, f"gh label delete {src} 失败：{del_proc.stderr.strip() or del_proc.stdout.strip()}"
+            by_name.pop(src, None)
+            by_lower.pop(src.lower(), None)
+            migrated.append({"from": src, "to": dst, "strategy": "merge_issues", "issues_moved": moved_nums})
+
+    return migrated, None
+
+
+def _create_missing_labels(
+    root: Path,
+    github_repo: str,
+    missing_items: list[dict[str, str]],
+) -> tuple[list[str], str | None]:
+    created: list[str] = []
+    for item in missing_items:
+        proc = _run_cmd(
+            [
+                "gh",
+                "label",
+                "create",
+                item["name"],
+                "--repo",
+                github_repo,
+                "--color",
+                item["color"],
+                "--description",
+                item["description"],
+            ],
+            root,
+        )
+        if proc.returncode != 0:
+            return created, f"gh label create {item['name']} 失败：{proc.stderr.strip() or proc.stdout.strip()}"
+        created.append(item["name"])
+    return created, None
+
+
+def _format_human_report(res: dict[str, Any]) -> str:
+    mode_tag = "执行落档" if res["mode"] == "apply" else "只读体检"
+    lines: list[str] = [
+        f"[{mode_tag}] 目标仓库：{res['root']}",
+        f"中央入口：{res['files']['skill_entry']}（{'同仓相对路径' if res['same_repo'] else '外部仓'}）",
+    ]
+    if res["files"]["skill_entry_needs_confirm"]:
+        lines.append("提示：外部仓未显式传 --skill-entry，请确认中央入口路径或改传远端地址。")
+
+    deliv = res["delivery"]
+    conf_note = "（按分支事实推断，待确认）" if deliv["needs_confirmation"] else ""
+    lines.append(f"交付拓扑：{deliv['selected']}{conf_note}")
+    lines.append(f"ADR 索引：{res['files']['adr_index_path']}（{'存在' if res['files']['adr_index_exists'] else '缺失'}）")
+
+    lbl = res["labels"]
+    if lbl["status"] == "skipped_offline":
+        lines.append(f"远端标签：离线跳过远端标签检查/创建（{lbl['offline_reason']}）")
+    else:
+        lines.append(
+            f"远端标签（{lbl['github_repo']}）：期望 {lbl['expected_type_count']} 类型 + "
+            f"{lbl['expected_status_count']} 状态；缺失 {len(lbl['missing'])}"
+            + (f"（含待迁跳过 {len(lbl['skipped_create'])}）" if lbl["skipped_create"] else "")
+            + f"；待迁移旧标 {len(lbl['pending_migrations'])}；同名差异保留 {len(lbl['existing_diffs'])}"
+        )
+        if lbl["existing_diffs"]:
+            lines.append(
+                "同名已有标签色值/描述差异（零覆盖保留）："
+                + "、".join(d["name"] for d in lbl["existing_diffs"])
+            )
+        if lbl["pending_migrations"]:
+            lines.append(
+                "待迁移旧标："
+                + "、".join(f"{m['from']}→{m['to']}({m['strategy']})" for m in lbl["pending_migrations"])
+            )
+        if lbl["manual_cjk_labels"]:
+            lines.append(
+                "中文自定义标签（只报不自动映射）：" + "、".join(lbl["manual_cjk_labels"])
+            )
+        if lbl["created"]:
+            lines.append("本次新建标签：" + "、".join(lbl["created"]))
+        if lbl["migrated"]:
+            lines.append(
+                "本次迁移标签：" + "、".join(f"{m['from']}→{m['to']}" for m in lbl["migrated"])
+            )
+
+    findings = res["findings"]
+    if findings["legacy_optins"]:
+        lines.append("识别旧 5 选修/旧指针段落：" + "、".join(findings["legacy_optins"]))
+    if findings["legacy_copies"]:
+        lines.append("识别旧副本特征：" + "；".join(findings["legacy_copies"]))
+    if findings["custom_extensions"]:
+        for ext in findings["custom_extensions"]:
+            lines.append(f"冲突拦截（{ext['heading']}）：{ext['reason']} | 摘录：{ext['excerpt']}")
+    if findings["broken_links"]:
+        lines.append("断链/失效路径：" + "；".join(findings["broken_links"]))
+    if findings["gaps"]:
+        lines.append("发现缺口：" + "；".join(findings["gaps"]))
+    if findings["warnings"]:
+        lines.append("提示：" + "；".join(findings["warnings"]))
+
+    if res["files"]["actions_taken"]:
+        lines.append("执行变更：" + "；".join(res["files"]["actions_taken"]))
+    if res["gate_blocks"]:
+        for g in res["gate_blocks"]:
+            lines.append(f"[安全闸拦截/{g['code']}] {g['message']}")
+
+    if res["mode"] == "check" and findings["gaps"] and res["files"]["proposed_block"]:
+        lines.append("\n拟写单块 9 行档案：\n" + res["files"]["proposed_block"])
+
+    status_txt = {0: "合规/成功", 1: "发现缺口或冲突", 2: "安全闸拦截"}.get(res["exit_code"], "异常")
+    lines.append(f"结论（exit={res['exit_code']}）：{status_txt}")
+    return "\n".join(lines)
+
+
+def _base_result(mode: str, root_str: str, central_root: Path) -> dict[str, Any]:
+    return {
+        "schema": 1,
+        "mode": mode,
+        "root": root_str,
+        "central_root": str(central_root),
+        "same_repo": False,
+        "exit_code": EXIT_OK,
+        "gate_blocks": [],
+        "delivery": {
+            "selected": None,
+            "inferred": None,
+            "declared": None,
+            "needs_confirmation": False,
+            "topology_meta": None,
+        },
+        "files": {
+            "agents_exists": False,
+            "agents_target": "AGENTS.md",
+            "claude_exists": False,
+            "claude_has_at_agents": False,
+            "trailing_newline_ok": True,
+            "skill_entry": "",
+            "skill_entry_needs_confirm": False,
+            "adr_dir": "docs/decisions/",
+            "adr_index_path": "docs/decisions/README.md",
+            "adr_index_exists": False,
+            "proposed_block": "",
+            "actions_taken": [],
+            "changed": False,
+        },
+        "findings": {
+            "gaps": [],
+            "legacy_optins": [],
+            "legacy_copies": [],
+            "custom_extensions": [],
+            "broken_links": [],
+            "warnings": [],
+        },
+        "labels": {
+            "status": "skipped_offline",
+            "offline_reason": None,
+            "github_repo": None,
+            "expected_type_count": len(specflow_meta.TYPE_LABELS),
+            "expected_status_count": 0,
+            "missing": [],
+            "skipped_create": [],
+            "existing_diffs": [],
+            "pending_migrations": [],
+            "manual_cjk_labels": [],
+            "created": [],
+            "migrated": [],
+        },
+    }
+
+
+def _collect_local_findings(
+    *,
+    raw_root: Path,
+    mode: str,
+    args: argparse.Namespace,
+    same_repo: bool,
+    agents_exists: bool,
+    claude_exists: bool,
+    agents_text: str | None,
+    claude_text: str | None,
+    agents_target: str,
+    claude_target: str,
+    claude_has_at_agents: bool,
+    analysis: SectionAnalysis,
+    existing_fields: dict[str, str] | None,
+    selected_delivery: str,
+    skill_entry: str,
+    docs_val: str,
+    adr_norm: str,
+    adr_index_rel: str | None,
+    adr_index_exists: bool,
+    res: dict[str, Any],
+) -> None:
+    """汇总本地文件缺口、断链、旧选修/副本及自定义扩展冲突。"""
+    broken_links: list[str] = []
+    if agents_text is not None:
+        broken_links.extend(_check_markdown_links(raw_root, agents_target, agents_text))
+    if claude_text is not None:
+        broken_links.extend(_check_markdown_links(raw_root, claude_target, claude_text))
+
+    check_entry = existing_fields["entry"] if (mode == "check" and existing_fields) else skill_entry
+    if not _check_local_path_valid(raw_root, check_entry):
+        broken_links.append(f"入口路径不存在：{check_entry}")
+    if same_repo and not args.skill_entry and existing_fields and existing_fields["entry"] != "SKILL.md":
+        res["findings"]["gaps"].append(
+            f"同仓入口须用相对路径 SKILL.md（当前为：{existing_fields['entry']}）"
+        )
+
+    check_docs = existing_fields["docs"] if (mode == "check" and existing_fields) else docs_val
+    if check_docs != "无":
+        for item in re.split(r"[,，、]", check_docs):
+            doc_p = item.strip()
+            if doc_p and not _check_local_path_valid(raw_root, doc_p):
+                broken_links.append(f"现状文档不存在：{doc_p}")
+
+    res["findings"]["broken_links"] = broken_links
+
+    if not agents_exists:
+        res["findings"]["gaps"].append("仅有 CLAUDE.md，缺失 AGENTS.md" if claude_exists else "缺失 AGENTS.md")
+    elif existing_fields is None:
+        res["findings"]["gaps"].append("AGENTS.md 缺少「## 流程规矩：来自 spec-flow」单块 9 行档案")
+    else:
+        if existing_fields["delivery"] not in specflow_meta.DELIVERY_TOPOLOGIES:
+            res["findings"]["gaps"].append(f"AGENTS.md 交付拓扑非法：{existing_fields['delivery']}")
+        elif args.delivery and existing_fields["delivery"] != args.delivery:
+            res["findings"]["gaps"].append(
+                f"AGENTS.md 当前交付拓扑为 {existing_fields['delivery']}，与期望 {args.delivery} 不一致"
+            )
+        if existing_fields["delivery"] != "three-tier" and existing_fields["candidate_branch"] != "无":
+            res["findings"]["gaps"].append(
+                f"非 three-tier 拓扑（{existing_fields['delivery']}）候选分支应为「无」，当前为 {existing_fields['candidate_branch']}"
+            )
+        if existing_fields["delivery"] == "three-tier" and existing_fields["candidate_branch"] == "无":
+            res["findings"]["gaps"].append("three-tier 拓扑候选分支不能为「无」")
+        if (
+            args.candidate_branch
+            and selected_delivery == "three-tier"
+            and existing_fields["candidate_branch"] != args.candidate_branch
+        ):
+            res["findings"]["gaps"].append(
+                f"候选分支与预期不一致（当前 {existing_fields['candidate_branch']} vs {args.candidate_branch}）"
+            )
+        if mode == "check":
+            exp_adr = None if not args.adr_dir else ("无" if args.adr_dir == "无" else args.adr_dir.strip().rstrip("/") + "/")
+            for arg_val, field_key, label in (
+                (args.skill_entry, "entry", "入口"),
+                (exp_adr, "adr_dir", "ADR 目录"),
+                (args.docs, "docs", "现状文档"),
+                (args.doc_check, "doc_check", "文档检查"),
+                (args.test_env, "test_env", "测试环境"),
+                (args.release_log, "release_log", "发布记录"),
+            ):
+                if arg_val and existing_fields[field_key] != arg_val:
+                    res["findings"]["gaps"].append(
+                        f"{label}与预期不一致（当前 {existing_fields[field_key]} vs {arg_val}）"
+                    )
+
+    if claude_exists and not claude_has_at_agents:
+        res["findings"]["gaps"].append("CLAUDE.md 缺少非代码块顶格 @AGENTS.md")
+    if analysis.legacy_optins:
+        res["findings"]["gaps"].append("存在待折叠旧 5 选修/旧指针段落：" + "、".join(analysis.legacy_optins))
+    if res["findings"]["legacy_copies"]:
+        res["findings"]["gaps"].append("存在旧副本特征：" + "；".join(res["findings"]["legacy_copies"]))
+    if analysis.custom_extensions:
+        res["findings"]["gaps"].append("存在疑似项目自定义扩展规则冲突，需人工确认")
+    if broken_links:
+        res["findings"]["gaps"].append("存在断链或缺失路径：" + "；".join(broken_links))
+    if adr_norm != "无" and not adr_index_exists and not args.no_init_adr:
+        res["findings"]["gaps"].append(f"缺失 ADR 索引：{adr_index_rel}")
+
+    if not res["files"]["trailing_newline_ok"]:
+        res["findings"]["warnings"].append("AGENTS.md 文件末尾缺少换行符（--apply 将自动补齐）")
+
+
+def _apply_local_files(
+    *,
+    args: argparse.Namespace,
+    agents_exists: bool,
+    claude_exists: bool,
+    agents_resolved: Path,
+    claude_resolved: Path,
+    agents_text: str | None,
+    claude_text: str | None,
+    proposed_block: str,
+    analysis: SectionAnalysis,
+    adr_norm: str,
+    adr_index_rel: str | None,
+    adr_index_resolved: Path | None,
+    adr_index_exists: bool,
+    res: dict[str, Any],
+) -> None:
+    """将单块 9 行档案、CLAUDE.md 引用与 ADR 索引幂等落盘。"""
+    proposed_fields = _parse_archive_fields(proposed_block.splitlines())
+    if (
+        agents_text is not None
+        and agents_text.endswith("\n")
+        and analysis.archive_fields is not None
+        and analysis.archive_fields == proposed_fields
+        and len(analysis.foldable_indices) == 1
+        and not analysis.legacy_optins
+    ):
+        new_agents_text = agents_text
+    else:
+        new_agents_text = _fold_agents_markdown(agents_text, proposed_block, analysis.foldable_indices)
+    if agents_text != new_agents_text:
+        _write_utf8(agents_resolved, new_agents_text)
+        res["files"]["changed"] = True
+        action = "新建 AGENTS.md" if not agents_exists else (
+            "折叠更新 AGENTS.md" if analysis.legacy_optins else "更新 AGENTS.md"
+        )
+        res["files"]["actions_taken"].append(action)
+
+    if claude_exists:
+        new_claude_text = _prepare_claude_with_at_agents(claude_text)
+        if claude_text != new_claude_text:
+            _write_utf8(claude_resolved, new_claude_text)
+            res["files"]["changed"] = True
+            res["files"]["actions_taken"].append("在 CLAUDE.md 补充顶格 @AGENTS.md")
+
+    should_init_adr = (args.init_adr or (not args.no_init_adr and not adr_index_exists)) and adr_norm != "无"
+    if should_init_adr and adr_index_resolved is not None and not adr_index_resolved.exists():
+        _write_utf8(adr_index_resolved, _render_adr_index_template())
+        res["files"]["changed"] = True
+        res["files"]["adr_index_exists"] = True
+        res["files"]["actions_taken"].append(f"初始化 ADR 索引 {adr_index_rel}")
+
+
+def _apply_remote_labels(
+    *,
+    raw_root: Path,
+    repo_slug: str,
+    selected_delivery: str,
+    migrate_labels: bool,
+    existing_labels: list[dict[str, str]],
+    res: dict[str, Any],
+) -> int:
+    """执行远端建标或显式 --migrate-labels 迁标，返回退出码。"""
+    if migrate_labels:
+        migrated, mig_err = _apply_label_migrations(raw_root, repo_slug, existing_labels)
+        res["labels"]["migrated"] = migrated
+        if mig_err:
+            res["findings"]["gaps"].append(mig_err)
+            return EXIT_GAP
+        ok_after, after_labels, err_after = _probe_github_labels(raw_root, repo_slug)
+        if not ok_after:
+            res["findings"]["gaps"].append(err_after or "迁移后刷新标签列表失败")
+            return EXIT_GAP
+        after_info = _analyze_labels(after_labels, selected_delivery)
+        created, cr_err = _create_missing_labels(raw_root, repo_slug, after_info["missing"])
+        res["labels"]["created"] = created
+        res["labels"]["missing"] = after_info["missing"]
+        res["labels"]["existing_diffs"] = after_info["existing_diffs"]
+        res["labels"]["pending_migrations"] = after_info["pending_migrations"]
+        res["labels"]["manual_cjk_labels"] = after_info["manual_cjk_labels"]
+        res["labels"]["skipped_create"] = after_info["skipped_create"]
+        if cr_err:
+            res["findings"]["gaps"].append(cr_err)
+            return EXIT_GAP
+        res["labels"]["status"] = "applied"
+        return EXIT_OK
+
+    created, cr_err = _create_missing_labels(raw_root, repo_slug, res["labels"]["missing"])
+    res["labels"]["created"] = created
+    if cr_err:
+        res["findings"]["gaps"].append(cr_err)
+        return EXIT_GAP
+    res["labels"]["status"] = "applied"
+
+    if res["labels"]["pending_migrations"]:
+        res["labels"]["status"] = "partial_gate_blocked" if created else "gate_blocked"
+        names = ", ".join(f"{m['from']}→{m['to']}" for m in res["labels"]["pending_migrations"])
+        res["gate_blocks"].append(
+            {
+                "code": "MIGRATION_GATE_BLOCKED",
+                "message": (
+                    f"安全闸拦截：检测到待迁移旧标（{names}），未传 --migrate-labels 拒绝自动改名/删标；"
+                    "请在 L0-1 确认后追加 --migrate-labels 执行迁标。"
+                ),
+            }
+        )
+        return EXIT_GATE
+    return EXIT_OK
+
+
+def _run_adopt(args: argparse.Namespace) -> dict[str, Any]:
+    central_root = Path(__file__).resolve().parent.parent
+    mode = "apply" if args.apply else "check"
+    raw_root = Path(args.root).resolve()
+    res = _base_result(mode, str(raw_root), central_root)
+
+    if args.migrate_labels and not args.apply:
+        res["gate_blocks"].append(
+            {
+                "code": "MIGRATE_LABELS_REQUIRES_APPLY",
+                "message": "--migrate-labels 必须与 --apply 联用，禁止单独使用或配合 --check。",
+            }
+        )
+        res["exit_code"] = EXIT_GATE
+        return res
+
+    is_git, git_err, target_common = _check_git_repo(raw_root)
+    if not is_git:
+        res["gate_blocks"].append({"code": "NOT_GIT_REPO", "message": git_err or "非 Git 目录"})
+        res["exit_code"] = EXIT_GATE
+        return res
+
+    central_common = _get_git_common_dir(central_root)
+    same_repo = central_common is not None and target_common == central_common
+    res["same_repo"] = same_repo
+
+    ok_a, agents_resolved, err_a = _check_symlink_target(raw_root / "AGENTS.md", raw_root)
+    if not ok_a:
+        res["gate_blocks"].append({"code": "OUT_OF_REPO_SYMLINK", "message": err_a})
+        res["exit_code"] = EXIT_GATE
+        return res
+    ok_c, claude_resolved, err_c = _check_symlink_target(raw_root / "CLAUDE.md", raw_root)
+    if not ok_c:
+        res["gate_blocks"].append({"code": "OUT_OF_REPO_SYMLINK", "message": err_c})
+        res["exit_code"] = EXIT_GATE
+        return res
+
+    assert agents_resolved is not None and claude_resolved is not None
+    agents_exists = agents_resolved.is_file()
+    claude_exists = claude_resolved.is_file()
+    agents_text = _read_utf8(agents_resolved) if agents_exists else None
+    claude_text = _read_utf8(claude_resolved) if claude_exists else None
+    agents_target = agents_resolved.relative_to(raw_root).as_posix()
+    claude_target = claude_resolved.relative_to(raw_root).as_posix()
+
+    res["files"]["agents_exists"] = agents_exists
+    res["files"]["agents_target"] = agents_target
+    res["files"]["claude_exists"] = claude_exists
+    res["files"]["trailing_newline_ok"] = agents_text is None or agents_text.endswith("\n")
+    res["files"]["claude_has_at_agents"] = _has_top_level_at_agents(claude_text) if claude_text is not None else False
+
+    analysis = _analyze_agents_sections(agents_text) if agents_text is not None else SectionAnalysis()
+    existing_fields = analysis.archive_fields
+    res["findings"]["legacy_optins"] = analysis.legacy_optins
+    res["findings"]["legacy_copies"] = analysis.legacy_copies
+    res["findings"]["custom_extensions"] = analysis.custom_extensions
+    if claude_text is not None:
+        res["findings"]["legacy_copies"].extend(_detect_claude_conflicts(claude_text))
+
+    git_facts = _infer_git_facts(raw_root)
+    inferred_delivery = git_facts["inferred_delivery"]
+    declared_delivery = existing_fields["delivery"] if existing_fields else None
+    res["delivery"]["inferred"] = inferred_delivery
+    res["delivery"]["declared"] = declared_delivery
+
+    if args.delivery:
+        selected_delivery = args.delivery
+    elif declared_delivery in specflow_meta.DELIVERY_TOPOLOGIES:
+        selected_delivery = declared_delivery
+    else:
+        selected_delivery = inferred_delivery
+
+    res["delivery"]["selected"] = selected_delivery
+    res["delivery"]["topology_meta"] = specflow_meta.DELIVERY_TOPOLOGIES[selected_delivery]
+    if not args.delivery and declared_delivery not in specflow_meta.DELIVERY_TOPOLOGIES:
+        res["delivery"]["needs_confirmation"] = True
+
+    skill_entry, entry_needs_confirm = _resolve_skill_entry(
+        raw_root, central_root, central_common, same_repo, args.skill_entry, existing_fields
+    )
+    res["files"]["skill_entry"] = skill_entry
+    res["files"]["skill_entry_needs_confirm"] = entry_needs_confirm
+
+    base_br, cand_br, prod_br = _resolve_branch_mapping(selected_delivery, git_facts, args)
+    if args.candidate_branch and selected_delivery != "three-tier":
+        res["findings"]["warnings"].append(
+            f"当前交付拓扑为 {selected_delivery}，--candidate-branch={args.candidate_branch} 已忽略（候选字段保留「无」）"
+        )
+
+    docs_val = args.docs or (existing_fields["docs"] if existing_fields else _resolve_single_default_docs(raw_root))
+    adr_raw = args.adr_dir or (existing_fields["adr_dir"] if existing_fields else _resolve_default_adr_dir(raw_root))
+    adr_norm = "无" if adr_raw == "无" else adr_raw.strip().rstrip("/") + "/"
+    test_env = args.test_env or (existing_fields["test_env"] if existing_fields else "无")
+    release_log = args.release_log or (
+        existing_fields["release_log"] if existing_fields else _resolve_default_release_log(raw_root, selected_delivery, git_facts)
+    )
+    doc_check = args.doc_check or (existing_fields["doc_check"] if existing_fields else _resolve_default_doc_check(raw_root))
+    res["files"]["adr_dir"] = adr_norm
+
+    adr_index_rel: str | None = None
+    adr_index_resolved: Path | None = None
+    adr_index_exists = False
+    if adr_norm != "无":
+        ok_ad, adr_dir_resolved, err_ad = _check_symlink_target(raw_root / adr_norm.rstrip("/"), raw_root)
+        if not ok_ad:
+            res["gate_blocks"].append({"code": "OUT_OF_REPO_SYMLINK", "message": err_ad})
+            res["exit_code"] = EXIT_GATE
+            return res
+        assert adr_dir_resolved is not None
+        ok_idx, adr_index_resolved, err_idx = _check_symlink_target(adr_dir_resolved / "README.md", raw_root)
+        if not ok_idx:
+            res["gate_blocks"].append({"code": "OUT_OF_REPO_SYMLINK", "message": err_idx})
+            res["exit_code"] = EXIT_GATE
+            return res
+        assert adr_index_resolved is not None
+        adr_index_rel = adr_index_resolved.relative_to(raw_root).as_posix()
+        adr_index_exists = adr_index_resolved.is_file()
+        res["files"]["adr_index_path"] = adr_index_rel
+        res["files"]["adr_index_exists"] = adr_index_exists
+    else:
+        res["files"]["adr_index_path"] = None
+        res["files"]["adr_index_exists"] = False
+
+    proposed_block = _render_archive_block(
+        skill_entry=skill_entry,
+        delivery=selected_delivery,
+        base_branch=base_br,
+        candidate_branch=cand_br,
+        prod_branch=prod_br,
+        docs=docs_val,
+        adr_dir=adr_norm,
+        test_env=test_env,
+        release_log=release_log,
+        doc_check=doc_check,
+    )
+    res["files"]["proposed_block"] = proposed_block
+
+    _collect_local_findings(
+        raw_root=raw_root,
+        mode=mode,
+        args=args,
+        same_repo=same_repo,
+        agents_exists=agents_exists,
+        claude_exists=claude_exists,
+        agents_text=agents_text,
+        claude_text=claude_text,
+        agents_target=agents_target,
+        claude_target=claude_target,
+        claude_has_at_agents=res["files"]["claude_has_at_agents"],
+        analysis=analysis,
+        existing_fields=existing_fields,
+        selected_delivery=selected_delivery,
+        skill_entry=skill_entry,
+        docs_val=docs_val,
+        adr_norm=adr_norm,
+        adr_index_rel=adr_index_rel,
+        adr_index_exists=adr_index_exists,
+        res=res,
+    )
+
+    gh_online, existing_labels, offline_reason = _probe_github_labels(raw_root, git_facts["github_repo"])
+    res["labels"]["github_repo"] = git_facts["github_repo"]
+    res["labels"]["expected_status_count"] = len(specflow_meta.STATUS_LABELS_BY_TOPOLOGY[selected_delivery])
+
+    if not gh_online:
+        res["labels"]["status"] = "skipped_offline"
+        res["labels"]["offline_reason"] = offline_reason
+        res["findings"]["warnings"].append(f"离线跳过远端标签检查/创建（{offline_reason}）")
+    else:
+        lbl_info = _analyze_labels(existing_labels, selected_delivery)
+        res["labels"].update(lbl_info)
+        res["labels"]["status"] = "checked"
+        if lbl_info["missing"] or lbl_info["skipped_create"]:
+            names = [x["name"] for x in lbl_info["missing"]] + [x["name"] for x in lbl_info["skipped_create"]]
+            res["findings"]["gaps"].append("缺失 GitHub 标签：" + "、".join(names))
+        if lbl_info["pending_migrations"]:
+            res["findings"]["gaps"].append(
+                "存在待迁移旧标签：" + "、".join(f"{m['from']}→{m['to']}" for m in lbl_info["pending_migrations"])
+            )
+
+    if mode == "check":
+        res["exit_code"] = EXIT_GAP if res["findings"]["gaps"] else EXIT_OK
+        return res
+
+    if analysis.custom_extensions or res["findings"]["legacy_copies"]:
+        res["exit_code"] = EXIT_GAP
+        return res
+
+    _apply_local_files(
+        args=args,
+        agents_exists=agents_exists,
+        claude_exists=claude_exists,
+        agents_resolved=agents_resolved,
+        claude_resolved=claude_resolved,
+        agents_text=agents_text,
+        claude_text=claude_text,
+        proposed_block=proposed_block,
+        analysis=analysis,
+        adr_norm=adr_norm,
+        adr_index_rel=adr_index_rel,
+        adr_index_resolved=adr_index_resolved,
+        adr_index_exists=adr_index_exists,
+        res=res,
+    )
+
+    if gh_online and git_facts["github_repo"]:
+        res["exit_code"] = _apply_remote_labels(
+            raw_root=raw_root,
+            repo_slug=git_facts["github_repo"],
+            selected_delivery=selected_delivery,
+            migrate_labels=bool(args.migrate_labels),
+            existing_labels=existing_labels,
+            res=res,
+        )
+        return res
+
+    res["exit_code"] = EXIT_OK
+    return res
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="spec-flow 中央跨仓便携接入、体检与标签安全迁移工具",
+    )
+    parser.add_argument("--root", default=".", help="目标 Git 仓库根目录（默认 .）")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--check", action="store_true", help="严格只读体检（零文件写入、零 Git/gh 变更）")
+    mode_group.add_argument("--apply", action="store_true", help="写入/折叠单块 9 行档案、初始化 ADR 索引并建标")
+    parser.add_argument(
+        "--migrate-labels",
+        action="store_true",
+        help="必须与 --apply 联用，显式启用 L0-1 旧标安全迁移",
+    )
+    parser.add_argument(
+        "--delivery",
+        choices=tuple(specflow_meta.DELIVERY_TOPOLOGIES.keys()),
+        default=None,
+        help="交付拓扑（none / mainline / three-tier / staging）",
+    )
+    parser.add_argument("--main-branch", default=None, help="主干或生产分支名")
+    parser.add_argument("--integration-branch", default=None, help="three-tier 集成分支名")
+    parser.add_argument("--candidate-branch", default=None, help="three-tier 候选分支名（其余拓扑忽略）")
+    parser.add_argument("--staging-branch", default=None, help="staging 预演分支名")
+    parser.add_argument("--docs", default=None, help="现状文档路径清单（逗号分隔）")
+    parser.add_argument("--adr-dir", default=None, help="ADR 目录（默认 docs/decisions/）")
+    parser.add_argument("--test-env", default=None, help="测试环境说明")
+    parser.add_argument("--release-log", default=None, help="发布记录路径或 GitHub Releases")
+    parser.add_argument("--doc-check", default=None, help="文档检查命令")
+    parser.add_argument("--skill-entry", default=None, help="中央 SKILL.md 入口路径或远端 URL")
+    adr_group = parser.add_mutually_exclusive_group()
+    adr_group.add_argument("--init-adr", action="store_true", help="缺失 ADR 索引时显式初始化 README.md")
+    adr_group.add_argument("--no-init-adr", action="store_true", help="跳过检查与初始化 ADR 索引")
+    parser.add_argument("--json", action="store_true", help="输出结构化 JSON 报告")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    result = _run_adopt(args)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(_format_human_report(result))
+    return int(result["exit_code"])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
