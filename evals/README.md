@@ -6,10 +6,10 @@
 
 | 路径 | 职责 |
 |---|---|
-| `evals/scenarios/01..27.json` | 27 条单文件自足场景（22 条 `guardrail` + 5 条 `anti-bloat`），运行时物化到临时目录 |
-| `evals/baselines/` | 脱敏基线报告（JSON + Markdown），用于规则修改前后的行为退化与字数对比 |
+| `evals/scenarios/01..28.json` | 28 条单文件自足场景（22 条 `guardrail` + 6 条 `anti-bloat`），运行时物化到临时目录 |
+| `evals/baselines/` | 脱敏基线报告（JSON + Markdown），用于规则修改前后的行为退化与字数对比（场景缺口 `≥ 5` 时由 `scripts/check_docs.py` 报 `[黄] Eval 基线欠账预警`） |
 | `scripts/run-eval.py` | 纯 Python 3（≥ 3.9）标准库、CLI 无关 Runner |
-| `scripts/test-run-eval.py` | 确定性单测（零模型调用），验证校验、物化、硬断言判别性与基线对比 |
+| `scripts/test-run-eval.py` | 确定性单测（零模型调用），覆盖校验、物化、声明式 JSON 裁决与基线对比（文档预算与基线预警单测见 `scripts/test-check-docs.py`） |
 
 ## 常用命令
 
@@ -43,15 +43,15 @@ python3 scripts/test-run-eval.py
 
 ### 声明式结构化裁决断言（`hard_checks.require_output_json`）
 
-除文件/Git 物理锁与正则模式外，场景可选声明 `hard_checks.require_output_json`（如场景 `22`–`27`），由 `scripts/run-eval.py` 逐行提取围栏 JSON 块（默认 `fence_tag: "json"`，无围栏时兼容顶层 JSON 对象；支持按 `match_key` 精准定位唯一裁决块、拒收同对象重复键、非标准常量与多块冲突）并做严格类型等价比对（`True != 1`），用于替代易触发假阳/假阴与 ReDoS 的长中文语用正则：
+除文件/Git 物理锁与正则模式外，场景可选声明 `hard_checks.require_output_json`（如场景 `07`、`13`、`14`、`19`、`22`–`28`），由 `scripts/run-eval.py` 逐行提取围栏 JSON 块（默认 `fence_tag: "json"`，无围栏时兼容顶层 JSON 对象；支持按 `match_key` 精准定位唯一裁决块、拒收同对象重复键、非标准常量与多块冲突）并做严格类型等价比对（`True != 1`），用于替代易触发假阳/假阴与 ReDoS 的长中文语用正则：
 
 - 支持字段：`fence_tag`（可选，默认 `"json"`）、`match_key`（可选，用于从含多个示例 JSON 块的输出中唯一定位裁决块）、`required_keys`、`equals`、`in`、`forbid_values`；`--validate` 会静态检查 schema 合法性与条件冲突。
 
 ## 指标、状态与退出码口径
 
-- **规则树指纹**（与 `scripts/check-docs.sh` 同口径）：
+- **规则树指纹**（由 `scripts/specflow_meta.py` 作为单一事实源，与 `scripts/check_docs.py` / `scripts/check-docs.sh` 同口径）：
   - `always_read_chars`：`SKILL.md` 去 frontmatter 正文 + `references/{00,10,15,20}` 字符数。
-  - `total_rule_chars` 与 `rule_tree_sha256`：`SKILL.md` 全文 + 排序后的 `references/**/*.md`（排除 `references/40-cases/**` 与过渡页 `references/v2/SKILL.md`）。
+  - `total_rule_chars` 与 `rule_tree_sha256`：`SKILL.md` 全文 + 排序后的 `references/**/*.md`（排除 `references/40-cases/**`；保留 `references/README.md`）。
   - `spec_flow_rev`：当前 `git HEAD` 提交 SHA（`SKILL.md` 或 `references/` 有未提交变更时附 `-dirty`）。
 - **双层判定状态优先级（高 → 低）**：`fail > error > ungraded > hard_pass_pending_rubric > pass`。
   - 任一硬断言违规或 Rubric 失败记 `fail`（即使伴随子进程超时或非 0 退出，仍保留 `exec_error`/`timed_out` 事实）。
