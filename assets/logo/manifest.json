@@ -3,10 +3,10 @@
   "selected_variant": "open-passage",
   "supersedes": {
     "variant": "A-pure-red-fold",
-    "spec": "../../docs/specs/2026-10-21-red-fold-logo.md"
+    "spec": "../../docs/specs/archive/2026-10-21-red-fold-logo.md"
   },
   "source": {
-    "path": "../../docs/specs/assets/2026-10-21-open-passage-logo.svg",
+    "path": "../../docs/specs/archive/assets/2026-10-21-open-passage-logo.svg",
     "sha256": "496b1581895bd35021c1c79bbb2275b5ca403de27f865a6d01221e5723ffe261",
     "role": "approved_vector"
   },
@@ -23,7 +23,7 @@
       160,
       160
     ],
-    "spec": "../../docs/specs/2026-10-21-open-passage-logo.md"
+    "spec": "../../docs/specs/archive/2026-10-21-open-passage-logo.md"
   },
   "appearance": {
     "fill": "#E5232E",
@@ -77,7 +77,7 @@
   "history": [
     {
       "variant": "A-pure-red-fold",
-      "spec": "../../docs/specs/2026-10-21-red-fold-logo.md",
+      "spec": "../../docs/specs/archive/2026-10-21-red-fold-logo.md",
       "note": "Replaced by open-passage on 2026-10-21; old source and vectorization details remain in git history and the old spec."
     }
   ],

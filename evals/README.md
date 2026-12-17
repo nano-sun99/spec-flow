@@ -1,6 +1,6 @@
 # spec-flow 行为级 Eval 回归套件
 
-本目录是 `spec-flow` 行为级回归评测的唯一现状文档与夹具落点（设计规格见 [2026-11-26-behavioral-eval-harness.md](../docs/specs/2026-11-26-behavioral-eval-harness.md)）。本文件只记录 Eval 用法、指标口径与 A/B 对比流程，不复述 `SKILL.md` 或 `references/` 规则正文。
+本目录是 `spec-flow` 行为级回归评测的唯一现状文档与夹具落点（设计规格见 [2026-11-26-behavioral-eval-harness.md](../docs/specs/archive/2026-11-26-behavioral-eval-harness.md)）。本文件只记录 Eval 用法、指标口径与 A/B 对比流程，不复述 `SKILL.md` 或 `references/` 规则正文。
 
 ## 目录结构
 
