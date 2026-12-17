@@ -15,6 +15,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -291,22 +292,85 @@ class SectionBlock:
     lines: list[str]
 
 
-def _advance_html_comment(line: str, in_comment: bool) -> bool:
+def _scan_html_comments(line: str, in_comment: bool) -> tuple[str, bool]:
+    """剥离单行内 HTML 注释并跟踪跨行注释状态；非注释态下忽略成对反引号行内代码中的 `<!--`。"""
+    out: list[str] = []
     pos = 0
-    while pos < len(line):
+    n = len(line)
+    while pos < n:
         if in_comment:
             end = line.find("-->", pos)
             if end == -1:
-                return True
+                return "".join(out), True
             in_comment = False
             pos = end + 3
-        else:
-            start = line.find("<!--", pos)
-            if start == -1:
-                return False
+            continue
+
+        ch = line[pos]
+        if ch == "`":
+            k = 0
+            while pos + k < n and line[pos + k] == "`":
+                k += 1
+            j = pos + k
+            close_end = -1
+            while j < n:
+                if line[j] == "`":
+                    m = 0
+                    while j + m < n and line[j + m] == "`":
+                        m += 1
+                    if m == k:
+                        close_end = j + m
+                        break
+                    j += m
+                else:
+                    j += 1
+            if close_end != -1:
+                out.append(line[pos:close_end])
+                pos = close_end
+            else:
+                out.append(line[pos : pos + k])
+                pos += k
+            continue
+
+        if line.startswith("<!--", pos):
             in_comment = True
-            pos = start + 4
-    return in_comment
+            pos += 4
+            continue
+
+        out.append(ch)
+        pos += 1
+    return "".join(out), in_comment
+
+
+def _advance_html_comment(line: str, in_comment: bool) -> bool:
+    return _scan_html_comments(line, in_comment)[1]
+
+
+def _unfenced_non_comment_lines(text: str) -> list[str]:
+    """提取非围栏且剥离跨行/行内 HTML 注释后的可见行。"""
+    out: list[str] = []
+    fence: tuple[str, int] | None = None
+    in_html_comment = False
+    for line in text.splitlines():
+        if in_html_comment:
+            visible, in_html_comment = _scan_html_comments(line, True)
+            if visible.strip():
+                out.append(visible)
+            continue
+        st = line.lstrip()
+        if fence:
+            f_char, f_len = fence
+            if re.match(rf"^{re.escape(f_char)}{{{f_len},}}\s*$", st):
+                fence = None
+            continue
+        m_open = FENCE_OPEN_RE.match(st)
+        if m_open:
+            token = m_open.group(1)
+            fence = (token[0], len(token))
+            continue
+        visible, in_html_comment = _scan_html_comments(line, False)
+        out.append(visible)
+    return out
 
 
 def _parse_document_sections(text: str) -> list[SectionBlock]:
@@ -363,17 +427,11 @@ def _parse_document_sections(text: str) -> list[SectionBlock]:
 
 
 def _validate_archive_fields(fields: dict[str, str]) -> bool:
-    delivery = fields["delivery"]
-    if delivery not in specflow_meta.DELIVERY_TOPOLOGIES:
+    if fields["delivery"] not in specflow_meta.DELIVERY_TOPOLOGIES:
         return False
     if not _is_safe_entry_token(fields["entry"]):
         return False
     if not all(_is_safe_branch_token(fields[k]) for k in ("base_branch", "candidate_branch", "prod_branch")):
-        return False
-    if delivery != "none":
-        if _strip_origin_prefix(fields["base_branch"]) == "无" or fields["prod_branch"] == "无":
-            return False
-    if delivery == "three-tier" and fields["candidate_branch"] == "无":
         return False
     if not (_is_safe_loc_value(fields["docs"]) and _is_safe_loc_value(fields["adr_dir"]) and _is_safe_loc_value(fields["release_log"])):
         return False
@@ -448,11 +506,11 @@ _CANONICAL_POINTER_LEAD_RE = re.compile(
 )
 
 _OPTIN_TARGET_CORE_RE = (
-    r"(?:(?:https?://[^\s()`]+/)?(?:\.\./)*"
+    r"(?:(?:https?://[A-Za-z0-9_./?&=%~:-]+/)?(?:\.\./)*"
     r"(?:references/[A-Za-z0-9_./-]+"
     r"|(?:15-records|release-discipline|30-playbooks/[A-Za-z0-9_.-]+|25-standards/[A-Za-z0-9_.-]+)\.md))"
 )
-_OPTIN_TARGET_BACKTICK_RE = rf"`(?:https?://[^\s()`]+/)?(?:\.\./)*(?:references/[A-Za-z0-9_./-]+|(?:15-records|release-discipline|30-playbooks/[A-Za-z0-9_.-]+|25-standards/[A-Za-z0-9_.-]+)\.md){_SAFE_ANCHOR_OPT_RE}`"
+_OPTIN_TARGET_BACKTICK_RE = rf"`(?:https?://[A-Za-z0-9_./?&=%~:-]+/)?(?:\.\./)*(?:references/[A-Za-z0-9_./-]+|(?:15-records|release-discipline|30-playbooks/[A-Za-z0-9_.-]+|25-standards/[A-Za-z0-9_.-]+)\.md){_SAFE_ANCHOR_OPT_RE}`"
 _OPTIN_TARGET_PLAIN_RE = rf"{_OPTIN_TARGET_CORE_RE}{_SAFE_ANCHOR_OPT_RE}"
 _OPTIN_TARGET_LINK_RE = rf"\[(?:[A-Za-z0-9_./~*-]+|唯一正文|正文|规范)\]\({_OPTIN_TARGET_CORE_RE}{_SAFE_ANCHOR_OPT_RE}\)"
 
@@ -490,8 +548,19 @@ _SAFE_STRICT_PATH_RE = re.compile(
     rf"(?:[A-Za-z0-9_.*~-]+/[A-Za-z0-9_./~*-]*|[A-Za-z0-9_./~-]*[*~][A-Za-z0-9_./~*-]*|[A-Za-z0-9_.-]*[A-Za-z0-9_-]\.[A-Za-z0-9_*-]+)"
     rf"{_SAFE_ANCHOR_OPT_RE}$"
 )
-_SAFE_ENV_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.-]{1,24}$")
-_SAFE_CMD_RE = re.compile(r"^[A-Za-z0-9_./ =,-]+$")
+_SAFE_ENV_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
+_SAFE_CMD_SCRIPT_RE = re.compile(r"^[A-Za-z0-9_./-]+$")
+_CMD_ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=[^\s]*$")
+_SAFE_CMD_EXECUTABLES: frozenset[str] = frozenset(
+    {
+        "bash", "sh", "zsh", "python", "python3", "py", "pytest", "unittest",
+        "uv", "poetry", "pdm", "pipenv", "ruff", "mypy", "flake8", "black", "isort",
+        "npm", "npx", "pnpm", "yarn", "bun", "node", "deno", "make", "just",
+        "cargo", "go", "mvn", "gradle", "bundle", "rake", "ruby", "php",
+        "composer", "dotnet", "eslint", "prettier", "tsc",
+        "markdownlint", "markdownlint-cli2", "lychee", "htmltest", "tox", "nox",
+    }
+)
 _SAFE_MD_LABEL_RE = re.compile(r"^[A-Za-z0-9_./~*-]+$")
 _NEUTRAL_MD_LABELS: frozenset[str] = frozenset(
     {
@@ -534,7 +603,7 @@ _NEUTRAL_LOC_LITERALS: frozenset[str] = frozenset(
     }
 )
 _NEUTRAL_ENV_LITERALS: frozenset[str] = frozenset(
-    {"无", "测试", "测试环境", "预发", "本地", "开发环境", "正式环境", "生产环境"}
+    {"无", "测试", "测试环境", "预发", "预发环境", "本地", "开发环境", "正式环境", "生产环境", "线上环境"}
 )
 _TOPOLOGY_OPTIN_LITERALS: frozenset[str] = frozenset(
     {"none", "mainline", "three-tier", "staging", "无发布", "单主线", "三层", "三层发布", "无"}
@@ -571,7 +640,7 @@ _OPTIN_HEADING_BROAD_RE = re.compile(
 def _normalize_heading_text(heading: str) -> str:
     s = heading.replace(":", "：").replace("(", "（").replace(")", "）")
     s = re.sub(r"\s+", " ", s).strip()
-    s = re.sub(r"：\s+", "：", s)
+    s = re.sub(r"\s*：\s*", "：", s)
     s = re.sub(r"\s+（", "（", s)
     return s
 
@@ -689,7 +758,7 @@ def _is_safe_loc_value(val: str) -> bool:
 
 def _is_safe_env_value(val: str) -> bool:
     raw = val.strip()
-    if not raw or len(raw) > 40:
+    if not raw or len(raw) > 64:
         return False
     ok, stripped = _check_and_strip_md_links(raw)
     if not ok:
@@ -705,6 +774,126 @@ def _is_safe_env_value(val: str) -> bool:
     return True
 
 
+def _split_and_outside_quotes(cmd: str) -> list[str] | None:
+    """按引号外 && 拆分命令，禁止孤立 & 与空子命令。"""
+    subs: list[str] = []
+    start = 0
+    quote: str | None = None
+    i = 0
+    n = len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if quote is not None:
+            if quote == "'" and ch == "'":
+                quote = None
+            elif quote == '"':
+                if ch == "\\" and i + 1 < n and cmd[i + 1] in ('"', "\\", "$", "`"):
+                    i += 2
+                    continue
+                if ch == '"':
+                    quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch == "&":
+            if i + 1 < n and cmd[i + 1] == "&":
+                sub = cmd[start:i].strip()
+                if not sub:
+                    return None
+                subs.append(sub)
+                i += 2
+                start = i
+                continue
+            return None
+        i += 1
+    if quote is not None:
+        return None
+    tail = cmd[start:].strip()
+    if not tail:
+        return None
+    subs.append(tail)
+    return subs
+
+
+def _parse_safe_subcmd(sub: str) -> list[str] | None:
+    """POSIX 引号感知拆解子命令，强制括号仅允许紧跟 -c/-e/--eval 的带引号参数内。"""
+    tokens: list[str] = []
+    cur: list[str] = []
+    in_tok = False
+    tok_quoted = False
+    tok_has_parens = False
+    quote: str | None = None
+    i = 0
+    n = len(sub)
+
+    while i < n:
+        ch = sub[i]
+        if quote is not None:
+            if quote == "'":
+                if ch == "'":
+                    quote = None
+                else:
+                    if ch in ("(", ")"):
+                        tok_has_parens = True
+                    cur.append(ch)
+            else:
+                if ch == "\\" and i + 1 < n and sub[i + 1] in ('"', "\\", "$", "`"):
+                    cur.append(sub[i + 1])
+                    i += 2
+                    continue
+                if ch == '"':
+                    quote = None
+                else:
+                    if ch in ("(", ")"):
+                        tok_has_parens = True
+                    cur.append(ch)
+            i += 1
+            continue
+
+        if ch in ("(", ")"):
+            return None
+        if ch.isspace():
+            if in_tok:
+                if tok_has_parens and not (tok_quoted and tokens and tokens[-1] in ("-c", "-e", "--eval")):
+                    return None
+                tokens.append("".join(cur))
+                cur = []
+                in_tok = False
+                tok_quoted = False
+                tok_has_parens = False
+            i += 1
+            continue
+        in_tok = True
+        if ch in ("'", '"'):
+            quote = ch
+            tok_quoted = True
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            nxt = sub[i + 1]
+            if nxt in ("(", ")"):
+                return None
+            cur.append(nxt)
+            i += 2
+            continue
+        cur.append(ch)
+        i += 1
+
+    if quote is not None:
+        return None
+    if in_tok:
+        if tok_has_parens and not (tok_quoted and tokens and tokens[-1] in ("-c", "-e", "--eval")):
+            return None
+        tokens.append("".join(cur))
+    return tokens if tokens else None
+
+
 def _is_safe_cmd_value(val: str) -> bool:
     raw = val.strip()
     if not raw or _has_html_comment(raw):
@@ -712,13 +901,42 @@ def _is_safe_cmd_value(val: str) -> bool:
     s = _strip_outer_backticks(raw)
     if s == "无":
         return True
-    if not s or len(s) > 80 or CJK_RE.search(s):
+    if not s or len(s) > 120 or CJK_RE.search(s):
         return False
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in s):
         return False
-    if any(ch in s for ch in ("；", ";", "：", ":", "（", "）", "(", ")", "。", "<", ">", "[", "]")):
+    if any(ch in s for ch in ("；", ";", "：", "。", "<", ">", "（", "）", "[", "]", "|", "`", "$")):
         return False
-    return bool(_SAFE_CMD_RE.fullmatch(s))
+    if ": " in s or s.endswith(":"):
+        return False
+    subs = _split_and_outside_quotes(s)
+    if not subs:
+        return False
+    for sub in subs:
+        tokens = _parse_safe_subcmd(sub)
+        if not tokens:
+            return False
+        try:
+            if shlex.split(sub) != tokens:
+                return False
+        except ValueError:
+            return False
+        idx = 0
+        while idx < len(tokens) and _CMD_ENV_ASSIGN_RE.fullmatch(tokens[idx]):
+            idx += 1
+        if idx < len(tokens) and tokens[idx] == "env":
+            idx += 1
+            while idx < len(tokens) and _CMD_ENV_ASSIGN_RE.fullmatch(tokens[idx]):
+                idx += 1
+        if idx >= len(tokens):
+            return False
+        cmd0 = tokens[idx]
+        if cmd0 in _SAFE_CMD_EXECUTABLES:
+            continue
+        if ("/" in cmd0 or cmd0.endswith((".sh", ".py"))) and _SAFE_CMD_SCRIPT_RE.fullmatch(cmd0):
+            continue
+        return False
+    return True
 
 
 def _is_canonical_pointer_lead(ln: str) -> bool:
@@ -888,6 +1106,40 @@ def _classify_h2_block(heading: str, body_lines: list[str]) -> tuple[bool, bool,
     return is_specflow_heading, is_optin_heading, mentions_legacy_pb
 
 
+_ATX_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.+?)\s*$")
+
+
+def _extract_atx_heading_as_h2(line: str) -> str | None:
+    m = _ATX_HEADING_RE.match(line)
+    if not m:
+        return None
+    title = re.sub(r"\s+#+\s*$", "", m.group(2)).strip()
+    if not title:
+        return None
+    return f"## {title}"
+
+
+def _find_atx_rule_conflicts(lines: list[str], *, min_level: int = 1) -> list[tuple[str, bool, bool, bool]]:
+    """扫描非围栏非注释行中的 ATX 标题，按 H2 口径核检是否命中 spec-flow 规矩/选修/旧路径。"""
+    visible_lines = _unfenced_non_comment_lines("\n".join(lines))
+    headings: list[tuple[int, str, str]] = []
+    for idx, ln in enumerate(visible_lines):
+        m = _ATX_HEADING_RE.match(ln)
+        if not m or len(m.group(1)) < min_level:
+            continue
+        as_h2 = _extract_atx_heading_as_h2(ln)
+        if as_h2:
+            headings.append((idx, ln.strip(), as_h2))
+    hits: list[tuple[str, bool, bool, bool]] = []
+    for pos, (line_idx, raw_heading, as_h2) in enumerate(headings):
+        next_idx = headings[pos + 1][0] if pos + 1 < len(headings) else len(visible_lines)
+        ctx = visible_lines[line_idx + 1 : next_idx]
+        is_sf, is_optin, mentions_pb = _classify_h2_block(as_h2, ctx)
+        if is_sf or is_optin or mentions_pb:
+            hits.append((raw_heading, is_sf, is_optin, mentions_pb))
+    return hits
+
+
 @dataclass
 class SectionAnalysis:
     archive_fields: dict[str, str] | None = None
@@ -909,6 +1161,17 @@ def _analyze_agents_sections(text: str) -> SectionAnalysis:
                     if pat.search(ln):
                         analysis.legacy_copies.append(f"{label}（命中：{ln.strip()[:80]}）")
                         break
+            for raw_heading, is_sf, is_optin, mentions_pb in _find_atx_rule_conflicts(blk.lines):
+                if is_optin or mentions_pb:
+                    analysis.legacy_optins.append(raw_heading)
+                if is_sf or is_optin or mentions_pb:
+                    analysis.custom_extensions.append(
+                        {
+                            "heading": raw_heading,
+                            "reason": "非标准 ## 级别标题包含 spec-flow 规矩/选修/旧路径引用，中止自动覆盖",
+                            "excerpt": [ln for ln in blk.lines if ln.strip()][:6],
+                        }
+                    )
             continue
 
         body = blk.lines[1:]
@@ -972,6 +1235,19 @@ def _analyze_agents_sections(text: str) -> SectionAnalysis:
             )
             continue
 
+        for raw_heading, is_sf, is_optin, _ in _find_atx_rule_conflicts(body, min_level=3):
+            if is_optin:
+                analysis.legacy_optins.append(raw_heading)
+            if is_sf or is_optin:
+                analysis.custom_extensions.append(
+                    {
+                        "heading": raw_heading,
+                        "reason": "子标题包含疑似 spec-flow 规矩/选修内容，保留原节并中止自动覆盖",
+                        "excerpt": [ln for ln in body if ln.strip()][:6],
+                    }
+                )
+                break
+
         for label, pat in LEGACY_COPY_PATTERNS:
             for ln in _unfenced_lines("\n".join(blk.lines)):
                 if pat.search(ln):
@@ -990,12 +1266,28 @@ def _detect_claude_conflicts(claude_text: str) -> list[str]:
                 break
     for blk in _parse_document_sections(claude_text):
         if blk.kind != "h2":
+            sub_hits = _find_atx_rule_conflicts(blk.lines)
+            for raw_heading, is_sf, is_optin, mentions_pb in sub_hits:
+                if is_sf or is_optin:
+                    conflicts.append(f"CLAUDE.md 含独立规矩/选修段落「{raw_heading}」")
+                elif mentions_pb:
+                    conflicts.append(f"CLAUDE.md 含旧指针引用段落「{raw_heading}」")
+            if not sub_hits:
+                vis = "\n".join(_unfenced_non_comment_lines("\n".join(blk.lines)))
+                if any(ref in vis for ref in LEGACY_PLAYBOOK_REFS):
+                    conflicts.append(f"CLAUDE.md 含旧指针引用段落「{blk.heading or '(顶部导言)'}」")
             continue
         is_sf, is_optin, mentions_pb = _classify_h2_block(blk.heading, blk.lines[1:])
         if is_sf or is_optin:
             conflicts.append(f"CLAUDE.md 含独立规矩/选修段落「{blk.heading}」")
         elif mentions_pb:
             conflicts.append(f"CLAUDE.md 含旧指针引用段落「{blk.heading}」")
+        else:
+            for raw_heading, sub_sf, sub_optin, sub_pb in _find_atx_rule_conflicts(blk.lines[1:], min_level=3):
+                if sub_sf or sub_optin:
+                    conflicts.append(f"CLAUDE.md 含独立规矩/选修段落「{raw_heading}」")
+                elif sub_pb:
+                    conflicts.append(f"CLAUDE.md 含旧指针引用段落「{raw_heading}」")
     return conflicts
 
 
@@ -1033,6 +1325,10 @@ def _strip_origin_prefix(ref: str) -> str:
     return s[len("origin/"):] if s.startswith("origin/") else s
 
 
+def _is_real_branch(ref: str | None) -> bool:
+    return bool(ref) and _strip_origin_prefix(ref) not in ("", "无")
+
+
 def _resolve_branch_mapping(
     delivery: str,
     git_facts: dict[str, Any],
@@ -1050,9 +1346,11 @@ def _resolve_branch_mapping(
     if delivery == "none":
         if explicit_main:
             base = _format_origin_branch(explicit_main)
-        elif prev_deliv in ("none", "mainline") and prev_base:
+        elif prev_deliv in ("none", "mainline") and _is_real_branch(prev_base):
+            assert prev_base is not None
             base = prev_base
-        elif prev_prod and prev_prod != "无":
+        elif _is_real_branch(prev_prod):
+            assert prev_prod is not None
             base = _format_origin_branch(prev_prod)
         else:
             base = _format_origin_branch(default_main)
@@ -1063,13 +1361,16 @@ def _resolve_branch_mapping(
             base = _format_origin_branch(explicit_main)
             prod = explicit_main
         else:
-            if prev_deliv in ("none", "mainline") and prev_base:
+            if prev_deliv in ("none", "mainline") and _is_real_branch(prev_base):
+                assert prev_base is not None
                 base = prev_base
             else:
                 base = _format_origin_branch(default_main)
-            if prev_deliv in ("mainline", "three-tier", "staging") and prev_prod and prev_prod != "无":
+            if prev_deliv in ("mainline", "three-tier", "staging") and _is_real_branch(prev_prod):
+                assert prev_prod is not None
                 prod = _strip_origin_prefix(prev_prod)
-            elif prev_deliv == "none" and prev_base:
+            elif prev_deliv == "none" and _is_real_branch(prev_base):
+                assert prev_base is not None
                 prod = _strip_origin_prefix(prev_base)
             else:
                 prod = "production" if "production" in branches else ("prod" if "prod" in branches else default_main)
@@ -1078,7 +1379,8 @@ def _resolve_branch_mapping(
     if delivery == "three-tier":
         integ = args.integration_branch
         if not integ:
-            if prev_deliv == "three-tier" and prev_base:
+            if prev_deliv == "three-tier" and _is_real_branch(prev_base):
+                assert prev_base is not None
                 integ_ref = prev_base
             else:
                 for cand in ("integration", "develop", "dev"):
@@ -1091,7 +1393,8 @@ def _resolve_branch_mapping(
 
         cand_br = _strip_origin_prefix(args.candidate_branch) if args.candidate_branch else None
         if not cand_br:
-            if prev_deliv == "three-tier" and prev_cand and prev_cand != "无":
+            if prev_deliv == "three-tier" and _is_real_branch(prev_cand):
+                assert prev_cand is not None
                 cand_br = _strip_origin_prefix(prev_cand)
             else:
                 for cand in ("candidate", "release", "rc", "pre", "uat"):
@@ -1107,9 +1410,11 @@ def _resolve_branch_mapping(
 
         prod = explicit_main
         if not prod:
-            if prev_deliv in ("mainline", "three-tier", "staging") and prev_prod and prev_prod != "无":
+            if prev_deliv in ("mainline", "three-tier", "staging") and _is_real_branch(prev_prod):
+                assert prev_prod is not None
                 prod = _strip_origin_prefix(prev_prod)
-            elif prev_deliv == "none" and prev_base:
+            elif prev_deliv == "none" and _is_real_branch(prev_base):
+                assert prev_base is not None
                 prod = _strip_origin_prefix(prev_base)
             else:
                 for cand in ("production", "prod", default_main):
@@ -1122,16 +1427,19 @@ def _resolve_branch_mapping(
     if delivery == "staging":
         if args.staging_branch:
             stg_ref = _format_origin_branch(args.staging_branch)
-        elif prev_deliv == "staging" and prev_base:
+        elif prev_deliv == "staging" and _is_real_branch(prev_base):
+            assert prev_base is not None
             stg_ref = prev_base
         else:
             stg_ref = _format_origin_branch("staging")
 
         prod = explicit_main
         if not prod:
-            if prev_deliv in ("mainline", "three-tier", "staging") and prev_prod and prev_prod != "无":
+            if prev_deliv in ("mainline", "three-tier", "staging") and _is_real_branch(prev_prod):
+                assert prev_prod is not None
                 prod = _strip_origin_prefix(prev_prod)
-            elif prev_deliv == "none" and prev_base:
+            elif prev_deliv == "none" and _is_real_branch(prev_base):
+                assert prev_base is not None
                 prod = _strip_origin_prefix(prev_base)
             else:
                 for cand in ("production", "prod", default_main):
@@ -2265,6 +2573,33 @@ def _run_adopt_inner(args: argparse.Namespace, res: dict[str, Any], central_root
         return res
 
     if analysis.custom_extensions or res["findings"]["legacy_copies"]:
+        res["exit_code"] = EXIT_GAP
+        return res
+
+    proposed_errors: list[str] = []
+    if not _is_safe_entry_token(skill_entry):
+        proposed_errors.append(f"入口参数无法通过 9 行档案白名单校验：{skill_entry!r}")
+    if not _is_safe_loc_value(docs_val):
+        proposed_errors.append(f"现状文档参数无法通过 9 行档案白名单校验：{docs_val!r}")
+    if not _is_safe_loc_value(adr_norm):
+        proposed_errors.append(f"ADR 目录参数无法通过 9 行档案白名单校验：{adr_norm!r}")
+    if not _is_safe_env_value(test_env):
+        proposed_errors.append(f"测试环境参数无法通过 9 行档案白名单校验：{test_env!r}")
+    if not _is_safe_loc_value(release_log):
+        proposed_errors.append(f"发布记录参数无法通过 9 行档案白名单校验：{release_log!r}")
+    if not _is_safe_cmd_value(doc_check):
+        proposed_errors.append(f"文档检查参数无法通过 9 行档案白名单校验：{doc_check!r}")
+    if selected_delivery != "none":
+        if not _is_real_branch(base_br) or not _is_real_branch(prod_br):
+            proposed_errors.append(f"{selected_delivery} 拓扑基线/生产分支不能为「无」")
+        if selected_delivery == "three-tier" and not _is_real_branch(cand_br):
+            proposed_errors.append("three-tier 拓扑候选分支不能为「无」")
+    elif not _is_real_branch(base_br):
+        proposed_errors.append("基线分支不能为「无」")
+    if _parse_archive_fields(proposed_block.splitlines()) is None and not proposed_errors:
+        proposed_errors.append("待写入 9 行档案未能通过结构化白名单自校验")
+    if proposed_errors:
+        res["findings"]["gaps"].extend(proposed_errors)
         res["exit_code"] = EXIT_GAP
         return res
 
