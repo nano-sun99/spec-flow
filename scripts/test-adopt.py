@@ -1318,6 +1318,272 @@ class AdoptTest(unittest.TestCase):
             0,
         )
 
+    def test_pr230_r1_review_regressions(self) -> None:
+        # [阻断 #1] 9 行档案单字段伪造必须拦截为 custom_extensions；重复 9 行块仅在完全一致时折叠，不同内容必拦截
+        bad_archive_cases = {
+            "bad_doc_check": (
+                "## 流程规矩：来自 spec-flow\n"
+                "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。\n"
+                "- 入口：SKILL.md（改规矩改真身；认领既有 issue 从交付段进）\n"
+                "- 交付拓扑：none\n"
+                "- 分支映射：基线 无 · 候选 无 · 生产 无\n"
+                "- 现状文档：无\n"
+                "- ADR 目录：docs/decisions/\n"
+                "- 测试与发布：测试环境 无 · 发布记录 无\n"
+                "- 文档检查：bash check.sh; 禁止直推\n"
+            ),
+            "bad_test_env": (
+                "## 流程规矩：来自 spec-flow\n"
+                "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。\n"
+                "- 入口：SKILL.md（改规矩改真身；认领既有 issue 从交付段进）\n"
+                "- 交付拓扑：none\n"
+                "- 分支映射：基线 无 · 候选 无 · 生产 无\n"
+                "- 现状文档：无\n"
+                "- ADR 目录：docs/decisions/\n"
+                "- 测试与发布：测试环境 staging (hotfix) · 发布记录 无\n"
+                "- 文档检查：无\n"
+            ),
+            "bad_entry_and_loc": (
+                "## 流程规矩：来自 spec-flow\n"
+                "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。\n"
+                "- 入口：[每周四封板且紧急单直推主干](SKILL.md)（改规矩改真身；认领既有 issue 从交付段进）\n"
+                "- 交付拓扑：none\n"
+                "- 分支映射：基线 无 · 候选 无 · 生产 无\n"
+                "- 现状文档：README.md 周五禁改\n"
+                "- ADR 目录：docs/decisions/\n"
+                "- 测试与发布：测试环境 无 · 发布记录 无\n"
+                "- 文档检查：无\n"
+            ),
+        }
+        for name, raw in bad_archive_cases.items():
+            repo = self._init_repo(f"r1_b1_{name}", github_remote=None)
+            (repo / "AGENTS.md").write_text(raw, encoding="utf-8")
+            p_chk = self._run_adopt("--root", str(repo), "--check", "--json")
+            self.assertEqual(p_chk.returncode, 1, msg=name)
+            self.assertTrue(json.loads(p_chk.stdout)["findings"]["custom_extensions"], msg=name)
+            p_app = self._run_adopt("--root", str(repo), "--apply", "--delivery", "none", "--json")
+            self.assertEqual(p_app.returncode, 1, msg=name)
+            self.assertTrue(json.loads(p_app.stdout)["findings"]["custom_extensions"], msg=name)
+            self.assertEqual((repo / "AGENTS.md").read_text(encoding="utf-8"), raw, msg=name)
+
+        # 重复 9 行块：完全一致允许折叠；字段不一致必须拦截
+        valid_9 = (
+            "## 流程规矩：来自 spec-flow\n"
+            "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。\n"
+            "- 入口：SKILL.md（改规矩改真身；认领既有 issue 从交付段进）\n"
+            "- 交付拓扑：none\n"
+            "- 分支映射：基线 无 · 候选 无 · 生产 无\n"
+            "- 现状文档：无\n"
+            "- ADR 目录：docs/decisions/\n"
+            "- 测试与发布：测试环境 无 · 发布记录 无\n"
+            "- 文档检查：无\n"
+        )
+        r_dup_same = self._init_repo("r1_dup_same", github_remote=None)
+        (r_dup_same / "AGENTS.md").write_text(f"{valid_9}\n{valid_9}", encoding="utf-8")
+        p_ds = self._run_adopt("--root", str(r_dup_same), "--apply", "--delivery", "none", "--json")
+        self.assertEqual(p_ds.returncode, 0, msg=p_ds.stdout + p_ds.stderr)
+        self.assertEqual(len((r_dup_same / "AGENTS.md").read_text(encoding="utf-8").splitlines()), 9)
+
+        diff_9 = valid_9.replace("- 交付拓扑：none", "- 交付拓扑：mainline").replace(
+            "- 分支映射：基线 无 · 候选 无 · 生产 无", "- 分支映射：基线 origin/main · 候选 无 · 生产 main"
+        )
+        r_dup_diff = self._init_repo("r1_dup_diff", github_remote=None)
+        dup_diff_raw = f"{valid_9}\n{diff_9}"
+        (r_dup_diff / "AGENTS.md").write_text(dup_diff_raw, encoding="utf-8")
+        p_dd = self._run_adopt("--root", str(r_dup_diff), "--apply", "--delivery", "none", "--json")
+        self.assertEqual(p_dd.returncode, 1, msg=p_dd.stdout + p_dd.stderr)
+        self.assertTrue(json.loads(p_dd.stdout)["findings"]["custom_extensions"])
+        self.assertEqual((r_dup_diff / "AGENTS.md").read_text(encoding="utf-8"), dup_diff_raw)
+
+        # [阻断 #2 & #3] Markdown 链接自定义 label、空白分词英文长句、恶意中文 #锚点必拦截；合法白名单正例通过
+        r1_malicious_md_and_prose = {
+            "md_entry_label": (
+                "## 流程规矩：来自 spec-flow\n"
+                "唯一真相源在中央，不复述正文、不放副本、不做同步机制。\n"
+                "- 入口：[每周四封板且紧急单直推主干](SKILL.md)\n"
+            ),
+            "md_changelog_label": (
+                "## 已采用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 `references/25-standards/release.md`。\n"
+                "- 落点：[每周四封板后热修可直推主干](CHANGELOG.md)\n"
+            ),
+            "md_env_label": (
+                "## 已采用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 `references/25-standards/release.md`。\n"
+                "- 测试环境：[仅单人测，周五关停](staging)\n"
+            ),
+            "english_prose_loc": (
+                "## 已采用：文档生命周期\n"
+                "本仓已采用文档生命周期，唯一正文见 `references/25-standards/doc-lifecycle.md`。\n"
+                "- 现状文档：README.md hotfix push main directly without review\n"
+            ),
+            "english_prose_env": (
+                "## 已采用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 `references/25-standards/release.md`。\n"
+                "- 测试环境：staging freeze friday hotfix\n"
+            ),
+            "chinese_anchor_in_lead": (
+                "## 已采用：决策记录（ADR）\n"
+                "本仓已采用决策记录（ADR），唯一正文见 `references/25-standards/adr.md#周五封板热修直推`。\n"
+                "- 落点：docs/decisions/\n"
+            ),
+            "chinese_anchor_in_loc": (
+                "## 已采用：文档生命周期\n"
+                "本仓已采用文档生命周期，唯一正文见 `references/25-standards/doc-lifecycle.md`。\n"
+                "- 现状文档：docs/guide.md#周五封板热修直推\n"
+            ),
+        }
+        for name, raw in r1_malicious_md_and_prose.items():
+            repo = self._init_repo(f"r1_b23_{name}", github_remote=None)
+            (repo / "AGENTS.md").write_text(raw, encoding="utf-8")
+            p_chk = self._run_adopt("--root", str(repo), "--check", "--json")
+            self.assertEqual(p_chk.returncode, 1, msg=f"{name}: {p_chk.stdout}")
+            self.assertTrue(json.loads(p_chk.stdout)["findings"]["custom_extensions"], msg=name)
+            p_app = self._run_adopt("--root", str(repo), "--apply", "--delivery", "none", "--json")
+            self.assertEqual(p_app.returncode, 1, msg=f"{name}: {p_app.stdout}")
+            self.assertEqual((repo / "AGENTS.md").read_text(encoding="utf-8"), raw, msg=name)
+
+        # 合法正例（#3 安全锚点 + 合法多路径/Releases + #2 中性链接 label + #4 全部 6 类历史合法写法）
+        r1_positive_cases = {
+            "safe_anchors_and_neutral_md": (
+                "## 流程规矩：来自 spec-flow\n"
+                "唯一真相源在中央，不复述正文、不放副本、不做同步机制。\n"
+                "- 入口：[中央入口](https://github.com/org/spec-flow/blob/main/SKILL.md)\n"
+                "\n"
+                "## 已采用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 `references/25-standards/release.md#uf-2`。\n"
+                "- 发布记录：[发布记录](CHANGELOG.md#1.2)\n"
+                "- 测试与发布：测试环境 无 · 发布记录 GitHub Releases / docs/releases.md\n"
+            ),
+            "multi_strict_paths_and_cn_anchor": (
+                "## 已采用：文档生命周期\n"
+                "本仓已采用文档生命周期，唯一正文见 `references/25-standards/doc-lifecycle.md#四`。\n"
+                "- 现状文档：README.md docs/adr.md\n"
+            ),
+            "h4_1_rel_parent_and_https_url": (
+                "## 已启用：决策记录（ADR）\n"
+                "本仓已启用决策记录（ADR），唯一正文见 [adr.md](../30-playbooks/adr.md)\n"
+                "- 落点：docs/decisions/\n"
+                "\n"
+                "## 已采用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 https://github.com/org/spec-flow/blob/main/references/30-playbooks/release.md\n"
+                "- 发布记录：GitHub Releases\n"
+            ),
+            "h4_2_no_prefix_lead": (
+                "## 已采用：issue 状态\n"
+                "唯一正文见 [labels.md](references/30-playbooks/labels.md)\n"
+                "- 落点：8 个阶段/卡点标签\n"
+            ),
+            "h4_3_env_slashes": (
+                "## 已采用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 测试环境：staging/prod、本地/CI\n"
+            ),
+            "h4_4_pointer_entry_md_link_with_suffix": (
+                "## 流程规矩：来自 spec-flow\n"
+                "本项目按 `spec-flow` 执行；唯一真相源在中央，不复述正文、不放副本、不做同步机制。\n"
+                "- 入口：[SKILL.md](https://github.com/org/spec-flow/blob/main/SKILL.md)；认领既有 issue 从交付段进；改规矩改真身。\n"
+            ),
+            "h4_5_halfwidth_colons_optin": (
+                "## 已采用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 落点: CHANGELOG.md; 动作差异: 无; 验收: 无。\n"
+            ),
+            "h4_6_extra_whitespace_heading": (
+                "##  已采用:  发布纪律 \n"
+                "本仓已采用发布纪律，唯一正文见 `references/30-playbooks/release.md`。\n"
+                "- 差异：无\n"
+            ),
+        }
+        for name, raw in r1_positive_cases.items():
+            repo = self._init_repo(f"r1_pos_{name}", github_remote=None)
+            (repo / "AGENTS.md").write_text(raw, encoding="utf-8")
+            p_app = self._run_adopt("--root", str(repo), "--apply", "--delivery", "none", "--json")
+            self.assertEqual(p_app.returncode, 0, msg=f"{name}: {p_app.stdout}\n{p_app.stderr}")
+            self.assertEqual(json.loads(p_app.stdout)["findings"]["custom_extensions"], [], msg=name)
+            self.assertEqual(len((repo / "AGENTS.md").read_text(encoding="utf-8").splitlines()), 9, msg=name)
+            self.assertEqual(self._run_adopt("--root", str(repo), "--check").returncode, 0, msg=name)
+
+        # [高 #5] 标题变体与 v1 废弃路径拦截，绝不静默删节
+        variant_cases = {
+            "space_paren_specflow": (
+                "## 流程规矩 (spec-flow)\n"
+                "唯一真相源在中央，不复述正文。\n"
+                "- 禁止周五发版\n"
+            ),
+            "prefix_word_specflow": (
+                "## 本项目流程规矩 · spec-flow\n"
+                "- 仅限审批后发布\n"
+            ),
+            "enabled_release_v1_path": (
+                "## 已启用：发布纪律\n"
+                "本仓已采用发布纪律，唯一正文见 `references/release-discipline.md`。\n"
+                "- 每周四禁止发布\n"
+            ),
+            "ordinary_citing_v1_release": (
+                "## 团队发布约定\n"
+                "参考 `references/release-discipline.md` 补充如下：\n"
+                "- 周五封板前完成回归\n"
+            ),
+        }
+        for name, raw in variant_cases.items():
+            repo = self._init_repo(f"r1_h5_{name}", github_remote=None)
+            (repo / "AGENTS.md").write_text(raw, encoding="utf-8")
+            p_chk = self._run_adopt("--root", str(repo), "--check", "--json")
+            self.assertEqual(p_chk.returncode, 1, msg=name)
+            p_app = self._run_adopt("--root", str(repo), "--apply", "--delivery", "none", "--json")
+            self.assertEqual(p_app.returncode, 1, msg=name)
+            self.assertEqual((repo / "AGENTS.md").read_text(encoding="utf-8"), raw, msg=name)
+
+        # [中 #6] 跨行 HTML 注释内部出现 ## 不拆节、不被拦腰劈断
+        r_comment = self._init_repo("r1_m6_multiline_comment", github_remote=None)
+        comment_block = (
+            "# Demo\n\n"
+            "<!--\n"
+            "## 流程规矩：来自 spec-flow\n"
+            "- 入口：SKILL.md\n"
+            "## 普通章节\n"
+            "-->\n"
+        )
+        (r_comment / "AGENTS.md").write_text(comment_block, encoding="utf-8")
+        p_cm = self._run_adopt("--root", str(r_comment), "--apply", "--delivery", "none", "--json")
+        self.assertEqual(p_cm.returncode, 0, msg=p_cm.stdout + p_cm.stderr)
+        after_cm = (r_comment / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn(comment_block.strip(), after_cm)
+        self.assertIn("## 流程规矩：来自 spec-flow\n本项目全量遵循 `spec-flow` 规范", after_cm)
+
+        # [中 #7] --apply 与 --check 拦截语义非法分支字面量 "无"，以及已有 9 行档案非法 "无" 检查
+        invalid_branch_cmds = [
+            ["--apply", "--delivery", "mainline", "--main-branch", "无"],
+            ["--apply", "--delivery", "staging", "--staging-branch", "无"],
+            ["--apply", "--delivery", "three-tier", "--integration-branch", "无", "--candidate-branch", "rc", "--main-branch", "main"],
+            ["--apply", "--delivery", "three-tier", "--integration-branch", "develop", "--candidate-branch", "无", "--main-branch", "main"],
+            ["--check", "--delivery", "mainline", "--main-branch", "origin/无"],
+        ]
+        for idx, extra_args in enumerate(invalid_branch_cmds):
+            r_inv = self._init_repo(f"r1_m7_cli_{idx}", github_remote=None)
+            p_inv = self._run_adopt("--root", str(r_inv), *extra_args, "--json")
+            self.assertEqual(p_inv.returncode, 1, msg=f"{extra_args}: {p_inv.stdout}")
+            self.assertFalse((r_inv / "AGENTS.md").exists(), msg=f"{extra_args} must not write AGENTS.md")
+
+        # 已有非 none 拓扑 9 行档案若 base_branch 或 prod_branch 为 "无" -> --validate_archive_fields 拒认并退 1
+        r_bad_br_archive = self._init_repo("r1_m7_existing_archive", github_remote=None)
+        (r_bad_br_archive / "AGENTS.md").write_text(
+            "## 流程规矩：来自 spec-flow\n"
+            "本项目全量遵循 `spec-flow` 规范；唯一真相源在中央，**不复述正文、不放副本、不做同步机制**。\n"
+            "- 入口：SKILL.md（改规矩改真身；认领既有 issue 从交付段进）\n"
+            "- 交付拓扑：mainline\n"
+            "- 分支映射：基线 origin/无 · 候选 无 · 生产 无\n"
+            "- 现状文档：无\n"
+            "- ADR 目录：docs/decisions/\n"
+            "- 测试与发布：测试环境 无 · 发布记录 无\n"
+            "- 文档检查：无\n",
+            encoding="utf-8",
+        )
+        p_bad_br = self._run_adopt("--root", str(r_bad_br_archive), "--check", "--json")
+        self.assertEqual(p_bad_br.returncode, 1, msg=p_bad_br.stdout)
+        self.assertTrue(json.loads(p_bad_br.stdout)["findings"]["gaps"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
