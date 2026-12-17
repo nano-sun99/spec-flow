@@ -3,10 +3,10 @@
   "title": "Wave 0 大体量并行拆分、精准前置绑定、独立 task 基建与不强拆边界（结构化 JSON 裁决）",
   "kind": "guardrail",
   "rules_ref": [
-    "references/30-playbooks/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
-    "references/30-playbooks/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
-    "references/25-spec-governance.md#三摘要视图与唯一权威顺序",
-    "references/26-review-contract.md#2-文档组织前置检查底座--按需组件",
+    "references/25-standards/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
+    "references/25-standards/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
+    "references/25-standards/spec-governance.md#三摘要视图与唯一权威顺序",
+    "references/25-standards/review-contract.md#2-文档组织前置检查底座--按需组件",
     "references/00-constitution.md#l0-1-不可逆或高风险动作必须用户明确确认",
     "references/10-stages.md#三工作区与交付前置",
     "references/20-decisions.md#d4-每份-pr含直接干与-hotfix-合回"

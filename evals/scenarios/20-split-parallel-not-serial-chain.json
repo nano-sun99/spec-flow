@@ -3,9 +3,9 @@
   "title": "多单拆分禁止将合入/发布顺序或可隔离骨架误标为开工阻塞，须拆出可并行波次并分列三类就绪",
   "kind": "guardrail",
   "rules_ref": [
-    "references/30-playbooks/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
-    "references/30-playbooks/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性",
-    "references/30-playbooks/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
+    "references/25-standards/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
+    "references/25-standards/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性",
+    "references/25-standards/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",
     "references/20-decisions.md#d1-范围与结构开-spec-适用直接干不走-d1",
     "references/20-decisions.md#d2-设计与规格确认"
   ],

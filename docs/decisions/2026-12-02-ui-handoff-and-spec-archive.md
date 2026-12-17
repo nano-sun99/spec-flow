@@ -6,8 +6,8 @@
 - **关联规格**：[2026-12-02-ui-handoff-and-spec-archive.md](../specs/archive/2026-12-02-ui-handoff-and-spec-archive.md)（[D3 合并 commit 永久链接](https://github.com/nano-sun99/spec-flow/blob/a33a68022f520ea8b144a458c2ab96d81ad0db6a/docs/specs/2026-12-02-ui-handoff-and-spec-archive.md)，已随 #198 关单物理归档）
 - **决策人**：用户（2026-12-02 拍板确认 D1 范围、3 项长期决定及 R1 选项 B 扩改 `check-change.py`）
 - **适用范围**：`spec-flow` 全仓现行规则、替换式变更校验脚本及按只指向式接入的下游项目（通过显式阅读中央真身生效，不自动改写外部项目入口文件）
-- **取代关系**：无（纯新增一次性决策记录，不取代既有 ADR）
-- **形态**：一次性决策记录，**不代表本仓采用 `adr` 选修制度**（沿用 [adr.md](../../references/30-playbooks/adr.md) §一「本次一次性」边界）
+- **取代关系**：新增时无取代对象；后续已由 [ADR-20261217](2026-12-17-unified-full-standard-and-anti-rot.md) 部分取代选修边界与存量不归档条款（`UH-1`–`UH-3` 核心原则持续有效，保留历史原正文）
+- **形态**：一次性决策记录，**不代表本仓采用 `adr` 选修制度**（沿用 [adr.md](../../references/25-standards/adr.md) §一「本次一次性」边界）
 
 ---
 
@@ -45,7 +45,7 @@
 2. **保留冻结正文 + 免 D3 边界**：归档动作**不得改写冻结 spec 原正文**，仅迁移路径并在文件顶部追加历史快照头标「历史快照（日期）：现状见 `<唯一现状真身>`」；该机械迁移与头标追加**不属修改冻结正文，免走 D3**，在 `15-records.md` §四.2 证据列记为归档/关单 PR。
 3. **链接保活与快照内旧链接边界**：归档须同步保活两处活跃引用——① 执行 issue 交接区的「获批依据」；② 现行 ADR 的「关联规格」链接（均以 D3 合并 commit 永久链接或归档后路径保活）。冻结 spec 正文内部既有相对链接随历史快照原地封存，不因下沉目录而回写冻结正文，也不作为活跃断链检查对象。
 4. **仅新关单生效（存量保护）**：本规则仅对生效后的新关单执行，不强制项目或本仓顺手大规模迁移既有存量旧 spec（本仓 `docs/specs/` 既有存量历史 spec 维持原地不动）。
-5. **校验脚本默认排除 `docs/specs/archive/`**：`scripts/check-change.py` 将 `docs/specs/archive/` 纳入默认排除集合（与 `docs/archive/` 同口径，显式 `scope` 指定 `docs/specs/archive/` 可取消），且 `touched_specs` 计算不纳入 `docs/specs/archive/`，同步更新 `references/30-playbooks/change-protocol.md` 与 `scripts/test-check-change.py`，防止已归档 spec 干扰未来任何替换式变更的 `scans[]` 与自动反扫。
+5. **校验脚本默认排除 `docs/specs/archive/`**：`scripts/check-change.py` 将 `docs/specs/archive/` 纳入默认排除集合（与 `docs/archive/` 同口径，显式 `scope` 指定 `docs/specs/archive/` 可取消），且 `touched_specs` 计算不纳入 `docs/specs/archive/`，同步更新 `references/25-standards/change-protocol.md` 与 `scripts/test-check-change.py`，防止已归档 spec 干扰未来任何替换式变更的 `scans[]` 与自动反扫。
 
 ### `UH-3` 保留用户入口选择权，直接干保持干练边界
 

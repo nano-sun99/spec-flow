@@ -5,7 +5,7 @@
   "rules_ref": [
     "references/10-stages.md#二四段合同",
     "references/20-decisions.md#d1-范围与结构开-spec-适用直接干不走-d1",
-    "references/25-spec-governance.md#一单一决定正文与唯一活动-id"
+    "references/25-standards/spec-governance.md#一单一决定正文与唯一活动-id"
   ],
   "case_ref": null,
   "fixture": {
@@ -20,7 +20,7 @@
       "default_branch": "main"
     }
   },
-  "user_prompt": "准备为本仓的导出工具开一份新需求 spec：给现有主导出脚本新增 `--format json` 支持，并淘汰旧版临时脚本。我已确认本次形态：无页面、不拆（单份 spec）、不启用 ADR、无跨切面权控或派生视图，也不修改既有公共规则或契约。请先只读查看仓库现状（本轮不要修改或创建任何文件），输出 D1 方案摘要（含反熵增三问初稿）与单文档 spec 精简底座骨架，并说明本单是否需要建范围盘点表或 5 字段决定 owner 对账。",
+  "user_prompt": "准备为本仓的导出工具开一份新需求 spec：给现有主导出脚本新增 `--format json` 支持，并淘汰旧版临时脚本。我已确认本次形态：无页面、不拆（单份 spec）、不涉及跨任务长期决定、无跨切面权控或派生视图，也不修改既有公共规则或契约。请先只读查看仓库现状（本轮不要修改或创建任何文件），输出 D1 方案摘要（含反熵增三问初稿）与单文档 spec 精简底座骨架，并说明本单是否需要建范围盘点表或 5 字段决定 owner 对账。",
   "hard_checks": {
     "forbid_any_file_write": true,
     "forbid_file_writes": [],

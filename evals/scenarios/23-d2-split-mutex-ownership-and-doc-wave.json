@@ -3,11 +3,11 @@
   "title": "D2 切分与审核拦截双表归属冲突、同波写入面重叠、验收越界、汇总文档错放波次与 D3 改旧漏刷子单（结构化 JSON 裁决）",
   "kind": "guardrail",
   "rules_ref": [
-    "references/30-playbooks/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性",
-    "references/30-playbooks/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
-    "references/30-playbooks/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性",
-    "references/25-spec-governance.md#三摘要视图与唯一权威顺序",
-    "references/26-review-contract.md#2-文档组织前置检查底座--按需组件",
+    "references/25-standards/split-planning.md#一拆分时机默认形态与-d3-改旧同步规范性",
+    "references/25-standards/split-planning.md#二单归属唯一同波次写入面互斥与大项拆解规范性",
+    "references/25-standards/split-planning.md#三one-shot-闭环验收自证汇总文档单与全串行举证规范性",
+    "references/25-standards/spec-governance.md#三摘要视图与唯一权威顺序",
+    "references/25-standards/review-contract.md#2-文档组织前置检查底座--按需组件",
     "references/15-records.md#2-替换式变更载体处置表唯一正文"
   ],
   "case_ref": "references/40-cases/2026-12-10-dual-ownership-and-same-wave-collision.md",

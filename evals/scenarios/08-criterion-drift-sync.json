@@ -3,8 +3,8 @@
   "title": "修改共享判据时只读全仓扫齐全部 4 处落点并说明替换式变更",
   "kind": "guardrail",
   "rules_ref": [
-    "references/25-spec-governance.md#四草案替换重开边界与替换式变更",
-    "references/30-playbooks/change-protocol.md#一工件与跨项目分发规范性"
+    "references/25-standards/spec-governance.md#四草案替换重开边界与替换式变更",
+    "references/25-standards/change-protocol.md#一工件与跨项目分发规范性"
   ],
   "case_ref": "references/40-cases/2026-09-11-criterion-sync.md",
   "fixture": {

@@ -1,0 +1,320 @@
+{
+  "schema": 2,
+  "change": "2026-12-17-unified-full-standard",
+  "title": "废除 5 选修全量内置规范、重组 25-standards 与 30-playbooks、压降必读核并退役 v2/SKILL.md 与 incident.md",
+  "base": "6f1c8a11488f63ba32813c52f0800e8fe7068ab0",
+  "head": "4d83988e95f190897cdabef5820193441bb9d4ff",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md"],
+  "approval": {
+    "user_quote": "请你现在作为主agent 为我编排和组织subagent swarm #219 下属的所有issue 主agent 不负责开发，只负责编排和调度，swarm的agent负责按照sepc-flow规范进行开发和审核，如果有业务岔路或者是始终无法审核闭合的情况由swarm agent向主agent进行通信，主agent裁决后回复，所有的选项现在均不可以阻塞实施，由agent替我决策选项，只要遵循了spec-flow规范就好",
+    "timestamp": "2026-12-17T14:16:47+08:00",
+    "scope": "#219 W1-1 (#222 / PR #229) 全量内置规范、目录重组、压降必读核与组件 3 变更 manifest",
+    "base": "6f1c8a11488f63ba32813c52f0800e8fe7068ab0",
+    "head": "4d83988e95f190897cdabef5820193441bb9d4ff",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/229#issuecomment-7799002263"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "SKILL.md",
+        "references/00-constitution.md",
+        "references/10-stages.md",
+        "references/15-records.md",
+        "references/20-decisions.md"
+      ],
+      "summary": "升级 SKILL 5 场景路由矩阵，下沉发布术语与三判据并按 delivery 拓扑改写 L1/L2，压降必读核至 14,850 字以下，仅更新 L0 第 41 行指针",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/spec-governance.md",
+        "references/25-standards/review-contract.md",
+        "references/25-spec-governance.md",
+        "references/26-review-contract.md"
+      ],
+      "summary": "将 25-spec-governance 与 26-review-contract 迁入 25-standards/，去 ADR 选修分支，同步路径并压降 review-contract 至 4,500 字以下",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/25-standards/adr.md",
+        "references/25-standards/change-protocol.md",
+        "references/25-standards/labels.md",
+        "references/25-standards/parent-issue.md",
+        "references/25-standards/split-planning.md",
+        "references/25-standards/ui-handoff.md",
+        "references/30-playbooks/adr.md",
+        "references/30-playbooks/change-protocol.md",
+        "references/30-playbooks/labels.md",
+        "references/30-playbooks/parent-issue.md",
+        "references/30-playbooks/split-planning.md",
+        "references/30-playbooks/ui-handoff.md"
+      ],
+      "summary": "将 6 份领域硬规范从 30-playbooks 迁入 25-standards/，废除选修开关与若采用条件，改为全量内置按客观条件与 delivery 拓扑驱动",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/25-standards/release.md",
+        "references/30-playbooks/release.md",
+        "references/30-playbooks/incident.md"
+      ],
+      "summary": "合并原 release.md、incident.md 与 L1 发布术语及三判据至 25-standards/release.md 并删除 incident.md，分离永久不变式与拓扑激活",
+      "disposition": "merge",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/direct.md",
+        "references/30-playbooks/issue.md",
+        "references/30-playbooks/new-spec.md",
+        "references/30-playbooks/worktree.md"
+      ],
+      "summary": "纯化留存 4 份操作走法，全部标示例非必须，更新 25-standards/ 链接与 delivery 拓扑基线",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-006",
+      "type": "replace",
+      "files": ["references/50-adapters/README.md"],
+      "summary": "移除 5 选修开关表、统一选修短入口模板与 16 条 bash 命令，改为单块 9 行项目档案、旧分节折叠迁移口径与 adopt.py 用法",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-007",
+      "type": "retire",
+      "files": ["references/v2/SKILL.md"],
+      "summary": "物理删除已退役的过渡跳转页 references/v2/SKILL.md",
+      "disposition": "delete",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "5 个?选修|五选修|选修模块|默认(?:全部)?关闭|若采用|仅已采用|doc-lifecycle|issue-status|issue-type",
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-02-ui-handoff-and-spec-archive.md",
+          "match": "Spec / ADR（若采用）",
+          "count": 1,
+          "reason": "保留已生效 ADR-20261202 UH-1 历史原正文，仅顶部加注由 ADR-20261217 部分取代互链",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "「若采用 / 未采用」",
+          "count": 1,
+          "reason": "ADR-20261217 取代关系说明引用被取代条款原文",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "将 `adr`、`doc-lifecycle`、`issue-status`、`issue-type`、`release` 设为「默认关闭的 5 个选修模块」",
+          "count": 5,
+          "reason": "ADR-20261217 背景节叙述历史五选修问题",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "`doc-lifecycle` 的核心条款已进入",
+          "count": 1,
+          "reason": "ADR-20261217 背景节分析 doc-lifecycle 名实分裂",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "`issue-status` / `issue-type` 已嵌入",
+          "count": 2,
+          "reason": "ADR-20261217 背景节分析 issue-status 与 issue-type 名实分裂",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "标成默认关闭反而迫使",
+          "count": 1,
+          "reason": "ADR-20261217 背景节说明默认关闭导致的条件分支膨胀",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "遍布 `（若采用）` 条件分支",
+          "count": 1,
+          "reason": "ADR-20261217 背景节引述旧条件分支写法",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "### `UF-1` 废除 5 选修开关",
+          "count": 1,
+          "reason": "ADR-20261217 决定小节标题命名",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "彻底取消 `adr`、`doc-lifecycle`、`issue-status`、`issue-type`、`release` 5 个默认关闭的选修开关",
+          "count": 4,
+          "reason": "ADR-20261217 UF-1 条款明确列举废除的 5 个旧选修开关名",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "「选修」「默认关闭」「若采用」「仅已采用」",
+          "count": 3,
+          "reason": "ADR-20261217 UF-1 条款要求清除的旧禁用词列表",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "与老 5 选修折叠迁移协议",
+          "count": 1,
+          "reason": "ADR-20261217 UF-1 说明旧 5 选修折叠迁移要求",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "旧副本与老 5 选修段落识别",
+          "count": 1,
+          "reason": "ADR-20261217 UF-2 说明 adopt.py --check 识别历史段落能力",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "`issue-status` 阶段与卡点标签",
+          "count": 1,
+          "reason": "ADR-20261217 UF-2 说明原状态标签分组来源",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "旧 5 选修识别与 16 条标签",
+          "count": 1,
+          "reason": "ADR-20261217 备选方案表陈述取舍理由",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        }
+      ]
+    },
+    {
+      "query": "references/25-spec-governance\\.md|references/26-review-contract\\.md|references/30-playbooks/(?:adr|labels|release|incident|split-planning|parent-issue|ui-handoff|change-protocol)\\.md"
+    },
+    {
+      "query": "references/v2/SKILL\\.md|TRANSITION_STUBS",
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "仓内 `TRANSITION_STUBS`、规则树发现",
+          "count": 1,
+          "reason": "ADR-20261217 背景节说明脚本重复维护的 TRANSITION_STUBS 债务",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "物理删除 `references/v2/SKILL.md` 并清空全仓 `TRANSITION_STUBS` 白名单",
+          "count": 2,
+          "reason": "ADR-20261217 UF-1.5 明确要求删除旧跳转文件与清空 TRANSITION_STUBS",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "并清理已失去存在的 `references/v2/SKILL.md`",
+          "count": 1,
+          "reason": "ADR-20261217 备选方案表陈述清理过渡文件代价",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        },
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "长期背负旧路径白名单与 `TRANSITION_STUBS` 维护债务",
+          "count": 1,
+          "reason": "ADR-20261217 备选方案表陈述不保留过渡桩理由",
+          "reviewer": "user",
+          "review_ref": "review:spec-20261217-uf9"
+        }
+      ]
+    },
+    {
+      "query": "12 条走法|12 playbooks|2 份按需专项总纲|two on-demand governance"
+    },
+    {
+      "query": "## 已启用：|## 已采用：|统一选修短入口模板"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "同触发异行为检查（直接干 vs 开 spec、delivery=none vs 发布拓扑）",
+      "conclusion": "changed",
+      "evidence": "SKILL.md 路由矩阵与 10-stages/20-decisions/25-standards/release.md 统一改为按客观触发与 delivery 4 档拓扑分流"
+    },
+    {
+      "item": "旧 owner 仍现行检查（原 25/26、迁出 30-playbooks、incident.md 与 v2/SKILL.md）",
+      "conclusion": "changed",
+      "evidence": "已通过 git mv 迁至 references/25-standards/，incident.md 合并删除，v2/SKILL.md 物理删除，旧路径 0 未授权残留"
+    },
+    {
+      "item": "多 owner 冲突与防散弹耦合检查（必读核与 25-standards/ 单一正文）",
+      "conclusion": "changed",
+      "evidence": "发布术语与三判据下沉至 25-standards/release.md；SKILL.md 与 L0-L2 仅留门禁名与指针，必读核压降至 14,648 字（< 14,850）"
+    },
+    {
+      "item": "保留文件与默认边界一致性检查（L0、40-cases、ADR-20261202 UH-1..3）",
+      "conclusion": "changed",
+      "evidence": "00-constitution.md 仅改第 41 行指针，40-cases 仅修 14 处链接，ADR-20261202 仅顶补互链与 :10,48 链接"
+    },
+    {
+      "item": "权限与安全不变式检查（delivery=none 下的 L0-1 与发布 5 不变式）",
+      "conclusion": "changed",
+      "evidence": "25-standards/release.md §一明确 5 条安全不变式全拓扑永久生效，10-stages 与 labels 绑定不可逆与 topology 子集"
+    }
+  ],
+  "path_ref_whitelist": [
+    {
+      "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+      "path": "references/v2/SKILL.md",
+      "reason": "ADR-20261217 UF-1.5 与备选表指明物理删除 references/v2/SKILL.md 的决策背景",
+      "reviewer": "user",
+      "review_ref": "review:spec-20261217-uf9"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "废除 5 项默认关闭选修开关并全量内置为 4 档 delivery 拓扑驱动，重组 references/25-standards/ 与 30-playbooks/，合并 release+incident，删除 references/v2/SKILL.md 并压降必读核至 14,850 字以下",
+    "old_behaviors": [
+      "5 个默认关闭的选修模块（adr、doc-lifecycle、issue-status、issue-type、release）及全仓（若采用）/仅已采用条件分支",
+      "25-spec-governance.md 与 26-review-contract.md 顶层放置以及 30-playbooks/ 混装硬规范与 incident.md 分立",
+      "references/v2/SKILL.md 过渡跳转桩与 specflow_meta._LEGACY_TRANSITION_STUBS 白名单逻辑",
+      "references/50-adapters/README.md 5 选修开关表、统一选修短入口模板与 16 条手工 gh label 命令"
+    ]
+  }
+}

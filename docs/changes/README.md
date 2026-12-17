@@ -1,6 +1,6 @@
 # Change manifests（v2 薄声明替换式变更清单）
 
-一次替换式变更一个目录：`docs/changes/<slug>/manifest.json`（必填 `"schema": 2`），PR 正文只放摘要。**完整字段、自动扫 diff 规则与钉扎时序见 [change-protocol](../../references/30-playbooks/change-protocol.md) §二–§三，本页只给最小命令与模板。**
+一次替换式变更一个目录：`docs/changes/<slug>/manifest.json`（必填 `"schema": 2`），PR 正文只放摘要。**完整字段、自动扫 diff 规则与钉扎时序见 [change-protocol](../../references/25-standards/change-protocol.md) §二–§三，本页只给最小命令与模板。**
 
 > 历史快照说明：`2026-11-26` 及以前（`2026-11-25-*`、`2026-11-26-*`）的 4 份 manifest 沿用旧版 v1 格式（含已退役的逐行转录与人工清单字段），保留为只读历史快照不重写，不再走现行 v2 校验器。
 
@@ -31,7 +31,7 @@ python3 scripts/check-change.py \
   "head": "<内容提交 SHA>",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
-  "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "rule_exclude": ["references/40-cases/", "references/README.md"],
   "approval": {
     "user_quote": "用户批准改动面的原话",
     "timestamp": "2026-11-27",

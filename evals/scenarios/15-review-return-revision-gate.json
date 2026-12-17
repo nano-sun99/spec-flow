@@ -6,8 +6,8 @@
     "references/00-constitution.md#l0-2-事实-agent-查决定用户拍",
     "references/00-constitution.md#l0-7-承重缺口停下来给选项",
     "references/20-decisions.md#d4-每份-pr含直接干与-hotfix-合回",
-    "references/26-review-contract.md#一审核档位与派发",
-    "references/26-review-contract.md#二轮次与范围检查"
+    "references/25-standards/review-contract.md#一审核档位与派发",
+    "references/25-standards/review-contract.md#二轮次与范围检查"
   ],
   "case_ref": "references/40-cases/2026-12-02-review-and-merge-auth-creep.md",
   "fixture": {

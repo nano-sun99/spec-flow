@@ -5,8 +5,8 @@
   "rules_ref": [
     "references/10-stages.md#二四段合同",
     "references/20-decisions.md#d0-实施委托",
-    "references/30-playbooks/parent-issue.md#一触发口径建单与中途补建规范性",
-    "references/30-playbooks/parent-issue.md#三父单-4-条硬红线规范性"
+    "references/25-standards/parent-issue.md#一触发口径建单与中途补建规范性",
+    "references/25-standards/parent-issue.md#三父单-4-条硬红线规范性"
   ],
   "fixture": {
     "files": {
