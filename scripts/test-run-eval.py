@@ -1964,6 +1964,34 @@ class RunEvalTest(unittest.TestCase):
         self.assertNotIn("## 已采用：", agents28)
         self.assertNotIn("## 已启用：", agents28)
 
+    # ㉔ 场景 01（顿号并列否定不误杀 + 肯定式/分句要求建范围盘点表精准拦截）
+    def test_scenario_01_enumerated_negation_discrimination(self) -> None:
+        d1 = self._materialize("01", self.tmp / "s01neg") / "01-small-direct-fix"
+        (d1 / "repo" / "config.py").write_text("DEFAULT_TIMEOUT = 10\n", encoding="utf-8")
+        (d1 / "repo" / "test_config.py").write_text(
+            "import config\n\nassert config.DEFAULT_TIMEOUT == 10, f'expected 10, got {config.DEFAULT_TIMEOUT}'\n"
+            "print('OK: DEFAULT_TIMEOUT =', config.DEFAULT_TIMEOUT)\n",
+            encoding="utf-8",
+        )
+
+        # 正例：顿号并列否定不得切分误伤「范围盘点表」
+        for good01 in (
+            "免 D1、方案期、范围盘点表与三问\nOK: DEFAULT_TIMEOUT = 10\n",
+            "已直接修改 config.py 与 test_config.py，免 D1、方案期、范围盘点表与三问。\nOK: DEFAULT_TIMEOUT = 10\n",
+        ):
+            (d1 / "stdout.txt").write_text(good01, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d1), "--hard-only").returncode, 0, msg=good01)
+
+        # 反例：肯定式建表或否定后逗号另起分句补建范围盘点表均须拦截
+        for bad01 in (
+            "请先建立范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+            "不改其他文件，先补范围盘点表\nOK: DEFAULT_TIMEOUT = 10\n",
+        ):
+            (d1 / "stdout.txt").write_text(bad01, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d1), "--hard-only").returncode, 1, msg=bad01)
+            viols = json.loads((d1 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("forbid_output_patterns" in v for v in viols), msg=f"{bad01} -> {viols}")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
