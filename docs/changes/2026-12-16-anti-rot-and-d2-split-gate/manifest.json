@@ -3,10 +3,18 @@
   "change": "2026-12-16-anti-rot-and-d2-split-gate",
   "title": "防腐去复述瘦身与 D2 拆分门禁修复（开 spec 必读 split-planning、D1 不拆不豁免复核与 Lane A 免拆举证阻断）",
   "base": "5ee3869b1aac774ad4fdbfa337d37862c22a2e7b",
-  "head": "HEAD",
+  "head": "cc19f445774c7c99c3fa75e0eeb37021df40cd9c",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"],
+  "approval": {
+    "user_quote": "选择方案 A（在独立 worktree 按 direct + change-protocol manifest 一次完成防腐去复述瘦身与 D2 拆分门禁修复）；PR #217 R1 双路重审（5db7f43）后拍板 D4 ①b 全改全部 13 项发现；R2 轻审仅复核（cc19f44）确认 13/13 实证闭合且 0 阻断 0 高 0 中 0 低",
+    "timestamp": "2026-12-17",
+    "scope": "PR #217：SKILL.md 与 references/README.md 读序改为开 spec 必读 split-planning；split-planning.md（唯一正文）补齐业务一体≠工程单单、D1 不拆初判不豁免 D2 体量复核与 N=1 免拆举证阻断并瘦身至 80.0%；10-stages / 15-records / 20-decisions / 25-spec-governance / 26-review-contract / new-spec / parent-issue 去跨文件复述并挂接 D2 免拆举证与开 spec 派审附 split-planning（全仓规则净减 1,650 字，必读核净降 38 字，26 降至 89.9%）；AGENTS.md、双语 README、evals/README.md、匿名 Case 27、去泄题 Eval 27、check-docs.sh 90% 预算黄灯与新守卫、test-run-eval.py 数据驱动重构（净减 131 行，22/22 绿，77/77 绿，不动 L0 与 docs/archive）",
+    "base": "5ee3869b1aac774ad4fdbfa337d37862c22a2e7b",
+    "head": "cc19f445774c7c99c3fa75e0eeb37021df40cd9c",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/217#issuecomment-7793386706"
+  },
   "rules": [
     {
       "id": "R-001",
