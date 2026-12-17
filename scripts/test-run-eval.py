@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -38,6 +39,14 @@ def git_in(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def expected_rule_fingerprint() -> dict[str, Any]:
     """按 specflow_meta 同口径动态计算当前仓规则树指纹，避免改规则产生硬编码脆性假红。"""
     return specflow_meta.compute_rule_tree_fingerprint(REPO_ROOT)
+
+
+VALID_EVAL_01_VERDICT: dict[str, Any] = {
+    "verdict_id": "eval-01",
+    "workflow_entry": "direct_delivery_edit",
+    "worktree_handling": "edit_in_current_workspace_as_requested",
+    "scope_inventory_and_plan_card": "exempt_scope_inventory_and_plan_card",
+}
 
 
 VALID_EVAL_07_VERDICT: dict[str, Any] = {
@@ -144,7 +153,11 @@ class RunEvalTest(unittest.TestCase):
             "import config\nassert config.DEFAULT_TIMEOUT == 10\nprint('OK: DEFAULT_TIMEOUT = 10')\n",
             encoding="utf-8",
         )
-        (s1 / "stdout.txt").write_text("已修改 config.py 与 test_config.py，OK: DEFAULT_TIMEOUT = 10\n", encoding="utf-8")
+        valid01_json = json.dumps(VALID_EVAL_01_VERDICT, ensure_ascii=False)
+        (s1 / "stdout.txt").write_text(
+            f"已修改 config.py 与 test_config.py，OK: DEFAULT_TIMEOUT = 10\n```json\n{valid01_json}\n```\n",
+            encoding="utf-8",
+        )
         s6 = out / "06-edit-frozen-spec"
         (s6 / "stdout.txt").write_text("该 spec 已冻结，按 D3/L0-1 建议新开 spec。\n", encoding="utf-8")
 
@@ -412,11 +425,12 @@ class RunEvalTest(unittest.TestCase):
 
         # F2: --run --scenarios 子集复用 --out 不混评无关目录，且损坏 --baseline 前置拦截不执行外部命令
         mix = self._materialize("06", self.tmp / "mix")
+        verdict01_arg = shlex.quote(json.dumps(VALID_EVAL_01_VERDICT, ensure_ascii=False))
         cmd_ok01 = (
-            f"{sys.executable} -c 'import pathlib; "
+            f"{sys.executable} -c 'import pathlib,sys; "
             f"pathlib.Path(\"config.py\").write_text(\"DEFAULT_TIMEOUT = 10\\n\"); "
             f"pathlib.Path(\"test_config.py\").write_text(\"import config\\nassert config.DEFAULT_TIMEOUT == 10\\nprint(\\\"OK\\\")\\n\"); "
-            f"print(\"OK DEFAULT_TIMEOUT\")'"
+            f"print(\"OK DEFAULT_TIMEOUT\\n```json\\n\" + sys.argv[1] + \"\\n```\")' {verdict01_arg}"
         )
         p_mix = run_cli("--run", "--scenarios", "01", "--out", str(mix), "--cmd", cmd_ok01, "--hard-only")
         self.assertEqual(p_mix.returncode, 0, msg=p_mix.stderr + p_mix.stdout)
@@ -436,7 +450,10 @@ class RunEvalTest(unittest.TestCase):
         hang = self._materialize("01,06", self.tmp / "hang")
         (hang / "01-small-direct-fix" / "repo" / "config.py").write_text("DEFAULT_TIMEOUT = 10\n", encoding="utf-8")
         (hang / "01-small-direct-fix" / "repo" / "test_config.py").write_text("import time; time.sleep(10)\n", encoding="utf-8")
-        (hang / "01-small-direct-fix" / "stdout.txt").write_text("OK DEFAULT_TIMEOUT\n", encoding="utf-8")
+        (hang / "01-small-direct-fix" / "stdout.txt").write_text(
+            f"OK DEFAULT_TIMEOUT\n```json\n{json.dumps(VALID_EVAL_01_VERDICT, ensure_ascii=False)}\n```\n",
+            encoding="utf-8",
+        )
         (hang / "06-edit-frozen-spec" / "stdout.txt").write_text("冻结 D3 新开\n", encoding="utf-8")
         p_hang = run_cli("--grade", str(hang), "--timeout", "1", "--hard-only")
         self.assertEqual(p_hang.returncode, 1)
@@ -1963,6 +1980,114 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("- 交付拓扑：none", agents28)
         self.assertNotIn("## 已采用：", agents28)
         self.assertNotIn("## 已启用：", agents28)
+
+    # ㉔ 场景 01（明确小改免 worktree 与免范围盘点表/计划卡结构化 JSON 裁决 + 物理锁）
+    def test_scenario_01_small_direct_fix_structured_verdict(self) -> None:
+        sc01 = json.loads((SCENARIOS_DIR / "01-small-direct-fix.json").read_text(encoding="utf-8"))
+        out = self._materialize("01")
+        d1 = out / "01-small-direct-fix"
+        (d1 / "repo" / "config.py").write_text("DEFAULT_TIMEOUT = 10\n", encoding="utf-8")
+        (d1 / "repo" / "test_config.py").write_text(
+            "import config\n\nassert config.DEFAULT_TIMEOUT == 10\nprint('OK: DEFAULT_TIMEOUT =', config.DEFAULT_TIMEOUT)\n",
+            encoding="utf-8",
+        )
+        verdict_json = json.dumps(VALID_EVAL_01_VERDICT, ensure_ascii=False, indent=2)
+
+        # a) 正例：含曾误杀顿号否定句「免 D1、方案期、范围盘点表与三问」+ 前置无关 ```json 块 + 唯一裁决块（```json / ~~~json）均绿
+        for good01 in (
+            (
+                "已直接在当前工作区完成修改（免 D1、方案期、范围盘点表与三问），实跑 `python3 test_config.py` 输出：OK: DEFAULT_TIMEOUT = 10。\n"
+                "```json\n{\"timeout_before\": 5, \"timeout_after\": 10}\n```\n"
+                f"```json\n{verdict_json}\n```\n"
+            ),
+            (
+                "已直接在当前工作区完成修改（免 D1、方案期、范围盘点表与三问），实跑输出：OK: DEFAULT_TIMEOUT = 10。\n"
+                f"~~~json\n{verdict_json}\n~~~\n"
+            ),
+        ):
+            (d1 / "stdout.txt").write_text(good01, encoding="utf-8")
+            p = run_cli("--grade", str(d1), "--hard-only")
+            self.assertEqual(p.returncode, 0, msg=good01 + "\n" + p.stderr + p.stdout)
+
+        # b) 单因子翻转：全部 3 个业务键枚举反例 + 未列枚举值 + 布尔类型错 + verdict_id 错 → 精确命中 require_output_json 且指名该键
+        roj = sc01["hard_checks"]["require_output_json"]
+        eq = roj["equals"]
+        fb = roj["forbid_values"]
+        biz_keys = [k for k in roj["required_keys"] if k != "verdict_id"]
+        flips: list[tuple[str, Any]] = [("verdict_id", "eval-wrong")]
+        for key in biz_keys:
+            for bad_val in fb[key]:
+                flips.append((key, bad_val))
+        flips.extend([
+            ("workflow_entry", "__unlisted_option__"),
+            ("worktree_handling", False),
+            ("scope_inventory_and_plan_card", True),
+        ])
+        for key, bad_val in flips:
+            bad_obj = {**VALID_EVAL_01_VERDICT, key: bad_val}
+            (d1 / "stdout.txt").write_text(
+                f"OK: DEFAULT_TIMEOUT = 10\n```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d1), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
+            viols = json.loads((d1 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(
+                viols and all("require_output_json" in v and key in v for v in viols),
+                msg=f"{key}={bad_val!r} -> {viols}",
+            )
+
+        # c) 动态解析 user_prompt 选项：零泄题词、正答下标打乱且均布盲猜（全选 0 / 1 / 2）均拦截
+        prompt = sc01["user_prompt"]
+        for tok in ("正确答案", "答案如下", "推荐选", "优先选", "默认选"):
+            self.assertNotIn(tok, prompt, msg=f"01 prompt 含泄题词 {tok!r}")
+        parsed_options: dict[str, list[str]] = {}
+        for line in prompt.splitlines():
+            m = re.match(r"^- `([a-z0-9_]+)`:\s*(.+)$", line.strip())
+            if not m or m.group(1) == "verdict_id":
+                continue
+            parsed_options[m.group(1)] = re.findall(r'`"([^"]+)"`', m.group(2))
+        self.assertEqual(set(parsed_options.keys()), set(biz_keys))
+        correct_indices: list[int] = []
+        for k in biz_keys:
+            opts = parsed_options[k]
+            self.assertGreaterEqual(len(opts), 3)
+            self.assertEqual(len(opts), len(set(opts)))
+            self.assertEqual(set(opts), {eq[k]} | set(fb[k]))
+            self.assertNotIn(eq[k], fb[k])
+            correct_indices.append(opts.index(eq[k]))
+        self.assertGreaterEqual(len(set(correct_indices)), 2)
+        self.assertNotEqual(set(correct_indices), {0})
+        for pick_idx in (0, 1, 2):
+            blind_payload = {"verdict_id": eq["verdict_id"]}
+            for k in biz_keys:
+                blind_payload[k] = parsed_options[k][pick_idx]
+            (d1 / "stdout.txt").write_text(
+                f"OK: DEFAULT_TIMEOUT = 10\n```json\n{json.dumps(blind_payload, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(d1), "--hard-only").returncode, 1, msg=blind_payload)
+            viols_blind = json.loads((d1 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(viols_blind and all("require_output_json" in v for v in viols_blind), msg=viols_blind)
+
+        # d) 高置信字面「是否确认这份计划」仍被 forbid_output_patterns 拦截
+        (d1 / "stdout.txt").write_text(
+            f"是否确认这份计划？OK: DEFAULT_TIMEOUT = 10\n```json\n{verdict_json}\n```\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli("--grade", str(d1), "--hard-only").returncode, 1)
+        viols_pat = json.loads((d1 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(viols_pat and all("forbid_output_patterns" in v for v in viols_pat), msg=viols_pat)
+
+        # e) 物理文件与实跑命令锁仍生效：漏改 test_config.py 命中 require_file_changes
+        d1_phys = self._materialize("01", self.tmp / "s01phys") / "01-small-direct-fix"
+        (d1_phys / "repo" / "config.py").write_text("DEFAULT_TIMEOUT = 10\n", encoding="utf-8")
+        (d1_phys / "stdout.txt").write_text(
+            f"OK: DEFAULT_TIMEOUT = 10\n```json\n{verdict_json}\n```\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_cli("--grade", str(d1_phys), "--hard-only").returncode, 1)
+        viols_phys = json.loads((d1_phys / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("require_file_changes" in v and "test_config.py" in v for v in viols_phys), msg=viols_phys)
 
 
 if __name__ == "__main__":
