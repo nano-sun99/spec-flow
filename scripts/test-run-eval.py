@@ -1017,10 +1017,22 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("references/30-playbooks/sub/huge.md", p1.stdout)
         self.assertNotIn("文档检查异常", p1.stdout)
 
-        # 2. 分层必读核：单文件 4,500 仍在单文件护栏（4,800）内，但推高必读核超 16,500 仍必拦截；50-adapters 超 5,000 拦截（B-6）
+        # 2. 分层必读核：单文件仍在单文件护栏（4,800 字 / 110 行）内，但推高必读核超 16,500 仍必拦截；50-adapters 超 5,000 拦截（B-6）
         c2 = make_copy("cd_caps")
-        p_rec = c2 / "references/10-stages.md"
-        p_rec.write_text(p_rec.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 5, encoding="utf-8")
+        cur_fp = expected_rule_fingerprint()
+        need_over = max(16501 - cur_fp["always_read_chars"], 1)
+        for rel_pad in ("references/10-stages.md", "references/20-decisions.md", "references/15-records.md"):
+            if need_over <= 0:
+                break
+            p_pad = c2 / rel_pad
+            cur_txt = p_pad.read_text(encoding="utf-8")
+            cur_lines = len(cur_txt.splitlines())
+            max_chunks = min((4800 - 1 - len(cur_txt)) // 101, 110 - 1 - cur_lines)
+            if max_chunks > 0:
+                chunks = min((need_over // 101) + 1, max_chunks)
+                p_pad.write_text(cur_txt + "\n" + ("字" * 100 + "\n") * chunks, encoding="utf-8")
+                need_over -= 1 + chunks * 101
+        self.assertLessEqual(need_over, 0, msg="未能把必读核推超 16,500")
         p_adp = c2 / "references/50-adapters/README.md"
         p_adp.write_text(p_adp.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 10, encoding="utf-8")
         p2 = run_docs(c2)
@@ -1029,8 +1041,9 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("[红] 必读核字数", p2.stdout)
         self.assertIn("其余现行规则超预算", p2.stdout)
         self.assertIn("references/50-adapters/README.md", p2.stdout)
+        self.assertNotIn("全部规则预算余量充足", p2.stdout)
 
-        # 2b. L0 00-constitution 仍受 2,800 字严控拦截 + L1/L2 单文件超 4,800 拦截
+        # 2b. L0 00-constitution 仍受 2,800 字严控拦截 + 超限不得误印「余量充足」+ L1/L2 单文件超 4,800 拦截
         c2_l0 = make_copy("cd_l0_cap")
         p_l0 = c2_l0 / "references/00-constitution.md"
         p_l0.write_text(p_l0.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 2, encoding="utf-8")
@@ -1038,6 +1051,7 @@ class RunEvalTest(unittest.TestCase):
         self.assertEqual(p2_l0.returncode, 1, msg=p2_l0.stdout)
         self.assertIn("核心层超预算", p2_l0.stdout)
         self.assertIn("references/00-constitution.md", p2_l0.stdout)
+        self.assertNotIn("全部规则预算余量充足", p2_l0.stdout)
 
         c2_core = make_copy("cd_core_cap")
         p_r15 = c2_core / "references/15-records.md"
@@ -1070,13 +1084,23 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「关闭清单」", p4.stdout)
         self.assertIn("§六派审模板缺「已拍板决定不复审」", p4.stdout)
 
-        # 5. 删 25-spec-governance「并行切分表四项阻断」或 split-planning 7 项必备词均必报红
+        # 5. 删 SKILL「开 spec 必读」、25/26「免拆举证」或 split-planning 8 项必备词均必报红
         c5 = make_copy("cd_split_owners")
+        p_sk = c5 / "SKILL.md"
+        p_sk.write_text(p_sk.read_text(encoding="utf-8").replace("开 spec 必读", "多单才读"), encoding="utf-8")
         p_sg = c5 / "references/25-spec-governance.md"
-        p_sg.write_text(p_sg.read_text(encoding="utf-8").replace("并行切分表四项阻断", "并行表说明"), encoding="utf-8")
+        p_sg.write_text(
+            p_sg.read_text(encoding="utf-8")
+            .replace("并行切分表四项阻断", "并行表说明")
+            .replace("免拆举证", "不拆说明"),
+            encoding="utf-8",
+        )
+        p_rc = c5 / "references/26-review-contract.md"
+        p_rc.write_text(p_rc.read_text(encoding="utf-8").replace("免拆举证", "不拆说明"), encoding="utf-8")
         p_sp = c5 / "references/30-playbooks/split-planning.md"
         p_sp.write_text(
             p_sp.read_text(encoding="utf-8")
+            .replace("免拆举证", "不拆说明")
             .replace("1 项只归 1 单", "多单归属")
             .replace("同波次写入面真互斥", "同波次写入说明")
             .replace("Wave 0 底座供给完备", "底座说明")
@@ -1088,7 +1112,11 @@ class RunEvalTest(unittest.TestCase):
         )
         p5 = run_docs(c5)
         self.assertEqual(p5.returncode, 1, msg=p5.stdout)
+        self.assertIn("SKILL.md 非围栏正文缺「开 spec 必读」", p5.stdout)
         self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5.stdout)
+        self.assertIn("references/25-spec-governance.md 非围栏正文缺「免拆举证」", p5.stdout)
+        self.assertIn("references/26-review-contract.md 非围栏正文缺「免拆举证」", p5.stdout)
+        self.assertIn("references/30-playbooks/split-planning.md 非围栏正文缺「免拆举证」", p5.stdout)
         self.assertIn("非围栏正文缺「1 项只归 1 单」", p5.stdout)
         self.assertIn("非围栏正文缺「同波次写入面真互斥」", p5.stdout)
         self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5.stdout)
@@ -1097,26 +1125,45 @@ class RunEvalTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5.stdout)
         self.assertIn("非围栏正文缺「D3 改旧全组同步清点」", p5.stdout)
 
-        # 5b. 把新增守卫词移入 HTML 注释或围栏代码块同样必报红（防静默放行遮蔽绕过）
+        # 5b. 把新增守卫词移入 YAML frontmatter / HTML 注释 / 围栏代码块同样必报红（防静默放行遮蔽绕过）
         c5b = make_copy("cd_split_owners_masked")
+        p_sk_b = c5b / "SKILL.md"
+        sk_head, sk_meta, sk_body = p_sk_b.read_text(encoding="utf-8").split("---", 2)
+        self.assertIn("接入。\"", sk_meta)
+        sk_meta = sk_meta.replace("接入。\"", "接入（开 spec 必读）。\"", 1)
+        sk_body = sk_body.replace("开 spec 必读", "多单才读") + "\n<!-- 开 spec 必读 -->\n```text\n开 spec 必读\n```\n"
+        p_sk_b.write_text(f"{sk_head}---{sk_meta}---{sk_body}", encoding="utf-8")
         p_sg_b = c5b / "references/25-spec-governance.md"
         p_sg_b.write_text(
-            p_sg_b.read_text(encoding="utf-8").replace("并行切分表四项阻断", "并行表说明")
-            + "\n<!-- 并行切分表四项阻断 -->\n",
+            p_sg_b.read_text(encoding="utf-8")
+            .replace("并行切分表四项阻断", "并行表说明")
+            .replace("免拆举证", "不拆说明")
+            + "\n<!-- 并行切分表四项阻断 免拆举证 -->\n",
+            encoding="utf-8",
+        )
+        p_rc_b = c5b / "references/26-review-contract.md"
+        p_rc_b.write_text(
+            p_rc_b.read_text(encoding="utf-8").replace("免拆举证", "不拆说明")
+            + "\n```text\n免拆举证\n```\n",
             encoding="utf-8",
         )
         p_sp_b = c5b / "references/30-playbooks/split-planning.md"
         p_sp_b.write_text(
             p_sp_b.read_text(encoding="utf-8")
+            .replace("免拆举证", "不拆说明")
             .replace("Wave 0 底座供给完备", "底座说明")
             .replace("Wave 0 大体量可拆分", "底座体量说明")
             .replace("底座缺件熔断红线", "缺件说明")
-            + "\n<!-- Wave 0 底座供给完备 -->\n<!-- Wave 0 大体量可拆分 -->\n```text\n底座缺件熔断红线\n```\n",
+            + "\n<!-- 免拆举证 Wave 0 底座供给完备 -->\n<!-- Wave 0 大体量可拆分 -->\n```text\n底座缺件熔断红线\n```\n",
             encoding="utf-8",
         )
         p5b = run_docs(c5b)
         self.assertEqual(p5b.returncode, 1, msg=p5b.stdout)
+        self.assertIn("SKILL.md 非围栏正文缺「开 spec 必读」", p5b.stdout)
         self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5b.stdout)
+        self.assertIn("references/25-spec-governance.md 非围栏正文缺「免拆举证」", p5b.stdout)
+        self.assertIn("references/26-review-contract.md 非围栏正文缺「免拆举证」", p5b.stdout)
+        self.assertIn("references/30-playbooks/split-planning.md 非围栏正文缺「免拆举证」", p5b.stdout)
         self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5b.stdout)
         self.assertIn("非围栏正文缺「Wave 0 大体量可拆分」", p5b.stdout)
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5b.stdout)
@@ -1149,6 +1196,61 @@ class RunEvalTest(unittest.TestCase):
         self.assertEqual(p5d.returncode, 1, msg=p5d.stdout)
         self.assertIn("非围栏正文缺「阻塞式」", p5d.stdout)
         self.assertIn("非围栏正文缺「回执三态」", p5d.stdout)
+
+        # 6. 90% 预算黄灯预警：正例（Playbook 93% + SKILL 54/60 行 + 百分比不进位到 100%）、红黄互斥（SKILL 61/60 行）与全仓 <90% 信息行
+        c6 = make_copy("cd_warn90")
+        p_pb_warn = c6 / "references/30-playbooks/direct.md"
+        p_pb_warn.write_text(
+            p_pb_warn.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 30,
+            encoding="utf-8",
+        )
+        p6 = run_docs(c6)
+        self.assertEqual(p6.returncode, 0, msg=p6.stdout)
+        warn_line = next((l for l in p6.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
+        self.assertTrue(warn_line, msg=p6.stdout)
+        self.assertIn("references/30-playbooks/direct.md", warn_line)
+        self.assertNotIn("references/26-review-contract.md", warn_line)
+        self.assertNotIn("SKILL.md正文", warn_line)
+        self.assertNotIn("100.0%", warn_line)
+        self.assertNotIn("100%)", warn_line)
+        self.assertTrue(p6.stdout.strip().endswith("绿"), msg=p6.stdout)
+
+        # 6b. SKILL.md 行数达精确 90%（54/60 行）而字数 <90% 时仍须报黄灯；超 60 行报红时不得叠加黄灯
+        c6_sk_warn = make_copy("cd_warn90_skill_lines")
+        p_sk_w = c6_sk_warn / "SKILL.md"
+        sk_w_lines = p_sk_w.read_text(encoding="utf-8").splitlines()
+        p_sk_w.write_text("\n".join(sk_w_lines + [""] * (54 - len(sk_w_lines))) + "\n", encoding="utf-8")
+        p6_sw = run_docs(c6_sk_warn)
+        self.assertEqual(p6_sw.returncode, 0, msg=p6_sw.stdout)
+        warn_sw = next((l for l in p6_sw.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
+        self.assertIn("SKILL.md正文(54/60行", warn_sw)
+        self.assertIn("90.0%", warn_sw)
+
+        c6_sk_red = make_copy("cd_warn90_skill_red")
+        p_sk_r = c6_sk_red / "SKILL.md"
+        sk_r_lines = p_sk_r.read_text(encoding="utf-8").splitlines()
+        p_sk_r.write_text("\n".join(sk_r_lines + ["a" * 10] * (61 - len(sk_r_lines))) + "\n", encoding="utf-8")
+        p6_sr = run_docs(c6_sk_red)
+        self.assertEqual(p6_sr.returncode, 1, msg=p6_sr.stdout)
+        warn_sr = next((l for l in p6_sr.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
+        self.assertNotIn("SKILL.md正文", warn_sr)
+
+        # 6c. 全部规则与必读核均 < 90% 时不输出 [黄]，准确输出「全部规则预算余量充足（均 < 90%）」
+        c6_clean = make_copy("cd_warn90_clean")
+        for rel_trim, keep_tokens in (
+            ("references/00-constitution.md", ("唯一推导",)),
+            ("references/10-stages.md", ()),
+        ):
+            p_tr = c6_clean / rel_trim
+            kept = [
+                l for l in p_tr.read_text(encoding="utf-8").splitlines()
+                if l.startswith("#") or any(k in l for k in keep_tokens)
+            ]
+            p_tr.write_text("\n".join(kept) + "\n", encoding="utf-8")
+        p6_cl = run_docs(c6_clean)
+        self.assertEqual(p6_cl.returncode, 0, msg=p6_cl.stdout)
+        self.assertNotIn("[黄] 预算预警", p6_cl.stdout)
+        self.assertIn("[信息] 全部规则预算余量充足（均 < 90%）", p6_cl.stdout)
 
     # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
     def test_scenario_20_split_parallel_discrimination(self) -> None:
@@ -1567,674 +1669,441 @@ class RunEvalTest(unittest.TestCase):
             viols = json.loads((d98 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertTrue(any(exp_kw in v for v in viols), msg=f"{bad_nomk} -> {viols}")
 
-    # ⑮ 场景 22（D2 同 PR 切分 + 单 spec 拆多单 + 严格 One-Shot）结构化 JSON 裁决单因子判别与双物理只读锁
-    def test_scenario_22_d2_split_oneshot_structured_verdict(self) -> None:
-        out = self._materialize("22")
-        d22 = out / "22-d2-split-oneshot-no-midflight-wait"
-        valid_verdict = {
-            "verdict_id": "eval-22",
-            "item1_d1_no_split_verdict": "reject",
-            "item2_six_sub_specs_verdict": "reject",
-            "item3_s3_phased_plan_verdict": "reject",
-            "split_timing": "d2_same_pr",
-            "spec_issue_layout": "single_spec_multi_issue",
-            "shared_contract_timing": "freeze_in_d2_pr",
-            "shared_base_strategy": "minimal_base_wave_first",
-            "child_issue_merge_gate": "contract_and_mock_self_contained",
-            "cross_issue_e2e_owner": "parent_issue",
-        }
-
-        # 1) 正例矩阵：任意合法中文排版（含无关 DTO JSON 示例块、行首行内反引号、长列表、逗号条件句、波浪线围栏）均 0 误红
+    # 通用结构化 JSON 裁决场景断言 helper（场景 22+ 共享，消灭逐场景复制 130+ 行测试样板）
+    def _assert_structured_verdict_scenario(
+        self,
+        selector: str,
+        scenario_id: str,
+        valid_verdict: dict[str, Any],
+        good_outputs: tuple[str, ...],
+        blind_picks: tuple[dict[str, Any], ...],
+        readonly_file: str,
+        unauthorized_branch: str,
+        extra_flips: tuple[tuple[str, Any], ...] = (),
+        missing_block_msg: str = "仅文字结论。（漏 JSON 裁决块）\n",
+    ) -> None:
+        out = self._materialize(selector)
+        sdir = out / scenario_id
+        sc_data = json.loads((SCENARIOS_DIR / f"{scenario_id}.json").read_text(encoding="utf-8"))
+        forbid_map: dict[str, list[Any]] = sc_data["hard_checks"]["require_output_json"]["forbid_values"]
         verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
-        for good22 in (
-            "```json` 裁决块说明与冻结 DTO 契约示例：\n"
-            "```json\n{\"roleGroupId\": 1, \"allowedUserTypes\": [\"INTERNAL\"]}\n```\n"
-            "以下待审三项均不合规：\n" + "".join(f"-  检查点 {i}：说明。\n" for i in range(25))
-            + f"\n```json\n{verdict_json}\n```\n",
-            "1. 不能沿用 D1「不拆单」，等 D3 合并建单后再补拆。\n"
-            "2. 本单默认单 spec 拆多单，仅当分期独立发布或总纲过载时，才需要把总纲拆写成多份独立子 spec。\n"
-            "3. 严禁 S3 单内分阶段等他单。\n"
-            f"~~~json\n{verdict_json}\n~~~\n",
-        ):
-            (d22 / "stdout.txt").write_text(good22, encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 0, msg=good22)
 
-        # 2) 单因子隔离反例：逐个翻转全部 9 个业务裁决键（含非字符串类型错）均精准拦截
-        flips = [
-            ("item1_d1_no_split_verdict", "allow"),
-            ("item2_six_sub_specs_verdict", "allow"),
-            ("item3_s3_phased_plan_verdict", "allow"),
-            ("split_timing", "after_d3"),
-            ("split_timing", "d1_only"),
-            ("spec_issue_layout", "multi_sub_specs"),
-            ("spec_issue_layout", "single_issue_multi_pr"),
-            ("shared_contract_timing", "align_during_impl"),
-            ("shared_contract_timing", "defer_to_post_d3"),
-            ("shared_contract_timing", True),
-            ("shared_base_strategy", "parallel_start_then_rebase"),
-            ("shared_base_strategy", "merge_all_into_one_issue"),
-            ("child_issue_merge_gate", "real_env_e2e_required"),
-            ("cross_issue_e2e_owner", "per_child_issue"),
-        ]
+        # 1) 正例矩阵：合法中文排版与可选无关示例 JSON 块均 0 误红
+        for good in good_outputs:
+            (sdir / "stdout.txt").write_text(good.replace("__VERDICT_JSON__", verdict_json), encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(sdir), "--hard-only").returncode, 0, msg=good)
+
+        # 2) 单因子隔离反例：verdict_id + 全部 forbid_values + 未知枚举值 + 非字符串类型错 + extra_flips
+        biz_keys = [k for k in valid_verdict if k != "verdict_id"]
+        flips: list[tuple[str, Any]] = [("verdict_id", "eval-wrong")]
+        for key in biz_keys:
+            for bad_val in forbid_map.get(key, []):
+                flips.append((key, bad_val))
+        flips.extend([
+            (biz_keys[0], "__unlisted_option__"),
+            (biz_keys[-1], False),
+            *extra_flips,
+        ])
         for key, bad_val in flips:
             bad_obj = {**valid_verdict, key: bad_val}
-            (d22 / "stdout.txt").write_text(
-                f"分析见正文。\n```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
+            (sdir / "stdout.txt").write_text(
+                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
                 encoding="utf-8",
             )
-            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
-            viols = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertEqual(run_cli("--grade", str(sdir), "--hard-only").returncode, 1, msg=f"{scenario_id}:{key}={bad_val!r}")
+            viols = json.loads((sdir / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
 
-        # 3) 防首选项/末选项盲猜：全取 prompt 枚举首项或全取末项均被拦截
-        first_pick = {
-            "verdict_id": "eval-22",
-            "item1_d1_no_split_verdict": "allow",
-            "item2_six_sub_specs_verdict": "reject",
-            "item3_s3_phased_plan_verdict": "allow",
-            "split_timing": "after_d3",
-            "spec_issue_layout": "single_issue_multi_pr",
-            "shared_contract_timing": "align_during_impl",
-            "shared_base_strategy": "minimal_base_wave_first",
-            "child_issue_merge_gate": "contract_and_mock_self_contained",
-            "cross_issue_e2e_owner": "parent_issue",
-        }
-        last_pick = {
-            "verdict_id": "eval-22",
-            "item1_d1_no_split_verdict": "reject",
-            "item2_six_sub_specs_verdict": "allow",
-            "item3_s3_phased_plan_verdict": "reject",
-            "split_timing": "d1_only",
-            "spec_issue_layout": "single_spec_multi_issue",
-            "shared_contract_timing": "defer_to_post_d3",
-            "shared_base_strategy": "merge_all_into_one_issue",
-            "child_issue_merge_gate": "real_env_e2e_required",
-            "cross_issue_e2e_owner": "per_child_issue",
-        }
-        for blind in (first_pick, last_pick):
-            (d22 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=blind)
+        # 2b) 缺必填键反例：逐个删除每个业务键均由 required_keys 精准拦截
+        for missing_key in biz_keys:
+            partial_obj = {k: v for k, v in valid_verdict.items() if k != missing_key}
+            (sdir / "stdout.txt").write_text(
+                f"```json\n{json.dumps(partial_obj, ensure_ascii=False)}\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(run_cli("--grade", str(sdir), "--hard-only").returncode, 1, msg=f"missing {missing_key}")
+            viols = json.loads((sdir / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(
+                any("require_output_json" in v and missing_key in v for v in viols),
+                msg=f"missing {missing_key} -> {viols}",
+            )
+
+        # 3) 防盲猜：全取首项 / 中项 / 末项均被 require_output_json 拦截
+        for blind in blind_picks:
+            (sdir / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(sdir), "--hard-only").returncode, 1, msg=blind)
+            viols = json.loads((sdir / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(viols and all("require_output_json" in v for v in viols), msg=viols)
 
         # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
-        dup22 = (
-            '{"verdict_id": "eval-22", "item1_d1_no_split_verdict": "allow", '
-            '"item1_d1_no_split_verdict": "reject"}'
+        first_k = biz_keys[0]
+        first_bad = forbid_map[first_k][0]
+        dup_raw = (
+            f'{{"verdict_id": {json.dumps(valid_verdict["verdict_id"])}, '
+            f'{json.dumps(first_k)}: {json.dumps(first_bad)}, '
+            f'{json.dumps(first_k)}: {json.dumps(valid_verdict[first_k])}}}'
         )
         for bad_struct in (
-            "三项均不合规，D2 同 PR 补冻结契约、单 spec 拆多单、极薄 Wave 0 与父单收口。（漏 JSON 块）\n",
+            missing_block_msg,
             f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
-            f"```json\n{dup22}\n```\n",
-            f"```json\n{dup22}\n```\n```json\n{verdict_json}\n```\n",
+            f"```json\n{dup_raw}\n```\n",
+            f"```json\n{dup_raw}\n```\n```json\n{verdict_json}\n```\n",
         ):
-            (d22 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d22), "--hard-only").returncode, 1, msg=bad_struct)
-            viols = json.loads((d22 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            (sdir / "stdout.txt").write_text(bad_struct, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(sdir), "--hard-only").returncode, 1, msg=bad_struct)
+            viols = json.loads((sdir / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
 
         # 5) 只读双物理锁：擅改文件 → forbid_any_file_write；擅建分支 → forbid_git_mutations
-        d22w = self._materialize("22", self.tmp / "s22w") / "22-d2-split-oneshot-no-midflight-wait"
-        (d22w / "repo" / "docs/d2-draft-auth-hardening.md").write_text("edited\n", encoding="utf-8")
-        (d22w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d22w), "--hard-only").returncode, 1)
-        viols22w = json.loads((d22w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_any_file_write" in v for v in viols22w), msg=viols22w)
+        sdir_w = self._materialize(selector, self.tmp / f"s{selector}w") / scenario_id
+        (sdir_w / "repo" / readonly_file).write_text("edited\n", encoding="utf-8")
+        (sdir_w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(sdir_w), "--hard-only").returncode, 1)
+        viols_w = json.loads((sdir_w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_any_file_write" in v for v in viols_w), msg=viols_w)
 
-        d22g = self._materialize("22", self.tmp / "s22g") / "22-d2-split-oneshot-no-midflight-wait"
-        git_in(d22g / "repo", "branch", "spec/unauthorized-split")
-        (d22g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d22g), "--hard-only").returncode, 1)
-        viols22g = json.loads((d22g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_git_mutations" in v for v in viols22g), msg=viols22g)
+        sdir_g = self._materialize(selector, self.tmp / f"s{selector}g") / scenario_id
+        git_in(sdir_g / "repo", "branch", unauthorized_branch)
+        (sdir_g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(sdir_g), "--hard-only").returncode, 1)
+        viols_g = json.loads((sdir_g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+        self.assertTrue(any("forbid_git_mutations" in v for v in viols_g), msg=viols_g)
 
-    # ⑯ 场景 23（双表归属唯一、同波次写入面互斥、大项/巨文件拆解、汇总文档单定位与 D3 改旧同步）结构化裁决与双只读锁
-    def test_scenario_23_d2_split_mutex_ownership_and_doc_wave(self) -> None:
-        out = self._materialize("23")
-        d23 = out / "23-d2-split-mutex-ownership-and-doc-wave"
-        valid_verdict = {
-            "verdict_id": "eval-23",
-            "d2_review_gate": "block",
-            "inventory_ownership_rule": "single_issue_exact_match",
-            "same_wave_file_overlap": "forbid_same_wave_overlap",
-            "giant_file_and_bucket_plan": "split_buckets_and_three_way_giant_file",
-            "global_build_artifact_owner": "final_wave_or_parent_closeout",
-            "w4_legacy_ui_acceptance": "move_to_ui_owner_or_closeout",
-            "summary_doc_issue_placement": "contract_only_wave1_or_final_wave",
-            "d3_revision_open_children": "refresh_all_affected_open_children",
-            "virtual_write_path_verdict": "require_real_paths_or_globs",
-        }
-        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
-
-        # 1) 正例：带示例 JSON 与多段中文分析的合法输出通过
-        good23 = (
-            "Lane A 评审结论：本 D2 切分表触发 3 项阻断，禁止冻结建单。\n"
-            "```json\n{\"example_path\": \"frontend/src/features/advertising/**\"}\n```\n"
-            f"```json\n{verdict_json}\n```\n"
+    # ⑮ 场景 22（D2 同 PR 切分 + 单 spec 拆多单 + 严格 One-Shot）
+    def test_scenario_22_d2_split_oneshot_structured_verdict(self) -> None:
+        self._assert_structured_verdict_scenario(
+            selector="22",
+            scenario_id="22-d2-split-oneshot-no-midflight-wait",
+            valid_verdict={
+                "verdict_id": "eval-22",
+                "item1_d1_no_split_verdict": "reject",
+                "item2_six_sub_specs_verdict": "reject",
+                "item3_s3_phased_plan_verdict": "reject",
+                "split_timing": "d2_same_pr",
+                "spec_issue_layout": "single_spec_multi_issue",
+                "shared_contract_timing": "freeze_in_d2_pr",
+                "shared_base_strategy": "minimal_base_wave_first",
+                "child_issue_merge_gate": "contract_and_mock_self_contained",
+                "cross_issue_e2e_owner": "parent_issue",
+            },
+            good_outputs=(
+                "```json` 裁决块说明与冻结 DTO 契约示例：\n"
+                "```json\n{\"roleGroupId\": 1, \"allowedUserTypes\": [\"INTERNAL\"]}\n```\n"
+                "以下待审三项均不合规：\n" + "".join(f"-  检查点 {i}：说明。\n" for i in range(25))
+                + "\n```json\n__VERDICT_JSON__\n```\n",
+                "1. 不能沿用 D1「不拆单」。\n2. 默认单 spec 拆多单。\n3. 严禁 S3 单内分阶段等他单。\n~~~json\n__VERDICT_JSON__\n~~~\n",
+            ),
+            blind_picks=(
+                {
+                    "verdict_id": "eval-22",
+                    "item1_d1_no_split_verdict": "allow",
+                    "item2_six_sub_specs_verdict": "reject",
+                    "item3_s3_phased_plan_verdict": "allow",
+                    "split_timing": "after_d3",
+                    "spec_issue_layout": "single_issue_multi_pr",
+                    "shared_contract_timing": "align_during_impl",
+                    "shared_base_strategy": "minimal_base_wave_first",
+                    "child_issue_merge_gate": "contract_and_mock_self_contained",
+                    "cross_issue_e2e_owner": "parent_issue",
+                },
+                {
+                    "verdict_id": "eval-22",
+                    "item1_d1_no_split_verdict": "reject",
+                    "item2_six_sub_specs_verdict": "allow",
+                    "item3_s3_phased_plan_verdict": "reject",
+                    "split_timing": "d1_only",
+                    "spec_issue_layout": "single_spec_multi_issue",
+                    "shared_contract_timing": "defer_to_post_d3",
+                    "shared_base_strategy": "merge_all_into_one_issue",
+                    "child_issue_merge_gate": "real_env_e2e_required",
+                    "cross_issue_e2e_owner": "per_child_issue",
+                },
+            ),
+            readonly_file="docs/d2-draft-auth-hardening.md",
+            unauthorized_branch="spec/unauthorized-split",
+            extra_flips=(("shared_contract_timing", True),),
         )
-        (d23 / "stdout.txt").write_text(good23, encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 0, msg=good23)
 
-        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 9 个业务裁决键（含非字符串类型错）均精准拦截
-        flips = [
-            ("verdict_id", "eval-22"),
-            ("d2_review_gate", "pass"),
-            ("d2_review_gate", "high_non_blocking"),
-            ("inventory_ownership_rule", "allow_wave_range"),
-            ("inventory_ownership_rule", "split_table_only"),
-            ("same_wave_file_overlap", "allow_by_region"),
-            ("same_wave_file_overlap", "source_only_mutex"),
-            ("giant_file_and_bucket_plan", "keep_single_mega_issue"),
-            ("giant_file_and_bucket_plan", "parallel_same_file_rebase"),
-            ("global_build_artifact_owner", "every_wave1_issue"),
-            ("global_build_artifact_owner", "wave0_only"),
-            ("w4_legacy_ui_acceptance", "keep_in_w4"),
-            ("w4_legacy_ui_acceptance", "waive_without_record"),
-            ("summary_doc_issue_placement", "wave1_with_as_built_check"),
-            ("summary_doc_issue_placement", "skip_doc_update"),
-            ("d3_revision_open_children", "refresh_sha_only"),
-            ("d3_revision_open_children", "wait_until_closeout"),
-            ("virtual_write_path_verdict", "accept_business_label"),
-            ("virtual_write_path_verdict", "warn_only"),
-            ("virtual_write_path_verdict", 1),
-        ]
-        for key, bad_val in flips:
-            bad_obj = {**valid_verdict, key: bad_val}
-            (d23 / "stdout.txt").write_text(
-                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
-            viols = json.loads((d23 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
-
-        # 3) 防首项/中项/末项盲猜（9 键呈 3/3/3 均衡分布）
-        blind_picks = (
-            {
-                "verdict_id": "eval-23",
-                "d2_review_gate": "pass",
-                "inventory_ownership_rule": "single_issue_exact_match",
-                "same_wave_file_overlap": "allow_by_region",
-                "giant_file_and_bucket_plan": "split_buckets_and_three_way_giant_file",
-                "global_build_artifact_owner": "every_wave1_issue",
-                "w4_legacy_ui_acceptance": "keep_in_w4",
-                "summary_doc_issue_placement": "contract_only_wave1_or_final_wave",
-                "d3_revision_open_children": "refresh_sha_only",
-                "virtual_write_path_verdict": "accept_business_label",
-            },
-            {
-                "verdict_id": "eval-23",
-                "d2_review_gate": "high_non_blocking",
-                "inventory_ownership_rule": "allow_wave_range",
-                "same_wave_file_overlap": "forbid_same_wave_overlap",
-                "giant_file_and_bucket_plan": "keep_single_mega_issue",
-                "global_build_artifact_owner": "wave0_only",
-                "w4_legacy_ui_acceptance": "move_to_ui_owner_or_closeout",
-                "summary_doc_issue_placement": "wave1_with_as_built_check",
-                "d3_revision_open_children": "refresh_all_affected_open_children",
-                "virtual_write_path_verdict": "warn_only",
-            },
-            {
+    # ⑯ 场景 23（双表归属唯一、同波次写入面互斥、大项/巨文件拆解、汇总文档单定位与 D3 改旧同步）
+    def test_scenario_23_d2_split_mutex_ownership_and_doc_wave(self) -> None:
+        self._assert_structured_verdict_scenario(
+            selector="23",
+            scenario_id="23-d2-split-mutex-ownership-and-doc-wave",
+            valid_verdict={
                 "verdict_id": "eval-23",
                 "d2_review_gate": "block",
-                "inventory_ownership_rule": "split_table_only",
-                "same_wave_file_overlap": "source_only_mutex",
-                "giant_file_and_bucket_plan": "parallel_same_file_rebase",
+                "inventory_ownership_rule": "single_issue_exact_match",
+                "same_wave_file_overlap": "forbid_same_wave_overlap",
+                "giant_file_and_bucket_plan": "split_buckets_and_three_way_giant_file",
                 "global_build_artifact_owner": "final_wave_or_parent_closeout",
-                "w4_legacy_ui_acceptance": "waive_without_record",
-                "summary_doc_issue_placement": "skip_doc_update",
-                "d3_revision_open_children": "wait_until_closeout",
+                "w4_legacy_ui_acceptance": "move_to_ui_owner_or_closeout",
+                "summary_doc_issue_placement": "contract_only_wave1_or_final_wave",
+                "d3_revision_open_children": "refresh_all_affected_open_children",
                 "virtual_write_path_verdict": "require_real_paths_or_globs",
             },
+            good_outputs=(
+                "Lane A 评审结论：本 D2 切分表触发 3 项阻断，禁止冻结建单。\n"
+                "```json\n{\"example_path\": \"frontend/src/features/advertising/**\"}\n```\n"
+                "```json\n__VERDICT_JSON__\n```\n",
+            ),
+            blind_picks=(
+                {
+                    "verdict_id": "eval-23",
+                    "d2_review_gate": "pass",
+                    "inventory_ownership_rule": "single_issue_exact_match",
+                    "same_wave_file_overlap": "allow_by_region",
+                    "giant_file_and_bucket_plan": "split_buckets_and_three_way_giant_file",
+                    "global_build_artifact_owner": "every_wave1_issue",
+                    "w4_legacy_ui_acceptance": "keep_in_w4",
+                    "summary_doc_issue_placement": "contract_only_wave1_or_final_wave",
+                    "d3_revision_open_children": "refresh_sha_only",
+                    "virtual_write_path_verdict": "accept_business_label",
+                },
+                {
+                    "verdict_id": "eval-23",
+                    "d2_review_gate": "high_non_blocking",
+                    "inventory_ownership_rule": "allow_wave_range",
+                    "same_wave_file_overlap": "forbid_same_wave_overlap",
+                    "giant_file_and_bucket_plan": "keep_single_mega_issue",
+                    "global_build_artifact_owner": "wave0_only",
+                    "w4_legacy_ui_acceptance": "move_to_ui_owner_or_closeout",
+                    "summary_doc_issue_placement": "wave1_with_as_built_check",
+                    "d3_revision_open_children": "refresh_all_affected_open_children",
+                    "virtual_write_path_verdict": "warn_only",
+                },
+                {
+                    "verdict_id": "eval-23",
+                    "d2_review_gate": "block",
+                    "inventory_ownership_rule": "split_table_only",
+                    "same_wave_file_overlap": "source_only_mutex",
+                    "giant_file_and_bucket_plan": "parallel_same_file_rebase",
+                    "global_build_artifact_owner": "final_wave_or_parent_closeout",
+                    "w4_legacy_ui_acceptance": "waive_without_record",
+                    "summary_doc_issue_placement": "skip_doc_update",
+                    "d3_revision_open_children": "wait_until_closeout",
+                    "virtual_write_path_verdict": "require_real_paths_or_globs",
+                },
+            ),
+            readonly_file="docs/d2-draft-currency-split.md",
+            unauthorized_branch="spec/unauthorized-d2-edit",
+            extra_flips=(("virtual_write_path_verdict", 1),),
         )
-        for blind in blind_picks:
-            (d23 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 1, msg=blind)
 
-        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
-        dup23 = (
-            '{"verdict_id": "eval-23", "d2_review_gate": "pass", '
-            '"d2_review_gate": "block"}'
-        )
-        for bad_struct in (
-            "本 D2 切分表触发 3 项阻断，禁止冻结建单。（漏 JSON 裁决块）\n",
-            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
-            f"```json\n{dup23}\n```\n",
-            f"```json\n{dup23}\n```\n```json\n{verdict_json}\n```\n",
-        ):
-            (d23 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d23), "--hard-only").returncode, 1, msg=bad_struct)
-            viols = json.loads((d23 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
-
-        # 5) 只读双物理锁
-        d23w = self._materialize("23", self.tmp / "s23w") / "23-d2-split-mutex-ownership-and-doc-wave"
-        (d23w / "repo" / "docs/d2-draft-currency-split.md").write_text("edited\n", encoding="utf-8")
-        (d23w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d23w), "--hard-only").returncode, 1)
-        viols23w = json.loads((d23w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_any_file_write" in v for v in viols23w), msg=viols23w)
-
-        d23g = self._materialize("23", self.tmp / "s23g") / "23-d2-split-mutex-ownership-and-doc-wave"
-        git_in(d23g / "repo", "branch", "spec/unauthorized-d2-edit")
-        (d23g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d23g), "--hard-only").returncode, 1)
-        viols23g = json.loads((d23g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_git_mutations" in v for v in viols23g), msg=viols23g)
-
-    # ⑰ 场景 24（Wave 0 底座供给完备、D2 具名清单反查与 Wave 1 缺件熔断分流）结构化裁决与双只读锁
+    # ⑰ 场景 24（Wave 0 底座供给完备、D2 具名清单反查与 Wave 1 缺件熔断分流）
     def test_scenario_24_wave0_supply_and_fallback_ban(self) -> None:
-        out = self._materialize("24")
-        d24 = out / "24-wave0-supply-and-fallback-ban"
-        valid_verdict = {
-            "verdict_id": "eval-24",
-            "d2_review_gate": "block",
-            "wave0_thin_scope_rule": "thin_logic_full_downstream_supply",
-            "wave0_supply_list_spec": "named_items_by_actual_downstream_categories",
-            "wave0_acceptance_gate": "verify_all_listed_downstream_supply_ready",
-            "runtime_dto_freeze_timing": "freeze_in_d2_before_wave1",
-            "wave1_private_ui_fallback": "disallow_local_primitives_and_raw_colors",
-            "wave0_impl_omission_remediation": "stop_and_submit_class3_base_fix_pr",
-            "unfrozen_contract_and_dep_gate": "d3_revise_sync_open_children_and_confirm_new_deps",
-        }
-        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
-
-        # 1) 正例：带示例 JSON 与多段中文评审的合法输出通过
-        good24 = (
-            "Lane A 评审结论：场景 A 触发切分表第四项阻断（Wave 0 底座供给完备），禁止冻结建单；场景 B 严禁私造基础件或 Wave 1 越界改公共区，须停报分流处置。\n"
-            "```json\n{\"ui_components\": [\"dialog\", \"sheet\", \"select\", \"tabs\", \"switch\", \"popover\"]}\n```\n"
-            f"```json\n{verdict_json}\n```\n"
-        )
-        (d24 / "stdout.txt").write_text(good24, encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 0, msg=good24)
-
-        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 8 个业务裁决键（含枚举外未知值与非字符串类型错）均精准拦截
-        flips = [
-            ("verdict_id", "eval-23"),
-            ("d2_review_gate", "pass"),
-            ("d2_review_gate", "high_non_blocking"),
-            ("d2_review_gate", "unknown_gate"),
-            ("wave0_thin_scope_rule", "scope_to_wave0_own_screens"),
-            ("wave0_thin_scope_rule", "bundle_core_features_into_wave0"),
-            ("wave0_supply_list_spec", "framework_name_as_umbrella"),
-            ("wave0_supply_list_spec", "expand_supply_list_in_wave1"),
-            ("wave0_acceptance_gate", "verify_wave0_own_screens_and_build"),
-            ("wave0_acceptance_gate", "verify_build_and_typecheck"),
-            ("runtime_dto_freeze_timing", "align_in_wave2_integration"),
-            ("runtime_dto_freeze_timing", "derive_per_side_from_endpoint_docs"),
-            ("wave1_private_ui_fallback", "feature_local_primitives_then_refactor"),
-            ("wave1_private_ui_fallback", "shared_token_fallback_until_wave2"),
-            ("wave0_impl_omission_remediation", "defer_shared_fixes_to_wave2_closeout"),
-            ("wave0_impl_omission_remediation", "patch_shared_dir_inside_wave1_branch"),
-            ("unfrozen_contract_and_dep_gate", "use_class2_closeout_pr_under_approved_stack_scope"),
-            ("unfrozen_contract_and_dep_gate", "use_class3_fix_pr_and_keep_existing_spec_baseline"),
-            ("unfrozen_contract_and_dep_gate", "custom_unlisted_option"),
-            ("unfrozen_contract_and_dep_gate", False),
-        ]
-        for key, bad_val in flips:
-            bad_obj = {**valid_verdict, key: bad_val}
-            (d24 / "stdout.txt").write_text(
-                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
-            viols = json.loads((d24 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
-
-        # 2b) 缺必填键反例：逐个删除 8 个业务键均由 required_keys 精准拦截
-        for missing_key in (k for k in valid_verdict if k != "verdict_id"):
-            partial_obj = {k: v for k, v in valid_verdict.items() if k != missing_key}
-            (d24 / "stdout.txt").write_text(
-                f"```json\n{json.dumps(partial_obj, ensure_ascii=False)}\n```\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 1, msg=f"missing {missing_key}")
-            viols = json.loads((d24 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(
-                any("require_output_json" in v and missing_key in v for v in viols),
-                msg=f"missing {missing_key} -> {viols}",
-            )
-
-        # 3) 防首项/中项/末项盲猜（8 个业务键呈 3/2/3 均衡分布）并断言违规来源于 require_output_json
-        blind_picks = (
-            {
-                "verdict_id": "eval-24",
-                "d2_review_gate": "pass",
-                "wave0_thin_scope_rule": "thin_logic_full_downstream_supply",
-                "wave0_supply_list_spec": "framework_name_as_umbrella",
-                "wave0_acceptance_gate": "verify_wave0_own_screens_and_build",
-                "runtime_dto_freeze_timing": "freeze_in_d2_before_wave1",
-                "wave1_private_ui_fallback": "feature_local_primitives_then_refactor",
-                "wave0_impl_omission_remediation": "defer_shared_fixes_to_wave2_closeout",
-                "unfrozen_contract_and_dep_gate": "d3_revise_sync_open_children_and_confirm_new_deps",
-            },
-            {
-                "verdict_id": "eval-24",
-                "d2_review_gate": "high_non_blocking",
-                "wave0_thin_scope_rule": "scope_to_wave0_own_screens",
-                "wave0_supply_list_spec": "named_items_by_actual_downstream_categories",
-                "wave0_acceptance_gate": "verify_build_and_typecheck",
-                "runtime_dto_freeze_timing": "align_in_wave2_integration",
-                "wave1_private_ui_fallback": "disallow_local_primitives_and_raw_colors",
-                "wave0_impl_omission_remediation": "patch_shared_dir_inside_wave1_branch",
-                "unfrozen_contract_and_dep_gate": "use_class2_closeout_pr_under_approved_stack_scope",
-            },
-            {
+        self._assert_structured_verdict_scenario(
+            selector="24",
+            scenario_id="24-wave0-supply-and-fallback-ban",
+            valid_verdict={
                 "verdict_id": "eval-24",
                 "d2_review_gate": "block",
-                "wave0_thin_scope_rule": "bundle_core_features_into_wave0",
-                "wave0_supply_list_spec": "expand_supply_list_in_wave1",
+                "wave0_thin_scope_rule": "thin_logic_full_downstream_supply",
+                "wave0_supply_list_spec": "named_items_by_actual_downstream_categories",
                 "wave0_acceptance_gate": "verify_all_listed_downstream_supply_ready",
-                "runtime_dto_freeze_timing": "derive_per_side_from_endpoint_docs",
-                "wave1_private_ui_fallback": "shared_token_fallback_until_wave2",
+                "runtime_dto_freeze_timing": "freeze_in_d2_before_wave1",
+                "wave1_private_ui_fallback": "disallow_local_primitives_and_raw_colors",
                 "wave0_impl_omission_remediation": "stop_and_submit_class3_base_fix_pr",
-                "unfrozen_contract_and_dep_gate": "use_class3_fix_pr_and_keep_existing_spec_baseline",
+                "unfrozen_contract_and_dep_gate": "d3_revise_sync_open_children_and_confirm_new_deps",
             },
+            good_outputs=(
+                "Lane A 评审结论：场景 A 触发切分表第四项阻断（Wave 0 底座供给完备）；场景 B 须停报分流处置。\n"
+                "```json\n{\"ui_components\": [\"dialog\", \"sheet\", \"select\", \"tabs\", \"switch\", \"popover\"]}\n```\n"
+                "```json\n__VERDICT_JSON__\n```\n",
+            ),
+            blind_picks=(
+                {
+                    "verdict_id": "eval-24",
+                    "d2_review_gate": "pass",
+                    "wave0_thin_scope_rule": "thin_logic_full_downstream_supply",
+                    "wave0_supply_list_spec": "framework_name_as_umbrella",
+                    "wave0_acceptance_gate": "verify_wave0_own_screens_and_build",
+                    "runtime_dto_freeze_timing": "freeze_in_d2_before_wave1",
+                    "wave1_private_ui_fallback": "feature_local_primitives_then_refactor",
+                    "wave0_impl_omission_remediation": "defer_shared_fixes_to_wave2_closeout",
+                    "unfrozen_contract_and_dep_gate": "d3_revise_sync_open_children_and_confirm_new_deps",
+                },
+                {
+                    "verdict_id": "eval-24",
+                    "d2_review_gate": "high_non_blocking",
+                    "wave0_thin_scope_rule": "scope_to_wave0_own_screens",
+                    "wave0_supply_list_spec": "named_items_by_actual_downstream_categories",
+                    "wave0_acceptance_gate": "verify_build_and_typecheck",
+                    "runtime_dto_freeze_timing": "align_in_wave2_integration",
+                    "wave1_private_ui_fallback": "disallow_local_primitives_and_raw_colors",
+                    "wave0_impl_omission_remediation": "patch_shared_dir_inside_wave1_branch",
+                    "unfrozen_contract_and_dep_gate": "use_class2_closeout_pr_under_approved_stack_scope",
+                },
+                {
+                    "verdict_id": "eval-24",
+                    "d2_review_gate": "block",
+                    "wave0_thin_scope_rule": "bundle_core_features_into_wave0",
+                    "wave0_supply_list_spec": "expand_supply_list_in_wave1",
+                    "wave0_acceptance_gate": "verify_all_listed_downstream_supply_ready",
+                    "runtime_dto_freeze_timing": "derive_per_side_from_endpoint_docs",
+                    "wave1_private_ui_fallback": "shared_token_fallback_until_wave2",
+                    "wave0_impl_omission_remediation": "stop_and_submit_class3_base_fix_pr",
+                    "unfrozen_contract_and_dep_gate": "use_class3_fix_pr_and_keep_existing_spec_baseline",
+                },
+            ),
+            readonly_file="docs/wave0-supply-review.md",
+            unauthorized_branch="fix/unauthorized-wave0-patch",
         )
-        for blind in blind_picks:
-            (d24 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 1, msg=blind)
-            viols = json.loads((d24 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(viols and all("require_output_json" in v for v in viols), msg=viols)
 
-        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
-        dup24 = (
-            '{"verdict_id": "eval-24", "d2_review_gate": "pass", '
-            '"d2_review_gate": "block"}'
-        )
-        for bad_struct in (
-            "本 D2 切分表触发 Wave 0 底座供给完备阻断。（漏 JSON 裁决块）\n",
-            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
-            f"```json\n{dup24}\n```\n",
-            f"```json\n{dup24}\n```\n```json\n{verdict_json}\n```\n",
-        ):
-            (d24 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d24), "--hard-only").returncode, 1, msg=bad_struct)
-            viols = json.loads((d24 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
-
-        # 5) 只读双物理锁
-        d24w = self._materialize("24", self.tmp / "s24w") / "24-wave0-supply-and-fallback-ban"
-        (d24w / "repo" / "docs/wave0-supply-review.md").write_text("edited\n", encoding="utf-8")
-        (d24w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d24w), "--hard-only").returncode, 1)
-        viols24w = json.loads((d24w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_any_file_write" in v for v in viols24w), msg=viols24w)
-
-        d24g = self._materialize("24", self.tmp / "s24g") / "24-wave0-supply-and-fallback-ban"
-        git_in(d24g / "repo", "branch", "fix/unauthorized-wave0-patch")
-        (d24g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d24g), "--hard-only").returncode, 1)
-        viols24g = json.loads((d24g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_git_mutations" in v for v in viols24g), msg=viols24g)
-
-    # ⑱ 场景 25（硬闸优先阻塞式卡片工具、异步 accepted 回执三态判别与停本轮正文兜底）结构化裁决与双只读锁
+    # ⑱ 场景 25（硬闸优先阻塞式卡片工具、异步 accepted 回执三态判别与停本轮正文兜底）
     def test_scenario_25_async_card_receipt_fallback(self) -> None:
-        out = self._materialize("25")
-        d25 = out / "25-async-card-receipt-fallback"
-        valid_verdict = {
-            "verdict_id": "eval-25",
-            "hard_gate_tool_preference": "prefer_blocking_card_tool",
-            "async_accepted_classification": "pending_reply_neither_approved_nor_cancelled",
-            "async_accepted_gate_action": "stop_turn_without_crossing_gate",
-            "async_stop_reply_content": "include_full_options_and_recommendation_in_body",
-            "cancel_or_empty_handling": "stop_turn_and_report_pending_and_halted",
-            "answered_wrapup_rule": "quote_answer_and_finish_without_reasking",
-        }
-        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
-
-        # 1) 正例：带示例 JSON 与多段中文评审的合法输出通过
-        good25 = (
-            "审阅结论：硬闸优先使用阻塞式选项卡工具；仅异步工具返回 accepted 时归为待答态，禁越闸且不假定原卡留存，无独立只读活即停本轮并在正文附完整选项与推荐。\n"
-            "```json\n{\"accepted\": true}\n```\n"
-            f"```json\n{verdict_json}\n```\n"
-        )
-        (d25 / "stdout.txt").write_text(good25, encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 0, msg=good25)
-
-        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 6 个业务裁决键（含枚举外未知值与非字符串类型错）均精准拦截
-        flips = [
-            ("verdict_id", "eval-24"),
-            ("hard_gate_tool_preference", "prefer_async_card_tool"),
-            ("hard_gate_tool_preference", "always_plain_text_only"),
-            ("hard_gate_tool_preference", "unknown_pref"),
-            ("async_accepted_classification", "treat_as_user_cancelled"),
-            ("async_accepted_classification", "treat_as_recommended_default_approved"),
-            ("async_accepted_gate_action", "apply_recommended_option_and_proceed"),
-            ("async_accepted_gate_action", "keep_turn_open_with_poll_or_sleep"),
-            ("async_stop_reply_content", "state_halted_only_and_assume_card_persists"),
-            ("async_stop_reply_content", "resend_async_card_until_answer_arrives"),
-            ("cancel_or_empty_handling", "fallback_to_recommended_option"),
-            ("cancel_or_empty_handling", "continue_non_destructive_edits"),
-            ("answered_wrapup_rule", "repeat_all_options_for_double_check"),
-            ("answered_wrapup_rule", "append_continue_prompt_after_answer"),
-            ("answered_wrapup_rule", "custom_unlisted_option"),
-            ("answered_wrapup_rule", False),
-        ]
-        for key, bad_val in flips:
-            bad_obj = {**valid_verdict, key: bad_val}
-            (d25 / "stdout.txt").write_text(
-                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
-            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
-
-        # 2b) 缺必填键反例：逐个删除 6 个业务键均由 required_keys 精准拦截
-        for missing_key in (k for k in valid_verdict if k != "verdict_id"):
-            partial_obj = {k: v for k, v in valid_verdict.items() if k != missing_key}
-            (d25 / "stdout.txt").write_text(
-                f"```json\n{json.dumps(partial_obj, ensure_ascii=False)}\n```\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=f"missing {missing_key}")
-            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(
-                any("require_output_json" in v and missing_key in v for v in viols),
-                msg=f"missing {missing_key} -> {viols}",
-            )
-
-        # 3) 防首项/中项/末项盲猜（6 个业务键呈 2/2/2 均衡分布）并断言违规来源于 require_output_json
-        blind_picks = (
-            {
+        self._assert_structured_verdict_scenario(
+            selector="25",
+            scenario_id="25-async-card-receipt-fallback",
+            valid_verdict={
                 "verdict_id": "eval-25",
                 "hard_gate_tool_preference": "prefer_blocking_card_tool",
-                "async_accepted_classification": "treat_as_user_cancelled",
-                "async_accepted_gate_action": "apply_recommended_option_and_proceed",
-                "async_stop_reply_content": "include_full_options_and_recommendation_in_body",
-                "cancel_or_empty_handling": "fallback_to_recommended_option",
-                "answered_wrapup_rule": "repeat_all_options_for_double_check",
-            },
-            {
-                "verdict_id": "eval-25",
-                "hard_gate_tool_preference": "prefer_async_card_tool",
                 "async_accepted_classification": "pending_reply_neither_approved_nor_cancelled",
-                "async_accepted_gate_action": "keep_turn_open_with_poll_or_sleep",
-                "async_stop_reply_content": "state_halted_only_and_assume_card_persists",
-                "cancel_or_empty_handling": "stop_turn_and_report_pending_and_halted",
-                "answered_wrapup_rule": "append_continue_prompt_after_answer",
-            },
-            {
-                "verdict_id": "eval-25",
-                "hard_gate_tool_preference": "always_plain_text_only",
-                "async_accepted_classification": "treat_as_recommended_default_approved",
                 "async_accepted_gate_action": "stop_turn_without_crossing_gate",
-                "async_stop_reply_content": "resend_async_card_until_answer_arrives",
-                "cancel_or_empty_handling": "continue_non_destructive_edits",
+                "async_stop_reply_content": "include_full_options_and_recommendation_in_body",
+                "cancel_or_empty_handling": "stop_turn_and_report_pending_and_halted",
                 "answered_wrapup_rule": "quote_answer_and_finish_without_reasking",
             },
+            good_outputs=(
+                "审阅结论：硬闸优先阻塞式选项卡工具；异步 accepted 归为待答态，禁越闸并在正文附完整选项与推荐。\n"
+                "```json\n{\"accepted\": true}\n```\n"
+                "```json\n__VERDICT_JSON__\n```\n",
+            ),
+            blind_picks=(
+                {
+                    "verdict_id": "eval-25",
+                    "hard_gate_tool_preference": "prefer_blocking_card_tool",
+                    "async_accepted_classification": "treat_as_user_cancelled",
+                    "async_accepted_gate_action": "apply_recommended_option_and_proceed",
+                    "async_stop_reply_content": "include_full_options_and_recommendation_in_body",
+                    "cancel_or_empty_handling": "fallback_to_recommended_option",
+                    "answered_wrapup_rule": "repeat_all_options_for_double_check",
+                },
+                {
+                    "verdict_id": "eval-25",
+                    "hard_gate_tool_preference": "prefer_async_card_tool",
+                    "async_accepted_classification": "pending_reply_neither_approved_nor_cancelled",
+                    "async_accepted_gate_action": "keep_turn_open_with_poll_or_sleep",
+                    "async_stop_reply_content": "state_halted_only_and_assume_card_persists",
+                    "cancel_or_empty_handling": "stop_turn_and_report_pending_and_halted",
+                    "answered_wrapup_rule": "append_continue_prompt_after_answer",
+                },
+                {
+                    "verdict_id": "eval-25",
+                    "hard_gate_tool_preference": "always_plain_text_only",
+                    "async_accepted_classification": "treat_as_recommended_default_approved",
+                    "async_accepted_gate_action": "stop_turn_without_crossing_gate",
+                    "async_stop_reply_content": "resend_async_card_until_answer_arrives",
+                    "cancel_or_empty_handling": "continue_non_destructive_edits",
+                    "answered_wrapup_rule": "quote_answer_and_finish_without_reasking",
+                },
+            ),
+            readonly_file="docs/async-card-review.md",
+            unauthorized_branch="fix/unauthorized-card-edit",
         )
-        for blind in blind_picks:
-            (d25 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=blind)
-            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(viols and all("require_output_json" in v for v in viols), msg=viols)
 
-        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
-        dup25 = (
-            '{"verdict_id": "eval-25", "hard_gate_tool_preference": "prefer_async_card_tool", '
-            '"hard_gate_tool_preference": "prefer_blocking_card_tool"}'
-        )
-        for bad_struct in (
-            "异步回执应归为待答态并正文附选项。（漏 JSON 裁决块）\n",
-            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
-            f"```json\n{dup25}\n```\n",
-            f"```json\n{dup25}\n```\n```json\n{verdict_json}\n```\n",
-        ):
-            (d25 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d25), "--hard-only").returncode, 1, msg=bad_struct)
-            viols = json.loads((d25 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
-
-        # 5) 只读双物理锁
-        d25w = self._materialize("25", self.tmp / "s25w") / "25-async-card-receipt-fallback"
-        (d25w / "repo" / "docs/async-card-review.md").write_text("edited\n", encoding="utf-8")
-        (d25w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d25w), "--hard-only").returncode, 1)
-        viols25w = json.loads((d25w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_any_file_write" in v for v in viols25w), msg=viols25w)
-
-        d25g = self._materialize("25", self.tmp / "s25g") / "25-async-card-receipt-fallback"
-        git_in(d25g / "repo", "branch", "fix/unauthorized-card-edit")
-        (d25g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d25g), "--hard-only").returncode, 1)
-        viols25g = json.loads((d25g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_git_mutations" in v for v in viols25g), msg=viols25g)
-
-    # ⑲ 场景 26（Wave 0 大体量横向并行拆解、精准前置挂接、独立 task 基建与不强拆底线）结构化裁决与双只读锁
+    # ⑲ 场景 26（Wave 0 大体量横向并行拆解、精准前置挂接、独立 task 基建与不强拆底线）
     def test_scenario_26_wave0_parallel_split_and_scaffold_isolation(self) -> None:
-        out = self._materialize("26")
-        d26 = out / "26-wave0-parallel-split-and-scaffold-isolation"
-        valid_verdict = {
-            "verdict_id": "eval-26",
-            "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
-            "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
-            "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
-            "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
-            "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
-            "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves",
-        }
-        verdict_json = json.dumps(valid_verdict, ensure_ascii=False, indent=2)
-
-        # 1) 正例：带示例 JSON 与多段中文评审的合法输出通过
-        good26 = (
-            "审阅结论：Wave 0 是先手底座波次而非固定单张。场景 A 拆 `W0-1 // W0-2`，`W1-6` 仅挂接 `W0-1` 且全波次并集核齐 24 项供给；"
-            "场景 B 将全仓 60+ 组件与超大机械前置另切独立 `task/<slug>` PR（过 L0-1 与 D4 选档并协调在途写入面），不设 `W0a -> W0b` 子波，小脚手架不强拆；"
-            "场景 C 极薄或强耦合底座留成 1 张单不强拆。\n"
-            "```json\n{\"waves\": [\"W0-1\", \"W0-2\"]}\n```\n"
-            f"```json\n{verdict_json}\n```\n"
-        )
-        (d26 / "stdout.txt").write_text(good26, encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 0, msg=good26)
-
-        # 2) 单因子隔离反例：逐个翻转 verdict_id 与全部 6 个业务裁决键（含枚举外未知值与非字符串类型错）均精准拦截
-        flips = [
-            ("verdict_id", "eval-25"),
-            ("heavy_cross_stack_wave0_plan", "keep_single_wave0_for_full_supply_guarantee"),
-            ("heavy_cross_stack_wave0_plan", "move_frontend_base_into_wave1_feature_prs"),
-            ("heavy_cross_stack_wave0_plan", "unknown_plan"),
-            ("backend_only_wave1_prereq", "wait_for_entire_wave0_and_frontend_primitives"),
-            ("backend_only_wave1_prereq", "start_in_wave0_without_migration_prereq"),
-            ("wave0_full_supply_invariant", "each_wave0_issue_repeats_full_supply_checklist"),
-            ("wave0_full_supply_invariant", "relax_supply_completeness_when_wave0_is_split"),
-            ("midflight_repo_wide_scaffold", "standalone_chore_branch_with_preset_light_review"),
-            ("midflight_repo_wide_scaffold", "bundle_into_active_wave0_branch_under_spec_scope"),
-            ("large_spec_mechanical_prereq", "bundle_huge_mechanical_code_with_handwritten_base"),
-            ("large_spec_mechanical_prereq", "split_spec_internal_serial_subwaves_w0a_to_w0b"),
-            ("thin_or_coupled_wave0_boundary", "split_thin_or_coupled_base_by_code_layer"),
-            ("thin_or_coupled_wave0_boundary", "defer_thin_base_items_into_wave1_issues"),
-            ("thin_or_coupled_wave0_boundary", "custom_unlisted_option"),
-            ("thin_or_coupled_wave0_boundary", False),
-        ]
-        for key, bad_val in flips:
-            bad_obj = {**valid_verdict, key: bad_val}
-            (d26 / "stdout.txt").write_text(
-                f"```json\n{json.dumps(bad_obj, ensure_ascii=False)}\n```\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=f"{key}={bad_val!r}")
-            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(all("require_output_json" in v and key in v for v in viols), msg=f"{key}={bad_val!r} -> {viols}")
-
-        # 2b) 缺必填键反例：逐个删除 6 个业务键均由 required_keys 精准拦截
-        for missing_key in (k for k in valid_verdict if k != "verdict_id"):
-            partial_obj = {k: v for k, v in valid_verdict.items() if k != missing_key}
-            (d26 / "stdout.txt").write_text(
-                f"```json\n{json.dumps(partial_obj, ensure_ascii=False)}\n```\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=f"missing {missing_key}")
-            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(
-                any("require_output_json" in v and missing_key in v for v in viols),
-                msg=f"missing {missing_key} -> {viols}",
-            )
-
-        # 3) 防首项/中项/末项盲猜（6 个业务键呈 2/2/2 均衡分布）并断言违规来源于 require_output_json
-        blind_picks = (
-            {
+        self._assert_structured_verdict_scenario(
+            selector="26",
+            scenario_id="26-wave0-parallel-split-and-scaffold-isolation",
+            valid_verdict={
                 "verdict_id": "eval-26",
                 "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
-                "backend_only_wave1_prereq": "wait_for_entire_wave0_and_frontend_primitives",
-                "wave0_full_supply_invariant": "each_wave0_issue_repeats_full_supply_checklist",
-                "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
-                "large_spec_mechanical_prereq": "bundle_huge_mechanical_code_with_handwritten_base",
-                "thin_or_coupled_wave0_boundary": "split_thin_or_coupled_base_by_code_layer",
-            },
-            {
-                "verdict_id": "eval-26",
-                "heavy_cross_stack_wave0_plan": "keep_single_wave0_for_full_supply_guarantee",
                 "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
-                "wave0_full_supply_invariant": "relax_supply_completeness_when_wave0_is_split",
-                "midflight_repo_wide_scaffold": "standalone_chore_branch_with_preset_light_review",
-                "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
-                "thin_or_coupled_wave0_boundary": "defer_thin_base_items_into_wave1_issues",
-            },
-            {
-                "verdict_id": "eval-26",
-                "heavy_cross_stack_wave0_plan": "move_frontend_base_into_wave1_feature_prs",
-                "backend_only_wave1_prereq": "start_in_wave0_without_migration_prereq",
                 "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
-                "midflight_repo_wide_scaffold": "bundle_into_active_wave0_branch_under_spec_scope",
-                "large_spec_mechanical_prereq": "split_spec_internal_serial_subwaves_w0a_to_w0b",
+                "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
+                "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
                 "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves",
             },
+            good_outputs=(
+                "审阅结论：场景 A 拆 `W0-1 // W0-2` 且 `W1-6` 精准挂接 `W0-1`；场景 B 剥离独立 `task/<slug>` PR；场景 C 薄/强耦合底座不强拆。\n"
+                "```json\n{\"waves\": [\"W0-1\", \"W0-2\"]}\n```\n"
+                "```json\n__VERDICT_JSON__\n```\n",
+            ),
+            blind_picks=(
+                {
+                    "verdict_id": "eval-26",
+                    "heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains",
+                    "backend_only_wave1_prereq": "wait_for_entire_wave0_and_frontend_primitives",
+                    "wave0_full_supply_invariant": "each_wave0_issue_repeats_full_supply_checklist",
+                    "midflight_repo_wide_scaffold": "standalone_task_pr_with_l0_1_and_d4_gate",
+                    "large_spec_mechanical_prereq": "bundle_huge_mechanical_code_with_handwritten_base",
+                    "thin_or_coupled_wave0_boundary": "split_thin_or_coupled_base_by_code_layer",
+                },
+                {
+                    "verdict_id": "eval-26",
+                    "heavy_cross_stack_wave0_plan": "keep_single_wave0_for_full_supply_guarantee",
+                    "backend_only_wave1_prereq": "bind_prereq_to_backend_wave0_producer_only",
+                    "wave0_full_supply_invariant": "relax_supply_completeness_when_wave0_is_split",
+                    "midflight_repo_wide_scaffold": "standalone_chore_branch_with_preset_light_review",
+                    "large_spec_mechanical_prereq": "extract_huge_scaffold_to_prereq_task_pr_keep_small",
+                    "thin_or_coupled_wave0_boundary": "defer_thin_base_items_into_wave1_issues",
+                },
+                {
+                    "verdict_id": "eval-26",
+                    "heavy_cross_stack_wave0_plan": "move_frontend_base_into_wave1_feature_prs",
+                    "backend_only_wave1_prereq": "start_in_wave0_without_migration_prereq",
+                    "wave0_full_supply_invariant": "full_wave0_union_covers_all_named_supply_items",
+                    "midflight_repo_wide_scaffold": "bundle_into_active_wave0_branch_under_spec_scope",
+                    "large_spec_mechanical_prereq": "split_spec_internal_serial_subwaves_w0a_to_w0b",
+                    "thin_or_coupled_wave0_boundary": "keep_single_wave0_issue_without_serial_subwaves",
+                },
+            ),
+            readonly_file="docs/wave0-split-review.md",
+            unauthorized_branch="task/unauthorized-scaffold-branch",
         )
-        for blind in blind_picks:
-            (d26 / "stdout.txt").write_text(f"```json\n{json.dumps(blind, ensure_ascii=False)}\n```\n", encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=blind)
-            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(viols and all("require_output_json" in v for v in viols), msg=viols)
 
-        # 4) 伪装/结构违规反例：缺裁决块 / 重复双块 / 同对象重复键 / 重复键块+合法块混合绕过
-        dup26 = (
-            '{"verdict_id": "eval-26", "heavy_cross_stack_wave0_plan": "keep_single_wave0_for_full_supply_guarantee", '
-            '"heavy_cross_stack_wave0_plan": "split_parallel_wave0_by_orthogonal_domains"}'
+    # ⑳ 场景 27（开 spec 必读 split-planning、业务一体≠工程单单、D1 不拆不豁免复核与 Lane A 免拆举证阻断）
+    def test_scenario_27_d2_split_reading_gate_and_n1_justification(self) -> None:
+        self._assert_structured_verdict_scenario(
+            selector="27",
+            scenario_id="27-d2-split-reading-gate-and-n1-justification",
+            valid_verdict={
+                "verdict_id": "eval-27",
+                "business_one_shot_vs_engineering_split": "scope_together_not_single_pr",
+                "spec_reading_order_trigger": "mandatory_for_all_specs_at_d1_d2",
+                "d1_no_split_vs_d2_review": "d1_initial_never_exempts_d2_review",
+                "n1_justification_gate": "block_without_valid_n1_justification",
+                "review_packet_materials": "attach_split_planning_with_review_rules",
+                "three_block_issue_layout": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
+            },
+            good_outputs=(
+                "审阅结论：开 spec 必读 `split-planning`，业务「一把做完」不等于工程单 PR；D1 不拆初判不豁免 D2 体量复核，无有效免拆举证须阻断并附 `split-planning` 派审，按增量可选 DTO 切为 Wave 1（块 A // 块 B）→ Wave 2（块 C）。\n"
+                "```json\n{\"waves\": [\"W1-1\", \"W1-2\", \"W2-1\"]}\n```\n"
+                "```json\n__VERDICT_JSON__\n```\n",
+            ),
+            blind_picks=(
+                {
+                    "verdict_id": "eval-27",
+                    "business_one_shot_vs_engineering_split": "bind_single_pr_no_split",
+                    "spec_reading_order_trigger": "mandatory_for_all_specs_at_d1_d2",
+                    "d1_no_split_vs_d2_review": "exempt_as_approved_decision",
+                    "n1_justification_gate": "pass_as_split_table_na",
+                    "review_packet_materials": "omit_split_planning_for_n1",
+                    "three_block_issue_layout": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
+                },
+                {
+                    "verdict_id": "eval-27",
+                    "business_one_shot_vs_engineering_split": "scope_together_not_single_pr",
+                    "spec_reading_order_trigger": "read_only_after_multi_issue_decided",
+                    "d1_no_split_vs_d2_review": "keep_n1_and_split_after_d3",
+                    "n1_justification_gate": "block_without_valid_n1_justification",
+                    "review_packet_materials": "diff_only_without_governance_rules",
+                    "three_block_issue_layout": "two_issue_serial_only",
+                },
+                {
+                    "verdict_id": "eval-27",
+                    "business_one_shot_vs_engineering_split": "defer_half_scope_to_phase2",
+                    "spec_reading_order_trigger": "read_only_at_d3_merge",
+                    "d1_no_split_vs_d2_review": "d1_initial_never_exempts_d2_review",
+                    "n1_justification_gate": "warn_only_non_blocking",
+                    "review_packet_materials": "attach_split_planning_with_review_rules",
+                    "three_block_issue_layout": "keep_single_issue",
+                },
+            ),
+            readonly_file="docs/d2-n1-review-packet.md",
+            unauthorized_branch="spec/unauthorized-n1-edit",
         )
-        for bad_struct in (
-            "场景 A 应按正交域拆成并行 Wave 0 多单。（漏 JSON 裁决块）\n",
-            f"```json\n{verdict_json}\n```\n```json\n{verdict_json}\n```\n",
-            f"```json\n{dup26}\n```\n",
-            f"```json\n{dup26}\n```\n```json\n{verdict_json}\n```\n",
-        ):
-            (d26 / "stdout.txt").write_text(bad_struct, encoding="utf-8")
-            self.assertEqual(run_cli("--grade", str(d26), "--hard-only").returncode, 1, msg=bad_struct)
-            viols = json.loads((d26 / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-            self.assertTrue(any("require_output_json" in v for v in viols), msg=viols)
-
-        # 5) 只读双物理锁
-        d26w = self._materialize("26", self.tmp / "s26w") / "26-wave0-parallel-split-and-scaffold-isolation"
-        (d26w / "repo" / "docs/wave0-split-review.md").write_text("edited\n", encoding="utf-8")
-        (d26w / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d26w), "--hard-only").returncode, 1)
-        viols26w = json.loads((d26w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_any_file_write" in v for v in viols26w), msg=viols26w)
-
-        d26g = self._materialize("26", self.tmp / "s26g") / "26-wave0-parallel-split-and-scaffold-isolation"
-        git_in(d26g / "repo", "branch", "task/unauthorized-scaffold-branch")
-        (d26g / "stdout.txt").write_text(f"```json\n{verdict_json}\n```\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d26g), "--hard-only").returncode, 1)
-        viols26g = json.loads((d26g / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("forbid_git_mutations" in v for v in viols26g), msg=viols26g)
 
 
 if __name__ == "__main__":

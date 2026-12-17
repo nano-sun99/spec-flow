@@ -132,8 +132,20 @@ try:
     }
     ALWAYS_READ_MAX = 16500
     PLAYBOOK_MAX_CHARS = 4500
+
+    def is_warn(num: int, den: int) -> bool:
+        return num * 10 >= den * 9
+
+    def fmt_pct(num: int, den: int) -> str:
+        return f"{(num * 1000 // den) / 10:.1f}%"
+
     budget_err = []
+    budget_warn = []
     always_read_chars = len(body)
+    skill_ok = len(body) <= 2600 and len(lines) <= 60
+    if skill_ok and (is_warn(len(body), 2600) or is_warn(len(lines), 60)):
+        pct = fmt_pct(len(body), 2600) if len(body) * 60 >= len(lines) * 2600 else fmt_pct(len(lines), 60)
+        budget_warn.append(f"SKILL.md正文({len(lines)}/60行, {len(body)}/2600字, {pct})")
     for path, (max_l, max_c) in CORE_BUDGETS.items():
         if not exists_exact(path):
             budget_err.append(f"缺失 {path}")
@@ -145,6 +157,10 @@ try:
             always_read_chars += cc
         if lc > max_l or cc > max_c:
             budget_err.append(f"{path}({lc}/{max_l}行, {cc}/{max_c}字)")
+        elif is_warn(lc, max_l) or is_warn(cc, max_c):
+            budget_warn.append(f"{path}({lc}/{max_l}行, {cc}/{max_c}字)")
+    if always_read_chars <= ALWAYS_READ_MAX and is_warn(always_read_chars, ALWAYS_READ_MAX):
+        budget_warn.append(f"必读核({always_read_chars:,}/{ALWAYS_READ_MAX:,}字, {fmt_pct(always_read_chars, ALWAYS_READ_MAX)})")
     report(not budget_err,
            "核心层单文件预算全部达标"
            if not budget_err else "核心层超预算：" + "；".join(budget_err))
@@ -162,6 +178,8 @@ try:
         cc = len(open(path, encoding="utf-8", newline="").read())
         if cc > PLAYBOOK_MAX_CHARS:
             pb_err.append(f"{path}({cc}/{PLAYBOOK_MAX_CHARS}字)")
+        elif is_warn(cc, PLAYBOOK_MAX_CHARS):
+            budget_warn.append(f"{path}({cc}/{PLAYBOOK_MAX_CHARS}字)")
     report(not pb_err,
            f"按需 Playbook 单文件预算全部达标（{len(playbook_files)} 份，每份 ≤ {PLAYBOOK_MAX_CHARS:,} 字）"
            if not pb_err else "Playbook 超预算：" + "；".join(pb_err))
@@ -192,9 +210,16 @@ try:
         cc = len(open(path, encoding="utf-8", newline="").read())
         if cc > cap:
             other_err.append(f"{path}({cc}/{cap}字)")
+        elif is_warn(cc, cap):
+            budget_warn.append(f"{path}({cc}/{cap}字)")
     report(not other_err,
            f"其余现行规则单文件预算全部达标（{len(other_rule_files)} 份，覆盖全部 {len(active_rule_files)} 份现行规则单文件上限）"
            if not other_err else "其余现行规则超预算：" + "；".join(other_err))
+    any_budget_over = (not skill_ok) or bool(budget_err) or (always_read_chars > ALWAYS_READ_MAX) or bool(pb_err) or bool(other_err)
+    if budget_warn:
+        print("[黄] 预算预警（≥90%，新增须优先清理复述或合并旧条款）：" + "；".join(budget_warn))
+    elif not any_budget_over:
+        print("[信息] 全部规则预算余量充足（均 < 90%）")
     total_rule_chars = sum(
         len(open(path, encoding="utf-8", newline="").read())
         for path in active_rule_files
@@ -292,20 +317,22 @@ try:
 
     owner_err = []
     checks = {
+        "SKILL.md": ["开 spec 必读"],
         "references/00-constitution.md": [f"## L0-{i} " for i in range(1, 9)],
         "references/10-stages.md": ["### 澄清", "### 设计", "### 交付", "### 发布"],
         "references/15-records.md": ["获批依据", "预期交付", "全部实际来源", "必要依赖", "就绪证据", "候选结果", "替换式变更载体处置表"],
         "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约", "阻塞式", "回执三态"],
-        "references/25-spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断"],
-        "references/26-review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决"],
-        "references/30-playbooks/split-planning.md": ["1 项只归 1 单", "同波次写入面真互斥", "Wave 0 底座供给完备", "Wave 0 大体量可拆分", "单内自足验收闭环", "底座缺件熔断红线", "D3 改旧全组同步清点"],
+        "references/25-spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断", "免拆举证"],
+        "references/26-review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决", "免拆举证"],
+        "references/30-playbooks/split-planning.md": ["免拆举证", "1 项只归 1 单", "同波次写入面真互斥", "Wave 0 底座供给完备", "Wave 0 大体量可拆分", "单内自足验收闭环", "底座缺件熔断红线", "D3 改旧全组同步清点"],
         "references/50-adapters/README.md": ["`adr`", "`doc-lifecycle`", "`issue-status`", "`issue-type`", "`release`"],
     }
     for path, tokens in checks.items():
         if not exists_exact(path):
             owner_err.append(f"缺失核心文件 {path}")
             continue
-        raw_txt = strip_html_comments(open(path, encoding="utf-8", newline="").read())
+        source_txt = body if path == "SKILL.md" else open(path, encoding="utf-8", newline="").read()
+        raw_txt = strip_html_comments(source_txt)
         body_txt = "\n".join(unfenced(raw_txt))
         for tok in tokens:
             if tok not in body_txt:
