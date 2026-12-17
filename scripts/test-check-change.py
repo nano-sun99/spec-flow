@@ -26,6 +26,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/check-change.py"
 LEGACY_V1_MANIFEST = ROOT / "docs/changes/2026-11-25-replacement-manifest/manifest.json"
 
+_SCRIPTS_DIR = str(ROOT / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import specflow_meta  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location("check_change", SCRIPT)
 check_change = importlib.util.module_from_spec(_spec)
 assert _spec.loader
@@ -211,6 +217,29 @@ def main() -> int:
             print("  expected ok=", ok, "actual=", actual_ok, "needle=", needle)
             print("  output:\n" + out)
         results.append(good)
+
+    # 0. 与 specflow_meta 默认规则路径及排除口径动态对齐 + 跨 cwd 调用兼容
+    check(
+        True,
+        "DEFAULT_RULE_PATHS 与 specflow_meta.DEFAULT_RULE_PATHS 动态对齐",
+        check_change.DEFAULT_RULE_PATHS == specflow_meta.DEFAULT_RULE_PATHS,
+        f"{check_change.DEFAULT_RULE_PATHS!r} vs {specflow_meta.DEFAULT_RULE_PATHS!r}",
+    )
+    check(
+        True,
+        "DEFAULT_RULE_EXCLUDE 与 specflow_meta.DEFAULT_RULE_EXCLUDE 动态对齐",
+        check_change.DEFAULT_RULE_EXCLUDE == specflow_meta.DEFAULT_RULE_EXCLUDE,
+        f"{check_change.DEFAULT_RULE_EXCLUDE!r} vs {specflow_meta.DEFAULT_RULE_EXCLUDE!r}",
+    )
+    active_rule_files = specflow_meta.discover_active_rule_files(ROOT)
+    check(
+        True,
+        "DEFAULT_RULE_EXCLUDE 排除 references/README.md 而 discover_active_rule_files 显式保留",
+        "references/README.md" in specflow_meta.DEFAULT_RULE_EXCLUDE
+        and "references/40-cases/" in specflow_meta.DEFAULT_RULE_EXCLUDE
+        and "references/README.md" in active_rule_files,
+        str(specflow_meta.DEFAULT_RULE_EXCLUDE),
+    )
 
     # 1. 旧 v1 历史 manifest 被清晰拒绝并提示历史快照
     p_v1 = run_cli(ROOT, str(LEGACY_V1_MANIFEST.relative_to(ROOT)), "06814b0", "2daa47c", from_disk=True)
@@ -729,6 +758,14 @@ def main() -> int:
         d_arch_sib["scans"] = [{"query": "SIBLING_OLD_TOKEN"}]
         errs, out = lint_mem(repo, mpath, d_arch_sib, base=arch_base, head=c_arch_sib, draft=True)
         check(False, "伪前缀兄弟文件 docs/specs/archive-notes.md 被本 PR 触及时仍纳入默认扫描红", not errs, out, "docs/specs/archive-notes.md")
+
+        # 13. 跨 cwd（脚本外目录）调用 check-change.py 仍可成功导入 specflow_meta
+        sh(repo, "git", "checkout", "main")
+        p_ext_cwd = subprocess.run(
+            [sys.executable, str(SCRIPT), "--root", str(repo), "--manifest", mrel, "--base", base, "--head", head],
+            cwd=tmp, text=True, capture_output=True, check=False,
+        )
+        check(True, "从非仓目录 cwd 调用 check-change.py 仍可导入 specflow_meta 并验绿", p_ext_cwd.returncode == 0, p_ext_cwd.stdout + p_ext_cwd.stderr, "schema=2")
 
     passed = sum(results)
     print(f"\n合计：{passed}/{len(results)} 通过")

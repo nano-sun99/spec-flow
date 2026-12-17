@@ -16,6 +16,12 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import specflow_meta  # noqa: E402
+
 SCHEMA_VERSION = 2
 TYPES = {"add", "replace", "retire"}
 DISPOSITIONS = {"replace", "delete", "merge", "alias", "keep-history", "keep-scoped", "not-applicable"}
@@ -23,8 +29,8 @@ STATUSES = {"done", "whitelist", "unresolved"}
 CONCLUSIONS = {"match", "changed", "whitelist", "unresolved"}
 REVIEWERS = {"user", "review-agent"}
 REQUIRED_TOP = {"schema", "change", "title", "base", "head", "classification", "rules", "scans", "semantic_checks", "approval", "rebuild"}
-DEFAULT_RULE_PATHS = ["SKILL.md", "references/"]
-DEFAULT_RULE_EXCLUDE = ["references/40-cases/", "references/README.md", "references/v2/SKILL.md"]
+DEFAULT_RULE_PATHS = list(specflow_meta.DEFAULT_RULE_PATHS)
+DEFAULT_RULE_EXCLUDE = list(specflow_meta.DEFAULT_RULE_EXCLUDE)
 TEXT_SUFFIXES = (".md", ".tsv", ".txt")
 HEX_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 SECTION_REF_RE = re.compile(r"§\s*(\d+(?:\.\d+)*|[一二三四五六七八九十百]+)")

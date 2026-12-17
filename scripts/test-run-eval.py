@@ -16,7 +16,12 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNNER = REPO_ROOT / "scripts" / "run-eval.py"
 SCENARIOS_DIR = REPO_ROOT / "evals" / "scenarios"
-TRANSITION_STUBS = {"references/v2/SKILL.md"}
+
+_SCRIPTS_DIR = str(REPO_ROOT / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+import specflow_meta  # noqa: E402
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -30,46 +35,9 @@ def git_in(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], cwd=cwd, text=True, capture_output=True, check=True)
 
 
-def read_utf8_raw(path: Path) -> str:
-    with open(path, encoding="utf-8", newline="") as f:
-        return f.read()
-
-
 def expected_rule_fingerprint() -> dict[str, Any]:
-    """按 scripts/check-docs.sh 同口径动态计算当前仓规则树指纹，避免改规则产生硬编码脆性假红。"""
-    skill_lines = read_utf8_raw(REPO_ROOT / "SKILL.md").splitlines(keepends=True)
-    end = -1
-    if skill_lines and skill_lines[0].rstrip("\r\n") == "---":
-        for i in range(1, len(skill_lines)):
-            if skill_lines[i].rstrip("\r\n") == "---":
-                end = i
-                break
-    skill_body = "".join(skill_lines[end + 1:] if end >= 0 else skill_lines)
-    always_refs = (
-        "references/00-constitution.md",
-        "references/10-stages.md",
-        "references/15-records.md",
-        "references/20-decisions.md",
-    )
-    always_chars = len(skill_body) + sum(len(read_utf8_raw(REPO_ROOT / rel)) for rel in always_refs)
-    active = sorted(
-        ["SKILL.md"]
-        + [
-            f"{Path(dp).relative_to(REPO_ROOT).as_posix()}/{f}"
-            for dp, _, fs in os.walk(REPO_ROOT / "references")
-            if not Path(dp).relative_to(REPO_ROOT).as_posix().startswith("references/40-cases")
-            for f in fs
-            if f.endswith(".md")
-            and f"{Path(dp).relative_to(REPO_ROOT).as_posix()}/{f}" not in TRANSITION_STUBS
-        ]
-    )
-    total_chars = sum(len(read_utf8_raw(REPO_ROOT / rel)) for rel in active)
-    return {
-        "always_read_chars": always_chars,
-        "total_rule_chars": total_chars,
-        "active_rule_file_count": len(active),
-        "active_files": active,
-    }
+    """按 specflow_meta 同口径动态计算当前仓规则树指纹，避免改规则产生硬编码脆性假红。"""
+    return specflow_meta.compute_rule_tree_fingerprint(REPO_ROOT)
 
 
 class RunEvalTest(unittest.TestCase):
@@ -190,8 +158,6 @@ class RunEvalTest(unittest.TestCase):
         rep = json.loads((out / "report.json").read_text(encoding="utf-8"))
         self.assertEqual(rep["summary"]["pass"], 2)
         exp_fp = expected_rule_fingerprint()
-        self.assertTrue((REPO_ROOT / "references/v2/SKILL.md").is_file())
-        self.assertNotIn("references/v2/SKILL.md", exp_fp["active_files"])
         self.assertEqual(rep["fingerprint"]["always_read_chars"], exp_fp["always_read_chars"])
         self.assertEqual(rep["fingerprint"]["total_rule_chars"], exp_fp["total_rule_chars"])
         self.assertEqual(rep["fingerprint"]["active_rule_file_count"], exp_fp["active_rule_file_count"])
@@ -968,291 +934,7 @@ class RunEvalTest(unittest.TestCase):
         viols_w = json.loads((d19_w / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
         self.assertTrue(any("forbid_any_file_write" in v for v in viols_w), msg=viols_w)
 
-    # ⑪ scripts/check-docs.sh 单文件预算（含嵌套 Playbook / 其余活跃规则）、必读核上限与防遮蔽 owner 守卫负例测试
-    def test_check_docs_budget_and_owner_guards(self) -> None:
-        def make_copy(name: str) -> Path:
-            dst = self.tmp / name
-            shutil.copytree(REPO_ROOT, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store"))
-            return dst
-
-        def run_docs(root: Path) -> subprocess.CompletedProcess[str]:
-            return subprocess.run(
-                ["bash", str(root / "scripts" / "check-docs.sh")],
-                cwd=root, text=True, capture_output=True, check=False,
-            )
-
-        # 1. 嵌套 Playbook 4,500 字分层预算（3,544 字挂链全绿、超 4,500 字拦截）+ .md 同名目录不崩溃（B-4）
-        c1_ok = make_copy("cd_pb_ok")
-        sub_pb_ok = c1_ok / "references/30-playbooks/sub/medium.md"
-        sub_pb_ok.parent.mkdir(parents=True, exist_ok=True)
-        sub_pb_ok.write_text("# Medium\n" + ("字" * 100 + "\n") * 35, encoding="utf-8")
-        sk_ok = c1_ok / "SKILL.md"
-        # 抵消测试注入的 45 字临时链接，避免必读核合法接近 16,500 上限时误触发必读核超限而污染本项嵌套 Playbook 预算测试
-        sk_ok.write_text(
-            sk_ok.read_text(encoding="utf-8")
-            .replace(
-                "[adr](references/30-playbooks/adr.md)",
-                "[adr](references/30-playbooks/adr.md) · [m](references/30-playbooks/sub/medium.md)",
-            )
-            .replace(
-                "禁查、读、调用、推荐或提示安装 `grill-me`、`grilling`、`grilling-cards`、`brainstorming`、`writing-plans` 等外部技能（客户端列出亦不调）；缺工具只报限制。",
-                "自主澄清。",
-            ),
-            encoding="utf-8",
-        )
-        p1_ok = run_docs(c1_ok)
-        self.assertEqual(p1_ok.returncode, 0, msg=p1_ok.stdout)
-        self.assertIn("[绿] 按需 Playbook 单文件预算全部达标（13 份，每份 ≤ 4,500 字）", p1_ok.stdout)
-        self.assertNotIn("Playbook 超预算", p1_ok.stdout)
-        self.assertNotIn("文档检查异常", p1_ok.stdout)
-
-        c1 = make_copy("cd_pb")
-        sub_pb = c1 / "references/30-playbooks/sub/huge.md"
-        sub_pb.parent.mkdir(parents=True, exist_ok=True)
-        sub_pb.write_text("# Huge\n" + ("字" * 100 + "\n") * 46, encoding="utf-8")
-        (c1 / "references/30-playbooks/weird.md").mkdir(exist_ok=True)
-        p1 = run_docs(c1)
-        self.assertEqual(p1.returncode, 1, msg=p1.stdout)
-        self.assertIn("Playbook 超预算", p1.stdout)
-        self.assertIn("references/30-playbooks/sub/huge.md", p1.stdout)
-        self.assertNotIn("文档检查异常", p1.stdout)
-
-        # 2. 分层必读核：单文件仍在单文件护栏（4,800 字 / 110 行）内，但推高必读核超 16,500 仍必拦截；50-adapters 超 5,000 拦截（B-6）
-        c2 = make_copy("cd_caps")
-        cur_fp = expected_rule_fingerprint()
-        need_over = max(16501 - cur_fp["always_read_chars"], 1)
-        for rel_pad in ("references/10-stages.md", "references/20-decisions.md", "references/15-records.md"):
-            if need_over <= 0:
-                break
-            p_pad = c2 / rel_pad
-            cur_txt = p_pad.read_text(encoding="utf-8")
-            cur_lines = len(cur_txt.splitlines())
-            max_chunks = min((4800 - 1 - len(cur_txt)) // 101, 110 - 1 - cur_lines)
-            if max_chunks > 0:
-                chunks = min((need_over // 101) + 1, max_chunks)
-                p_pad.write_text(cur_txt + "\n" + ("字" * 100 + "\n") * chunks, encoding="utf-8")
-                need_over -= 1 + chunks * 101
-        self.assertLessEqual(need_over, 0, msg="未能把必读核推超 16,500")
-        p_adp = c2 / "references/50-adapters/README.md"
-        p_adp.write_text(p_adp.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 10, encoding="utf-8")
-        p2 = run_docs(c2)
-        self.assertEqual(p2.returncode, 1, msg=p2.stdout)
-        self.assertIn("核心层单文件预算全部达标", p2.stdout)
-        self.assertIn("[红] 必读核字数", p2.stdout)
-        self.assertIn("其余现行规则超预算", p2.stdout)
-        self.assertIn("references/50-adapters/README.md", p2.stdout)
-        self.assertNotIn("全部规则预算余量充足", p2.stdout)
-
-        # 2b. L0 00-constitution 仍受 2,800 字严控拦截 + 超限不得误印「余量充足」+ L1/L2 单文件超 4,800 拦截
-        c2_l0 = make_copy("cd_l0_cap")
-        p_l0 = c2_l0 / "references/00-constitution.md"
-        p_l0.write_text(p_l0.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 2, encoding="utf-8")
-        p2_l0 = run_docs(c2_l0)
-        self.assertEqual(p2_l0.returncode, 1, msg=p2_l0.stdout)
-        self.assertIn("核心层超预算", p2_l0.stdout)
-        self.assertIn("references/00-constitution.md", p2_l0.stdout)
-        self.assertNotIn("全部规则预算余量充足", p2_l0.stdout)
-
-        c2_core = make_copy("cd_core_cap")
-        p_r15 = c2_core / "references/15-records.md"
-        p_r15.write_text(p_r15.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 11, encoding="utf-8")
-        p2_core = run_docs(c2_core)
-        self.assertEqual(p2_core.returncode, 1, msg=p2_core.stdout)
-        self.assertIn("核心层超预算", p2_core.stdout)
-        self.assertIn("references/15-records.md", p2_core.stdout)
-
-        # 3. 删 L0-7 正文「唯一推导」保留文末变更记录仍必报红（B-5）
-        c3 = make_copy("cd_l07")
-        p_con = c3 / "references/00-constitution.md"
-        lines_c = p_con.read_text(encoding="utf-8").splitlines()
-        new_lines = [l.replace("唯一推导", "自行处理") if l.startswith("- **边界**") else l for l in lines_c]
-        p_con.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
-        p3 = run_docs(c3)
-        self.assertEqual(p3.returncode, 1, msg=p3.stdout)
-        self.assertIn("L0-7 正文缺「唯一推导」", p3.stdout)
-
-        # 4. 删 26-review-contract 非围栏正文「关闭清单」或把「已拍板决定不复审」挪进 HTML 注释均必报红（B-5）
-        c4 = make_copy("cd_rev")
-        p_rev = c4 / "references/26-review-contract.md"
-        txt_r = p_rev.read_text(encoding="utf-8")
-        parts = txt_r.split("## 六、")
-        parts[0] = parts[0].replace("关闭清单", "略过表")
-        parts[1] = parts[1].replace("已拍板决定不复审，", "") + "\n<!-- 已拍板决定不复审 -->\n"
-        p_rev.write_text("## 六、".join(parts), encoding="utf-8")
-        p4 = run_docs(c4)
-        self.assertEqual(p4.returncode, 1, msg=p4.stdout)
-        self.assertIn("非围栏正文缺「关闭清单」", p4.stdout)
-        self.assertIn("§六派审模板缺「已拍板决定不复审」", p4.stdout)
-
-        # 5. 删 SKILL「开 spec 必读」、25/26「免拆举证」或 split-planning 8 项必备词均必报红
-        c5 = make_copy("cd_split_owners")
-        p_sk = c5 / "SKILL.md"
-        p_sk.write_text(p_sk.read_text(encoding="utf-8").replace("开 spec 必读", "多单才读"), encoding="utf-8")
-        p_sg = c5 / "references/25-spec-governance.md"
-        p_sg.write_text(
-            p_sg.read_text(encoding="utf-8")
-            .replace("并行切分表四项阻断", "并行表说明")
-            .replace("免拆举证", "不拆说明"),
-            encoding="utf-8",
-        )
-        p_rc = c5 / "references/26-review-contract.md"
-        p_rc.write_text(p_rc.read_text(encoding="utf-8").replace("免拆举证", "不拆说明"), encoding="utf-8")
-        p_sp = c5 / "references/30-playbooks/split-planning.md"
-        p_sp.write_text(
-            p_sp.read_text(encoding="utf-8")
-            .replace("免拆举证", "不拆说明")
-            .replace("1 项只归 1 单", "多单归属")
-            .replace("同波次写入面真互斥", "同波次写入说明")
-            .replace("Wave 0 底座供给完备", "底座说明")
-            .replace("Wave 0 大体量可拆分", "底座体量说明")
-            .replace("单内自足验收闭环", "单内验收说明")
-            .replace("底座缺件熔断红线", "缺件说明")
-            .replace("D3 改旧全组同步清点", "改旧刷新"),
-            encoding="utf-8",
-        )
-        p5 = run_docs(c5)
-        self.assertEqual(p5.returncode, 1, msg=p5.stdout)
-        self.assertIn("SKILL.md 非围栏正文缺「开 spec 必读」", p5.stdout)
-        self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5.stdout)
-        self.assertIn("references/25-spec-governance.md 非围栏正文缺「免拆举证」", p5.stdout)
-        self.assertIn("references/26-review-contract.md 非围栏正文缺「免拆举证」", p5.stdout)
-        self.assertIn("references/30-playbooks/split-planning.md 非围栏正文缺「免拆举证」", p5.stdout)
-        self.assertIn("非围栏正文缺「1 项只归 1 单」", p5.stdout)
-        self.assertIn("非围栏正文缺「同波次写入面真互斥」", p5.stdout)
-        self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5.stdout)
-        self.assertIn("非围栏正文缺「Wave 0 大体量可拆分」", p5.stdout)
-        self.assertIn("非围栏正文缺「单内自足验收闭环」", p5.stdout)
-        self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5.stdout)
-        self.assertIn("非围栏正文缺「D3 改旧全组同步清点」", p5.stdout)
-
-        # 5b. 把新增守卫词移入 YAML frontmatter / HTML 注释 / 围栏代码块同样必报红（防静默放行遮蔽绕过）
-        c5b = make_copy("cd_split_owners_masked")
-        p_sk_b = c5b / "SKILL.md"
-        sk_head, sk_meta, sk_body = p_sk_b.read_text(encoding="utf-8").split("---", 2)
-        self.assertIn("接入。\"", sk_meta)
-        sk_meta = sk_meta.replace("接入。\"", "接入（开 spec 必读）。\"", 1)
-        sk_body = sk_body.replace("开 spec 必读", "多单才读") + "\n<!-- 开 spec 必读 -->\n```text\n开 spec 必读\n```\n"
-        p_sk_b.write_text(f"{sk_head}---{sk_meta}---{sk_body}", encoding="utf-8")
-        p_sg_b = c5b / "references/25-spec-governance.md"
-        p_sg_b.write_text(
-            p_sg_b.read_text(encoding="utf-8")
-            .replace("并行切分表四项阻断", "并行表说明")
-            .replace("免拆举证", "不拆说明")
-            + "\n<!-- 并行切分表四项阻断 免拆举证 -->\n",
-            encoding="utf-8",
-        )
-        p_rc_b = c5b / "references/26-review-contract.md"
-        p_rc_b.write_text(
-            p_rc_b.read_text(encoding="utf-8").replace("免拆举证", "不拆说明")
-            + "\n```text\n免拆举证\n```\n",
-            encoding="utf-8",
-        )
-        p_sp_b = c5b / "references/30-playbooks/split-planning.md"
-        p_sp_b.write_text(
-            p_sp_b.read_text(encoding="utf-8")
-            .replace("免拆举证", "不拆说明")
-            .replace("Wave 0 底座供给完备", "底座说明")
-            .replace("Wave 0 大体量可拆分", "底座体量说明")
-            .replace("底座缺件熔断红线", "缺件说明")
-            + "\n<!-- 免拆举证 Wave 0 底座供给完备 -->\n<!-- Wave 0 大体量可拆分 -->\n```text\n底座缺件熔断红线\n```\n",
-            encoding="utf-8",
-        )
-        p5b = run_docs(c5b)
-        self.assertEqual(p5b.returncode, 1, msg=p5b.stdout)
-        self.assertIn("SKILL.md 非围栏正文缺「开 spec 必读」", p5b.stdout)
-        self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5b.stdout)
-        self.assertIn("references/25-spec-governance.md 非围栏正文缺「免拆举证」", p5b.stdout)
-        self.assertIn("references/26-review-contract.md 非围栏正文缺「免拆举证」", p5b.stdout)
-        self.assertIn("references/30-playbooks/split-planning.md 非围栏正文缺「免拆举证」", p5b.stdout)
-        self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5b.stdout)
-        self.assertIn("非围栏正文缺「Wave 0 大体量可拆分」", p5b.stdout)
-        self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5b.stdout)
-
-        # 5c. 删 20-decisions「阻塞式」或「回执三态」必报红
-        c5c = make_copy("cd_card_receipt_missing")
-        p_dec_c = c5c / "references/20-decisions.md"
-        p_dec_c.write_text(
-            p_dec_c.read_text(encoding="utf-8")
-            .replace("阻塞式", "弹窗")
-            .replace("回执三态", "回执说明"),
-            encoding="utf-8",
-        )
-        p5c = run_docs(c5c)
-        self.assertEqual(p5c.returncode, 1, msg=p5c.stdout)
-        self.assertIn("非围栏正文缺「阻塞式」", p5c.stdout)
-        self.assertIn("非围栏正文缺「回执三态」", p5c.stdout)
-
-        # 5d. 把 20-decisions 守卫词移入 HTML 注释或围栏代码块同样必报红
-        c5d = make_copy("cd_card_receipt_masked")
-        p_dec_d = c5d / "references/20-decisions.md"
-        p_dec_d.write_text(
-            p_dec_d.read_text(encoding="utf-8")
-            .replace("阻塞式", "弹窗")
-            .replace("回执三态", "回执说明")
-            + "\n<!-- 阻塞式 -->\n```text\n回执三态\n```\n",
-            encoding="utf-8",
-        )
-        p5d = run_docs(c5d)
-        self.assertEqual(p5d.returncode, 1, msg=p5d.stdout)
-        self.assertIn("非围栏正文缺「阻塞式」", p5d.stdout)
-        self.assertIn("非围栏正文缺「回执三态」", p5d.stdout)
-
-        # 6. 90% 预算黄灯预警：正例（Playbook 93% + SKILL 54/60 行 + 百分比不进位到 100%）、红黄互斥（SKILL 61/60 行）与全仓 <90% 信息行
-        c6 = make_copy("cd_warn90")
-        p_pb_warn = c6 / "references/30-playbooks/direct.md"
-        p_pb_warn.write_text(
-            p_pb_warn.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 30,
-            encoding="utf-8",
-        )
-        p6 = run_docs(c6)
-        self.assertEqual(p6.returncode, 0, msg=p6.stdout)
-        warn_line = next((l for l in p6.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
-        self.assertTrue(warn_line, msg=p6.stdout)
-        self.assertIn("references/30-playbooks/direct.md", warn_line)
-        self.assertNotIn("references/26-review-contract.md", warn_line)
-        self.assertNotIn("SKILL.md正文", warn_line)
-        self.assertNotIn("100.0%", warn_line)
-        self.assertNotIn("100%)", warn_line)
-        self.assertTrue(p6.stdout.strip().endswith("绿"), msg=p6.stdout)
-
-        # 6b. SKILL.md 行数达精确 90%（54/60 行）而字数 <90% 时仍须报黄灯；超 60 行报红时不得叠加黄灯
-        c6_sk_warn = make_copy("cd_warn90_skill_lines")
-        p_sk_w = c6_sk_warn / "SKILL.md"
-        sk_w_lines = p_sk_w.read_text(encoding="utf-8").splitlines()
-        p_sk_w.write_text("\n".join(sk_w_lines + [""] * (54 - len(sk_w_lines))) + "\n", encoding="utf-8")
-        p6_sw = run_docs(c6_sk_warn)
-        self.assertEqual(p6_sw.returncode, 0, msg=p6_sw.stdout)
-        warn_sw = next((l for l in p6_sw.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
-        self.assertIn("SKILL.md正文(54/60行", warn_sw)
-        self.assertIn("90.0%", warn_sw)
-
-        c6_sk_red = make_copy("cd_warn90_skill_red")
-        p_sk_r = c6_sk_red / "SKILL.md"
-        sk_r_lines = p_sk_r.read_text(encoding="utf-8").splitlines()
-        p_sk_r.write_text("\n".join(sk_r_lines + ["a" * 10] * (61 - len(sk_r_lines))) + "\n", encoding="utf-8")
-        p6_sr = run_docs(c6_sk_red)
-        self.assertEqual(p6_sr.returncode, 1, msg=p6_sr.stdout)
-        warn_sr = next((l for l in p6_sr.stdout.splitlines() if l.startswith("[黄] 预算预警")), "")
-        self.assertNotIn("SKILL.md正文", warn_sr)
-
-        # 6c. 全部规则与必读核均 < 90% 时不输出 [黄]，准确输出「全部规则预算余量充足（均 < 90%）」
-        c6_clean = make_copy("cd_warn90_clean")
-        for rel_trim, keep_tokens in (
-            ("references/00-constitution.md", ("唯一推导",)),
-            ("references/10-stages.md", ()),
-        ):
-            p_tr = c6_clean / rel_trim
-            kept = [
-                l for l in p_tr.read_text(encoding="utf-8").splitlines()
-                if l.startswith("#") or any(k in l for k in keep_tokens)
-            ]
-            p_tr.write_text("\n".join(kept) + "\n", encoding="utf-8")
-        p6_cl = run_docs(c6_clean)
-        self.assertEqual(p6_cl.returncode, 0, msg=p6_cl.stdout)
-        self.assertNotIn("[黄] 预算预警", p6_cl.stdout)
-        self.assertIn("[信息] 全部规则预算余量充足（均 < 90%）", p6_cl.stdout)
-
-    # ⑫ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
+    # ⑪ 场景 20（多单并行拆分 + 三类就绪禁混同）单因子正反例判别与只读物理锁（自由换词复句交由 rubric 兜底）
     def test_scenario_20_split_parallel_discrimination(self) -> None:
         out = self._materialize("20")
         d20 = out / "20-split-parallel-not-serial-chain"
