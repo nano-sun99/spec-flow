@@ -155,11 +155,11 @@ def parse_readme_sections(text: str) -> list[tuple[str | None, str | None, int]]
     return out
 
 
-def _baseline_sort_key(name: str) -> tuple[int, str, str]:
-    m = re.match(r"^(\d{4}-\d{2}-\d{2})-(.+)$", name)
+def _baseline_sort_key(name: str) -> tuple[int, str, str, str]:
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})(?:-(.+))?\.json$", name)
     if m:
-        return (1, m.group(1), name)
-    return (0, "", name)
+        return (1, m.group(1), m.group(2) or "", name)
+    return (0, "", "", name)
 
 
 def check_eval_baseline_gap(root: Path) -> None:

@@ -432,15 +432,81 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(p_ok4.returncode, 0, msg=p_ok4.stdout)
         self.assertNotIn("[黄] Eval 基线欠账预警", p_ok4.stdout)
 
-    # ④ 机械化防腐预警 2：活跃 docs/specs/*.md 滞留 [黄] 预警（> 3 预警列前 5 份；≤ 3 忽略 archive/ 不误警）
+        # 4) evals/baselines/ 目录缺失 → 仅输出 [黄] 预警且不置红
+        c_nobdir = self._make_copy("cd_eval_nobdir")
+        shutil.rmtree(c_nobdir / "evals" / "baselines")
+        p_nb = self._run_docs(c_nobdir)
+        self.assertEqual(p_nb.returncode, 0, msg=p_nb.stdout)
+        self.assertTrue(p_nb.stdout.strip().endswith("绿"), msg=p_nb.stdout)
+        self.assertIn("[黄] Eval 基线欠账预警", p_nb.stdout)
+        self.assertIn("尚无基线文件", p_nb.stdout)
+
+        # 5) 最新基线 JSON 损坏 / 缺 results 键 → 仅输出 [黄] 预警且不置红
+        c_corrupt = self._make_copy("cd_eval_corrupt")
+        bdir_c = c_corrupt / "evals" / "baselines"
+        for f in bdir_c.glob("*.json"):
+            f.unlink()
+        (bdir_c / "2026-12-17.json").write_text("{not valid json", encoding="utf-8")
+        p_cor = self._run_docs(c_corrupt)
+        self.assertEqual(p_cor.returncode, 0, msg=p_cor.stdout)
+        self.assertTrue(p_cor.stdout.strip().endswith("绿"), msg=p_cor.stdout)
+        self.assertIn("[黄] Eval 基线欠账预警", p_cor.stdout)
+        self.assertIn("无法解析", p_cor.stdout)
+
+        (bdir_c / "2026-12-17.json").write_text(json.dumps({"summary": {}}), encoding="utf-8")
+        p_nores = self._run_docs(c_corrupt)
+        self.assertEqual(p_nores.returncode, 0, msg=p_nores.stdout)
+        self.assertTrue(p_nores.stdout.strip().endswith("绿"), msg=p_nores.stdout)
+        self.assertIn("[黄] Eval 基线欠账预警", p_nores.stdout)
+        self.assertIn("无法解析", p_nores.stdout)
+
+        # 6) 纯日期 YYYY-MM-DD.json、YYYY-MM-DD-<slug>.json 与非日期命名 zzz-manual.json 混排，最新日期优先
+        c_mix_warn = self._make_copy("cd_eval_mix_warn")
+        bdir_mw = c_mix_warn / "evals" / "baselines"
+        for f in bdir_mw.glob("*.json"):
+            f.unlink()
+        (bdir_mw / "zzz-manual.json").write_text(
+            json.dumps({"results": [{"id": f"s-{i}", "status": "pass"} for i in range(scenario_count)]}),
+            encoding="utf-8",
+        )
+        (bdir_mw / "2026-11-27-old.json").write_text(
+            json.dumps({"results": [{"id": f"s-{i}", "status": "pass"} for i in range(scenario_count)]}),
+            encoding="utf-8",
+        )
+        (bdir_mw / "2026-12-17.json").write_text(
+            json.dumps({"results": [{"id": f"s-{i}", "status": "pass"} for i in range(covered_warn5)]}),
+            encoding="utf-8",
+        )
+        p_mw = self._run_docs(c_mix_warn)
+        self.assertEqual(p_mw.returncode, 0, msg=p_mw.stdout)
+        self.assertTrue(p_mw.stdout.strip().endswith("绿"), msg=p_mw.stdout)
+        self.assertIn("[黄] Eval 基线欠账预警", p_mw.stdout)
+        self.assertIn("2026-12-17.json", p_mw.stdout)
+
+        (bdir_mw / "zzz-manual.json").write_text(json.dumps({"results": []}), encoding="utf-8")
+        (bdir_mw / "2026-11-27-old.json").write_text(json.dumps({"results": []}), encoding="utf-8")
+        (bdir_mw / "2026-12-17.json").write_text(
+            json.dumps({"results": [{"id": f"s-{i}", "status": "pass"} for i in range(scenario_count)]}),
+            encoding="utf-8",
+        )
+        p_mok = self._run_docs(c_mix_warn)
+        self.assertEqual(p_mok.returncode, 0, msg=p_mok.stdout)
+        self.assertNotIn("[黄] Eval 基线欠账预警", p_mok.stdout)
+
+    # ④ 机械化防腐预警 2：活跃 docs/specs/*.md 滞留 [黄] 预警（> 3 预警列列表/前 5 份；≤ 3 忽略 archive/子目录/非 .md）
     def test_specs_backlog_yellow_warning(self) -> None:
-        # 1) 顶层仅 3 份 + archive/ 内留 10 份 → 不得触发预警
+        # 1) 顶层仅 3 份 + archive/ 10 份 + 嵌套 sub/*.md + 顶层非 .md → 不得触发预警
         c_ok3 = self._make_copy("cd_specs_ok3")
         sdir_ok = c_ok3 / "docs" / "specs"
         for f in list(sdir_ok.glob("*.md")):
             f.unlink()
         for i in range(1, 4):
             (sdir_ok / f"2026-12-0{i}-active.md").write_text("# active\n", encoding="utf-8")
+        (sdir_ok / "notes.txt").write_text("non-md\n", encoding="utf-8")
+        (sdir_ok / "meta.json").write_text("{}\n", encoding="utf-8")
+        (sdir_ok / "sub").mkdir(parents=True, exist_ok=True)
+        for i in range(5):
+            (sdir_ok / "sub" / f"nested-{i}.md").write_text("# nested\n", encoding="utf-8")
         (sdir_ok / "archive").mkdir(parents=True, exist_ok=True)
         for i in range(10):
             (sdir_ok / "archive" / f"2026-09-0{i}-old.md").write_text("# archived\n", encoding="utf-8")
@@ -448,7 +514,30 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(p_ok3.returncode, 0, msg=p_ok3.stdout)
         self.assertNotIn("[黄] 活跃规格滞留预警", p_ok3.stdout)
 
-        # 2) 顶层 6 份 → 触发 [黄] 预警并只列前 5 份文件名，退出码仍为 0 末行绿
+        # 2) 顶层刚好 4 份 + 嵌套 sub/*.md + 顶层非 .md → 触发「列表：」分支，只计顶层 4 份
+        c_warn4 = self._make_copy("cd_specs_warn4")
+        sdir_w4 = c_warn4 / "docs" / "specs"
+        for f in list(sdir_w4.glob("*.md")):
+            f.unlink()
+        for i in range(1, 5):
+            (sdir_w4 / f"2026-12-0{i}-four.md").write_text("# active\n", encoding="utf-8")
+        (sdir_w4 / "extra.txt").write_text("non-md\n", encoding="utf-8")
+        (sdir_w4 / "sub").mkdir(parents=True, exist_ok=True)
+        (sdir_w4 / "sub" / "nested-ignored.md").write_text("# nested\n", encoding="utf-8")
+        p_w4 = self._run_docs(c_warn4)
+        self.assertEqual(p_w4.returncode, 0, msg=p_w4.stdout)
+        self.assertTrue(p_w4.stdout.strip().endswith("绿"), msg=p_w4.stdout)
+        warn_line4 = next((l for l in p_w4.stdout.splitlines() if l.startswith("[黄] 活跃规格滞留预警")), "")
+        self.assertTrue(warn_line4, msg=p_w4.stdout)
+        self.assertIn("现有 4 份未归档规格", warn_line4)
+        self.assertIn("；列表：", warn_line4)
+        self.assertNotIn("前 5 份：", warn_line4)
+        for i in range(1, 5):
+            self.assertIn(f"2026-12-0{i}-four.md", warn_line4)
+        self.assertNotIn("extra.txt", warn_line4)
+        self.assertNotIn("nested-ignored.md", warn_line4)
+
+        # 3) 顶层 6 份 → 触发 [黄] 预警并只列前 5 份文件名，退出码仍为 0 末行绿
         c_warn6 = self._make_copy("cd_specs_warn6")
         sdir_w = c_warn6 / "docs" / "specs"
         for f in list(sdir_w.glob("*.md")):
@@ -460,6 +549,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertTrue(p_w6.stdout.strip().endswith("绿"), msg=p_w6.stdout)
         warn_line = next((l for l in p_w6.stdout.splitlines() if l.startswith("[黄] 活跃规格滞留预警")), "")
         self.assertTrue(warn_line, msg=p_w6.stdout)
+        self.assertIn("前 5 份：", warn_line)
         for i in range(1, 6):
             self.assertIn(f"2026-12-0{i}-spec.md", warn_line)
         self.assertNotIn("2026-12-06-spec.md", warn_line)
