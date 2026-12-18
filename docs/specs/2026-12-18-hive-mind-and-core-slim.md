@@ -1,7 +1,7 @@
 # 规格：Hive Mind 原生协同、三角色上下文隔离与核心减负（路线 B 重构）
 
 - **日期**：2026-12-18（R1 修订：2026-12-18）
-- **状态**：Draft（D2 终稿 R1 修订待复审）
+- **状态**：Approved（D2 终稿已确认，R1–R3 轻审闭合，待 D3 合并）
 - **目标分支**：`main`（基线 `daedd583b7b80a8150067ade659357ed142ffc70`）
 - **形态**：**无页面**（纯 Markdown 规则树、脚本门禁、行为 Eval 与仓级现状文档重构）；**单 spec 拆多单**（`N = 3` 张纵向错波子单：`W1-1`、`W2-1`、`W3-1`，D3 合并后一步建 1 张跟踪父单 + 3 张子单）；**观察式例外**：无
 - **关联长期 ADR**：[ADR-20261218-hive-mind-and-role-context-isolation](../decisions/2026-12-18-hive-mind-and-role-context-isolation.md)（状态：`待实施`，随 `W1-1` 同组件 3 manifest 原子切换为 `生效中`并完成 [ADR-20261217](../decisions/2026-12-17-unified-full-standard-and-anti-rot.md) 顶部互链，不动旧 ADR 历史原正文；[ADR-20261202](../decisions/2026-12-02-ui-handoff-and-spec-archive.md) `UH-1`–`UH-3` 全部沿用）
