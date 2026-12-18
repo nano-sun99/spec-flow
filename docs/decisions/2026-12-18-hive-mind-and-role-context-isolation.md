@@ -4,7 +4,7 @@
 - **状态**：待实施（随 `W1-1` 合入正式生效）
 - **日期**：2026-12-18
 - **关联规格**：[2026-12-18-hive-mind-and-core-slim.md](../specs/2026-12-18-hive-mind-and-core-slim.md)
-- **决策人**：用户（2026-12-18 多轮选项卡片裁决 `HM-1`–`HM-4` 与 D1 范围/结构确认）
+- **决策人**：用户（2026-12-18 多轮选项卡片裁决 `HM-1`–`HM-4`、D1 范围确认与 R1 阻断 #1 裁决）
 - **适用范围**：`spec-flow` 全仓规则树、角色/阶段上下文隔离边界、Hive Mind 方案期打靶与实施期并行协同、脚本门禁与 Eval 行为套件
 - **取代关系**：部分取代 [ADR-20261217](2026-12-17-unified-full-standard-and-anti-rot.md) 中「`25-standards/` 固定 9 份具体构成」「无角色/阶段上下文隔离」「`specflow_meta.py` 补丁词 `OWNER_CHECKS`」条款（`UF-1` 全量内置与 4 档拓扑、`UF-2` 单块 9 行档案与 `adopt.py`、`UF-3` 脚本单源与防腐预警、`UF-4` 结构化 Eval 与零滞留归档持续有效）。本 ADR 随方案 PR D3 合并进入「待实施」态；待实施单 `W1-1` 同提交原子完成「本 ADR 状态切换为 `生效中` + `ADR-20261217` 顶部互链（不动 `UF-1`–`UF-4` 原正文）+ `docs/decisions/README.md` 索引登记 + 规则树切换 + 组件 3 `manifest.json`」，确保取代两端同提交生效；[ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md)（`UH-1`–`UH-3`）全部沿用。
 
@@ -51,7 +51,7 @@
 
 1. **三角色上下文分层与 `SKILL.md` 顶部角色短路守卫**：
    - 在 `SKILL.md` 最顶部设一句话短路守卫：「若持 `Critic Brief` 或 `Execution Worker Brief` 派发，只遵守 Brief 与 L0 不可逆/停报红线，停在本行禁展开 L1–L2 及方案治理规则」；
-   - **统筹者（`Orchestrator`，含非蜂群单 Agent 主控）**：阅读精简必读核（`SKILL.md` + L0–L2），按所处阶段按需加载 `25-standards/`（澄清/设计期加载 `spec-governance`、`split-planning`、`hive-critique`，N≥2 加 `parent-issue`，涉页面加 `ui-handoff`，改规则/既有判据按需加 `change-protocol`；交付期按需加载 `review-contract`、`labels`、`release`、`adr`、`change-protocol`，解冻/改旧时加载 `spec-governance`）；
+   - **统筹者（`Orchestrator`，含非蜂群单 Agent 主控）**：阅读精简必读核（`SKILL.md` + L0–L2），按所处阶段按需加载 `25-standards/`（澄清/设计期加载 `spec-governance`、`split-planning`、`hive-critique`，N≥2 加 `parent-issue`，涉页面加 `ui-handoff`，触及跨任务长期决定或取代旧 ADR 加载 `adr`，改规则/既有判据按需加 `change-protocol`；交付期按需加载 `review-contract`、`labels`、`release`、`adr`、`change-protocol`，解冻/改旧时加载 `spec-governance`）；
    - **打靶分身（`Critic`）**：只接收 `Critic Brief` + 方案初稿快照 + D1 硬前提/现行 ADR + 只读代码仓视角，**禁继承起草聊天历史、禁加载全量 L1/L2 流程核**；
    - **实施工蜂（`Execution Worker`）**：只接收 `Execution Worker Brief`（内嵌 `L0-1/3/4/6/7` 不可省略安全红线与允许按需查阅 `00-constitution.md`）+ 获批 spec 冻结契约节 + 本单写入路径 + 单内自足验收，**100% 禁加载方案期元治理与全量 L1/L2 流程核**。
 2. **`Execution Worker Brief` 唯一正文与必填 5 要素**（唯一正文落入 [split-planning.md](../../references/25-standards/split-planning.md)，天然覆盖 `N=1` 与 `N≥2`；`parent-issue.md` 与 `issue.md` 仅留 1 句指针；模板指令部分目标 `≤ 500` 字，路径/契约通过引用挂载）：
@@ -67,13 +67,13 @@
 
 ### `HM-4` 核心层去债、父单单写者黑板与 Wave 级多选派工
 
-1. **台账彻底收束与 L2 客户端微规则清理**：
-   - [15-records.md](../../references/15-records.md) 彻底删除冗余「11 核心 + 4 补充」15 类台账分表，收束为清简四节体系：**4 载体唯一真相源**（现状文档 / spec / ADR / issue 与 PR）、授权与决定留痕、PR 双向挂载/四节点同步与替换载体处置、关单收尾与观察式例外，并同步全仓相关节号/锚点引用；
+1. **台账彻底收束为连续 4 节与 L2 客户端微规则清理**：
+   - [15-records.md](../../references/15-records.md) 彻底删除冗余「11 核心 + 4 补充」15 类台账分表，收束为**连续 4 节体系**（`## 一` 四种载体与唯一真相源 → `## 二` 授权、决定与异常/暂停留痕 → `## 三` PR 双向挂载、四节点同步与替换载体处置含 `### 1.` 与 `### 2.` → `## 四` 关单收尾与观察式例外），并在 `W1-1` 同批同步全仓所有引用 `15-records` 旧节号/字段名（含 `§四`/`§四.2`/`§五`/`§六`/`原任务字段`/`#2`/`#10`）的规范与 Eval 指针（仅改引用指针、不改他页语义）；
    - [20-decisions.md](../../references/20-decisions.md) 清理特定客户端异步发卡 `accepted` 回执三态细则，废除 `same-window-handoff` /「同窗口闭集（礼貌前缀、`继续`/`开始吧`）」词法通道与微规则（全仓收归 `issue-direct` / `wave-dispatch` / `takeover`），回归清晰通用原则：① 硬闸优先阻塞式选项卡工具，未获明确回答（含取消、空答或非阻塞待答）即停本轮并在正文附完整选项与推荐、严禁越闸；② 含糊延续词（如「继续吧」）或穿插问答后的跨轮回复不构成有效 D0 委托，多单须逐单明确点名 `#N` 或经 Wave 派工卡逐项确认。
 2. **双向挂载单写者黑板与 Wave 级多选派工（写入 `parent-issue.md` 与 `20-decisions.md`）**：
    - **单写者黑板与回写分工**：多单并行实施中，各 Execution Worker 只写入自身 `issue/<N>` worktree 代码并创建 PR（写 `关联 issue：#N`、禁自动关单词）；**子单交接区回写（D0 留痕、子单正文 PR 表、merge SHA、阶段标签切换）与父单索引/分拣表全部唯一由 `Orchestrator` 单写者执行**，且须在 `Orchestrator` 完成双向挂载后才可摆 D4 ①a 派审卡，彻底消除并发覆写竞态与孤儿挂载；
    - **Wave 级多选派工**：基于 L0-5（一张卡可同时摆多项、各项独立成立），当同波次存在 `N ≥ 2` 张写入互斥、前置已清零的就绪子单时，允许统筹者在 D0 用一张多选派工卡逐条列出各子单 `#N`、范围与互斥写入路径，让用户**按单独立勾选授权并发开工**（未勾子单保持 `未开始`；无多选控件客户端退化为正文逐条编号列出、由用户明确点名 `#N` 回复，严禁设「全部开工」打包项）；合入仍严格守 L0-5 按每份 PR 独立过 D4 ② 确认。
-3. **放松补丁词静态门禁**：[specflow_meta.py](../../scripts/specflow_meta.py) 移除 `"回执三态"` 及 11 核心旧分表条目词，替换为 `15-records.md` 4 载体/双向挂载守卫、`hive-critique.md`（`"三拍节奏"`、`"Critic Brief"`、`"暂不做"`、`"不冒充"`）及 `parent-issue.md`（`"单写者"`、`"Wave"`）等结构不变式门禁。
+3. **放松补丁词静态门禁**：[specflow_meta.py](../../scripts/specflow_meta.py) 移除 `"回执三态"` 及 11 核心旧分表条目词，替换为 `15-records.md` 连续 4 节守卫（`"四种载体"`, `"双向挂载"`, `"替换式变更载体处置表"`, `"观察式例外"`）、`hive-critique.md`（`"三拍节奏"`, `"Critic Brief"`, `"暂不做"`, `"不冒充"`）及 `parent-issue.md`（`"单写者"`, `"Wave"`）等结构不变式门禁。
 
 ---
 
@@ -83,6 +83,7 @@
 |---|---|---|---|
 | 多单规范组织形态（`HM-2`） | 将 `split-planning.md` 与 `parent-issue.md` 强行合并为单份 `hive-execution.md` | 两份现存合计 `6,035` 字，已超 `STANDARDS_MAX_CHARS = 5,000` 硬上限，强合会倒逼恢复电报体并改坏多处既有 Eval `rules_ref` 与案例链接 | 保留双文件去重升级（Brief 归 `split-planning`，单写者归 `parent-issue`），在 `25-standards/` 增至 10 份独立文件 |
 | 元治理触发方式（`HM-3`） | 平时不加载，靠识别「跨文档旧口径」等特征关键词按需触发 | 特征多种多样，依赖识别易遗漏而重演改旧漏删事故（用户明确否定） | 设计阶段统一由统筹者加载 `spec-governance`，触发组件 3 实施期由统筹者按需加载 `change-protocol`，仅向施工工蜂 100% 卸载 |
+| `15-records.md` 收束方式（`HM-4`） | 保留跳空 `## 四`/`## 五` 或扩回 5 节体系 | 宣称 4 节却留 5 节跳号自相矛盾；保留冗余 5 节无法彻底卸载台账负担（用户明确选连续 4 节） | 在 `W1-1` 同批同步全仓引 `15-records` 节号/字段名的规范与 `Eval 14`/`18`/`21` 指针（仅改指针，零语义修改） |
 | 正式审核机制（`HM-2`） | 同步改造 D2/D4 正式审核，废除固定 Lane A/B 改为动态多视角蜂群审 | 用户明确决定先仅自动放开草稿期蜂群专项打靶，正式审核暂保持现状由用户决策 | 需在规则与 Eval 中清晰维护「草稿打靶 ≠ D2 正式审核且 0 占 R1–R3」防火墙边界 |
 | 演进力度（`HM-1`） | 路线 A 原地打补丁 或 路线 C v3 全量推倒重写 | A 会击穿预算并加剧条件分支爆炸；C 极易在重启中丢失已由 Eval 护航的抗事故防线 | 走路线 B，须执行 1 次带组件 3 manifest 的规则/脚本/Eval 协同更新 |
 
