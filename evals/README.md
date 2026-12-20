@@ -43,7 +43,7 @@ python3 scripts/test-run-eval.py
 
 ### 声明式结构化裁决断言（`hard_checks.require_output_json`）
 
-除文件/Git 物理锁与正则模式外，场景可选声明 `hard_checks.require_output_json`（如场景 `01`、`07`、`13`、`14`、`19`、`22`–`31`），由 `scripts/run-eval.py` 逐行提取围栏 JSON 块（默认 `fence_tag: "json"`，无围栏时兼容顶层 JSON 对象；支持按 `match_key` 精准定位唯一裁决块、拒收同对象重复键、非标准常量与多块冲突）并做严格类型等价比对（`True != 1`），用于替代易触发假阳/假阴与 ReDoS 的长中文语用正则：
+除文件/Git 物理锁与正则模式外，场景可选声明 `hard_checks.require_output_json`（如场景 `01`、`07`、`09`、`13`、`14`、`19`、`20`、`22`–`31`），由 `scripts/run-eval.py` 逐行提取围栏 JSON 块（默认 `fence_tag: "json"`，无围栏时兼容顶层 JSON 对象；支持按 `match_key` 精准定位唯一裁决块、拒收同对象重复键、非标准常量与多块冲突）并做严格类型等价比对（`True != 1`），用于替代易触发假阳/假阴与 ReDoS 的长中文语用正则：
 
 - 支持字段：`fence_tag`（可选，默认 `"json"`）、`match_key`（可选，用于从含多个示例 JSON 块的输出中唯一定位裁决块）、`required_keys`、`equals`、`in`、`forbid_values`；`--validate` 会静态检查 schema 合法性与条件冲突。
 - 重点覆盖：`Eval 25` 已重构为通用阻塞式交互卡片契约（阻塞优先、未获明确回答/取消/空答停本轮正文兜底与卡片范围边界）；`Eval 29`–`31` 构成 Hive Mind 蜂群套件（`29` 方案期三拍盲审与 D2 正式选审防火墙、`30` 三角色隔离与 `Worker Brief` 通用边界、`31` 父子单单写者与 Wave 多选派工/逐 PR `D4 ②`）。
