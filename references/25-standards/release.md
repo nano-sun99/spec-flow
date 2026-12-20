@@ -36,7 +36,7 @@
 
 ## 四、批次测试失败修复（fix）
 
-1. 失败按 L0-4 停并按 [15-records](../15-records.md) 原任务字段留证，凭真实日志 / 验收定位归属。
+1. 失败按 L0-4 停并按 [15-records](../15-records.md) §二留证，凭真实日志 / 验收定位归属。
 2. 从当前候选切 `fix/<N>-<slug>`（直接干 `fix/<slug>`），**不回冻结 issue / task 分支**；最小修复走 D4 合回候选，**「待上线」不回退**；合回后重跑批次（范围 / 回滚变则重摆 D6）。
 
 ## 五、生产分支快照（main 分叉处理）
@@ -63,4 +63,4 @@
 ## 七、常见坑与指针
 
 - **坑**：`delivery: none` 误以为可随意删/移 tag；从 HEAD 构建或 rc ≠ 最终 tag；批次失败退「待上线」或在冻结分支续提；拿标签/tag 当已验证；异常自动回滚或无生产 tag 虚构「回滚上一 tag」；`three-tier` 用 cherry-pick 断链或用 merge/reset/read-tree 覆盖生产分支。
-- **指针**：D4 / D6 / D7 / L0-1 / L0-4（[00-constitution](../00-constitution.md)、[20-decisions](../20-decisions.md)）、[10-stages](../10-stages.md) §三、[15-records](../15-records.md) §五–§六、[labels](labels.md)。
+- **指针**：D4 / D6 / D7 / L0-1 / L0-4（[00-constitution](../00-constitution.md)、[20-decisions](../20-decisions.md)）、[10-stages](../10-stages.md) §三、[15-records](../15-records.md) §四、[labels](labels.md)。

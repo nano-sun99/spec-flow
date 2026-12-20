@@ -2,7 +2,7 @@
 
 > **示例非必须**：本页是参考走法；硬闸与记录以 L0–L2 为准。
 
-- **适用**：点名执行 issue（「请做 `#N`」）、请求落入某 open issue 获批范围且未合入候选，或接管已认领工作。
+- **适用**：点名执行 issue（「请做 `#N`」或 Wave 多选派工勾选）、请求落入某 open issue 获批范围且未合候选，或接管已认领工作。
 
 ## 一、落点判定
 
@@ -19,16 +19,18 @@
 ## 二、参考走法
 
 1. **对表远端**：`git fetch`、`git status -sb`、`gh issue view N`；核 `open`、获批 spec 版本、范围、标签与锁。
-2. **核 D0 并留痕**：按 [20-decisions](../20-decisions.md) D0 核授权，将 [15-records](../15-records.md) §二 8 字段只追加写原 issue。
-3. **认领 worktree**：按 [worktree](worktree.md) 开 `issue/<N>` 与 `issue-<N>`；开成=无人做，撞锁停；与项目角色/worktree 规矩冲突先停报（L0-7），禁私建多份自创 worktree。
+2. **核 D0 并留痕（统筹者单写者）**：按 [20-decisions](../20-decisions.md) D0 核逐单点名或 Wave 派工卡勾选授权，由统筹者将 [15-records](../15-records.md) §二 8 字段只追加写原 issue（禁工蜂写父单或子单交接区）。
+3. **派发隔离与 worktree**：按 [worktree](worktree.md) 开 `issue/<N>` 与 `issue-<N>`；开成=无人做，撞锁停。
+   - 派发施工工蜂时，按 [split-planning](../25-standards/split-planning.md) 仅喂 `Execution Worker Brief` 与冻结契约/独占路径，工蜂停在 `SKILL.md` 短路守卫、**100% 禁加载 `spec-governance`/`change-protocol`/`hive-critique`**；
+   - 若改旧规则触发组件 3，由统筹者在 D4 ①a 前产出 `--draft` `manifest.json` 并在 D4 ② 前做 `manifest-only` 钉扎。
 4. **影响分析**：用业务词/符号查源码、diff、测试（核调用方与分母）及同仓派生文档/契约产物（防漏改裂变 PR）。
-5. **实现与 D4**：按 `delivery` 拓扑定 PR 目标（`none`/`mainline` 回 `<main>`；`three-tier` 回 `<集成>`，单内多 PR 先合 `issue/<N>` 再 PR 回 `<集成>`；`staging` 先回 `issue/<N>` 后走 D5 合 `staging`），逐份走 D4 与 [review-contract](../25-standards/review-contract.md)；
-   - 按 [15-records](../15-records.md) §三执行 PR 双向挂载（写「关联 issue：#N」禁自动关单词，同步登原单 PR 表与父单表，见 [parent-issue](../25-standards/parent-issue.md) §二）与合后同轮回写 merge SHA/阶段标；中间子 PR 回写口径见 [10-stages](../10-stages.md) 交付段。
-   - **单单多 PR**（如前置契约+代码）：开工亮全单 PR 地图，同类前置文档合单 PR 不裂变，代码尽早建 PR；前置修订合入后代码须同步基线复核再进 D4（进度表与性质标注见 D4）。
-6. **验收与回写**：在 `issue/<N>` 按获批 spec 验收贴证，核四类、竣工回写与归档（[10-stages](../10-stages.md)、[15-records](../15-records.md) §五；多单总核销与共享 spec 延迟归档见 `parent-issue` §四）；冻结盘点表仅交付表内行。
-7. **预演与 D5（仅 `staging` 线）**：合当前 staging 入 issue 或预演分支真 merge 树验收；过后摆 D5，确认后**真 merge（不 squash）**，同轮按 `15-records` §三回写分拣提交至子单/父单、确认换「待上线」并冻结分支。有发布流（`mainline`/`three-tier`/`staging`）见 [release](../25-standards/release.md)。
+5. **实现、双向挂载与 D4**：按 `delivery` 拓扑定 PR 目标（`none`/`mainline` 回 `<main>`；`three-tier` 回 `<集成>`，单内多 PR 先合 `issue/<N>` 再 PR 回 `<集成>`；`staging` 先回 `issue/<N>` 后走 D5 合 `staging`），逐份走 D4 与 [review-contract](../25-standards/review-contract.md)；
+   - 工蜂仅在自身 worktree 提交并建 PR（写「关联 issue：#N」禁自动关单词）；按 [15-records](../15-records.md) §三 **由统筹者单写者执行双向挂载**（登原单 PR 表与父单表，见 [parent-issue](../25-standards/parent-issue.md) §二）后再摆 D4 ①a 卡，并于合后同轮回写 merge SHA/阶段标；中间子 PR 回写口径见 [10-stages](../10-stages.md) 交付段。
+   - **单单多 PR**：开工亮全单 PR 地图，同类前置文档合单 PR 不裂变，代码尽早建 PR；前置修订合入后代码须同步基线复核再进 D4（进度表与性质标注见 D4）。
+6. **验收与回写**：在 `issue/<N>` 按获批 spec 验收贴证，核四类、竣工回写与归档（[10-stages](../10-stages.md)、[15-records](../15-records.md) §四；多单总核销与共享 spec 延迟归档见 `parent-issue` §四）；冻结盘点表仅交付表内行。
+7. **预演与 D5（仅 `staging` 线）**：合当前 staging 入 issue 或预演分支真 merge 树验收；过后摆 D5，确认后**真 merge（不 squash）**，同轮按 `15-records` §三回写分拣提交至子单/父单、确认换「待上线」并冻结分支。有发布流见 [release](../25-standards/release.md)。
 
 ## 三、常见坑与关联闸口
 
-- **坑**：拿 `open` 当无人认领双写；spec 合后未获 D0 开工；把父单/PR/锁/审过当委托；同类前置文档裂变多 PR 耗尽耐心致代码裸合；只写 PR 侧「关联 issue」漏挂回 issue/父单表致孤儿 PR，或合完 PR/上线漏回写 commit 与阶段标；PR 合进 issue 即报完漏四类/回写/预演/D5；跨单修复 PR 漏登父单或子单提前归档共享 spec；squash 丢来源；把标签当状态机盖冲突。
-- **指针**：D0/D4/D5（[20-decisions](../20-decisions.md)）、[10-stages](../10-stages.md) §三、[15-records](../15-records.md) §一–§五、[release](../25-standards/release.md#一发布安全不变式永久生效全拓扑无例外)。
+- **坑**：拿 `open` 当无人认领双写；spec 合后或 Wave 仅勾选部分子单时跨单开工；把父单/PR/锁/审过当委托；工蜂直写父单/子单或加载方案元治理；漏写「关联 issue」或漏归统筹者挂载致孤儿 PR；PR 合进 issue 即报完漏四类/回写/预演/D5；squash 丢来源。
+- **指针**：D0/D4/D5（[20-decisions](../20-decisions.md)）、[10-stages](../10-stages.md) §三、[15-records](../15-records.md) §一–§四、[split-planning](../25-standards/split-planning.md)、[release](../25-standards/release.md#一发布安全不变式永久生效全拓扑无例外)。

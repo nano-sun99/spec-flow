@@ -9,7 +9,7 @@
 
 它没有运行时或服务，是 agent 读取的 Markdown 规则。开 spec 路径保留获批规格、执行 issue 与可追溯来源；直接干跳过方案期，但不免独立 worktree、验收与合并闸。代码地图默认停用，影响判断靠源码、真实 diff 与相关测试。
 
-[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字），背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、`references/25-standards/` 下 9 份领域硬规范（单份 ≤ 5,000 字）、4 份参考 Playbook（单份 ≤ 3,000 字）与 27 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字）并设角色短路守卫，背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、`references/25-standards/` 下 10 份领域硬规范（单份 ≤ 5,000 字，含 `references/25-standards/hive-critique.md`）、4 份参考 Playbook（单份 ≤ 3,000 字）与 27 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 [English](README.md) · **中文**
 
@@ -20,7 +20,7 @@
 
 `spec-flow` 先核现有事实，只把影响范围、验收或授权的缺口交给你选。边界清晰的小改一句话说明改动面后即可直接干；复杂需求先按项目事实澄清，记录决定与可核来源。
 
-需要规格时，骨架、设计对照和终稿沿用同一份文件与同一个 PR。有页面等你的设计稿，无页面用可判对错的输入输出与能推翻方案的业务例子核对。审核档位、修订范围、合并与实施委托各自独立确认。
+需要规格时，D1 先亮清硬前提，再主笔初稿并经零历史上下文盲审打靶收敛；骨架、设计对照和终稿沿用同一份文件与同一个 PR。有页面等你的设计稿，无页面用可判对错的输入输出与能推翻方案的业务例子核对。审核档位、修订范围、合并与实施委托各自独立确认。
 
 <!-- s:problem -->
 ## 它解决什么
@@ -45,8 +45,8 @@
 
 对外仍是**两段主线**（方案期与实施期），对内按**四层清晰组织**：
 
-- **每次必读内核**：L0 铁律（8 条）→ L1 阶段合同与记录（4 段完成条件、反熵增三问与竣工回写、15 类记录）→ L2 决策目录（D0–D7 硬闸 + 交互卡片契约）。
-- **领域硬规范（`references/25-standards/`）**：全量内置 9 份唯一正文规范（`spec-governance`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`），按客观事实与项目 `delivery` 拓扑触发。
+- **每次必读内核与三角色上下文隔离**：L0 铁律（8 条）→ L1 阶段合同与记录（4 段完成条件、反熵增三问与竣工回写、连续 4 节 / 4 种载体）→ L2 决策目录（D0–D7 硬闸 + 交互卡片契约）。顶部短路守卫隔离 `Orchestrator`、只读 `Critic` 与 `Execution Worker` 上下文，施工工蜂 100% 不加载设计期元治理。
+- **领域硬规范（`references/25-standards/`）**：全量内置 10 份唯一正文规范（`spec-governance`、`hive-critique`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`，打靶规范见 [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md)），按客观事实与项目 `delivery` 拓扑触发。
 - **参考 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 4 份纯操作走法（`new-spec`、`direct`、`issue`、`worktree`）与 [`references/40-cases/`](references/40-cases/) 下 27 条案例。
 
 完整文件地图见 [`references/README.md`](references/README.md)。
@@ -55,6 +55,8 @@
 ## 唯一值得直接拿走的一条：分身不是第二个人
 
 agent 派出的子 agent 仍是它自己的执行分身。换模型、名字或 prompt 不会自动变成独立意见；自测和草拟也不能冒充审核。
+
+D2 确认前，作者可按 [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md) 派出零历史上下文、只读 `Critic` 分身对初稿进行盲审打靶，并收敛至三出口（本期改 / 砍或简 / 暂不做并写清阈值）。**草稿期蜂群打靶属于自驱提质，绝不冒充或替代 D2/D4 正式独立审核，且 0 占用 `R1–R3` 轮次**。
 
 每份交付审不审、审哪档由用户当场选（不审 / 轻审 / 重审 / 重审+变异）。真正需要另一方裁决时，材料备好后停等指定方。Markdown 规则不等于平台权限隔离。
 
@@ -68,7 +70,7 @@ agent 派出的子 agent 仍是它自己的执行分身。换模型、名字或 
 <!-- s:longrun -->
 ## 它凭什么扛得住长活
 
-Git 持有认领锁（`issue/<N>` worktree）；原 issue 交接区记录当前阶段与全部合入 PR 来源；冻结 spec 锁定获批范围；只追加记录保存 D0–D7 拍板。换会话不用靠私有聊天记忆猜谁在做或上线带了什么。
+四种明确载体把状态留在仓库而非聊天记忆里：Git 持有认领锁（`issue/<N>` worktree）；原 issue 交接区记录当前阶段与全部合入 PR 来源；冻结 spec 锁定获批范围；只追加记录保存 D0–D7 拍板。多单并行时由唯一统筹者（single-writer）同步父单黑板与子单交接区（支持 D0 Wave 级多选派工），实施工蜂仅在各自路径隔离施工。
 
 <!-- s:limits -->
 ## 它不做什么
@@ -106,14 +108,14 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 
 | 文件 / 目录 | 职责 |
 |---|---|
-| `SKILL.md` | 唯一入口、运行循环、5 场景路由矩阵与异常协议 |
+| `SKILL.md` | 唯一入口、角色短路守卫、运行循环、路由矩阵与异常协议 |
 | `AGENTS.md`、`CLAUDE.md` | 本仓维护规矩；`CLAUDE.md` 导入 `AGENTS.md` |
-| `references/README.md` | 四层结构与阅读顺序地图 |
+| `references/README.md` | 四层结构、角色边界与阅读顺序地图 |
 | `references/00-constitution.md` | L0：8 条铁律（仅用户按 L0-8 修改） |
 | `references/10-stages.md` | L1：4 段阶段合同、核心术语与工作区/交付前置 |
-| `references/15-records.md` | L1：15 类记录、D0–D7 留痕、文档载体、关单与观察式例外 |
-| `references/20-decisions.md` | L2：D0–D7 硬闸、交互卡片契约与标签确认 |
-| `references/25-standards/` | 9 份领域硬规范唯一正文（`spec-governance`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
+| `references/15-records.md` | L1：连续 4 节 / 4 种载体、D0–D7 留痕、PR 双向挂载、替换载体处置与关单/观察式例外 |
+| `references/20-decisions.md` | L2：D0–D7 硬闸（含 Wave 多选派工）、交互卡片契约与标签确认 |
+| `references/25-standards/` | 10 份领域硬规范唯一正文（`spec-governance`、`hive-critique`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
 | `references/30-playbooks/` | 4 份纯参考操作走法（`new-spec`、`direct`、`issue`、`worktree`） |
 | `references/40-cases/` | L4：27 条事故与演练案例（叙述 + 提议，不是授权） |
 | `references/50-adapters/` | 自足的只指向式项目接入契约、单块 9 行档案模板与 `adopt.py` 用法 |

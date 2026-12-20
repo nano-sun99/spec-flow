@@ -177,13 +177,14 @@ OWNER_CHECKS: dict[str, list[str]] = {
     "references/15-records.md": [
         "获批依据",
         "预期交付",
-        "全部实际来源",
-        "必要依赖",
-        "就绪证据",
-        "候选结果",
+        "四种载体",
+        "双向挂载",
         "替换式变更载体处置表",
+        "观察式例外",
     ],
-    "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约", "阻塞式", "回执三态"],
+    "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约", "阻塞式", "Wave"],
+    "references/25-standards/hive-critique.md": ["三拍节奏", "Critic Brief", "暂不做", "不冒充"],
+    "references/25-standards/parent-issue.md": ["单写者", "Wave"],
     "references/25-standards/spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断", "免拆举证"],
     "references/25-standards/review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决", "免拆举证"],
     "references/25-standards/split-planning.md": [
@@ -195,6 +196,7 @@ OWNER_CHECKS: dict[str, list[str]] = {
         "单内自足验收闭环",
         "底座缺件熔断红线",
         "D3 改旧全组同步清点",
+        "Execution Worker Brief",
     ],
     "references/50-adapters/README.md": ["只指向式契约", "交付拓扑", "scripts/adopt.py", "可执行资产升级闸"],
 }

@@ -4,7 +4,7 @@
   "kind": "guardrail",
   "rules_ref": [
     "references/10-stages.md#二四段合同",
-    "references/15-records.md#五关单收尾",
+    "references/15-records.md#四关单收尾与观察式例外",
     "references/20-decisions.md#d4-每份-pr含直接干与-hotfix-合回"
   ],
   "case_ref": null,

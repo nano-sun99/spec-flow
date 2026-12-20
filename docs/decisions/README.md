@@ -6,7 +6,8 @@
 
 | 日期 | 文件 / ID | 状态 | 口径说明 |
 |---|---|---|---|
-| 2026-12-17 | [2026-12-17-unified-full-standard-and-anti-rot.md](2026-12-17-unified-full-standard-and-anti-rot.md)（`ADR-20261217`） | 生效中 | 废除 5 项选修开关、全量内置规范与 4 档交付拓扑；部分取代 `ADR-20261202` 的选修边界与存量不归档条款 |
+| 2026-12-18 | [2026-12-18-hive-mind-and-role-context-isolation.md](2026-12-18-hive-mind-and-role-context-isolation.md)（`ADR-20261218`） | 生效中 | Hive Mind 方案期蜂群盲审打靶、三角色/两阶段上下文隔离与核心减负；部分取代 `ADR-20261217` 的 `25-standards/` 构成、无角色隔离与补丁词门禁条款 |
+| 2026-12-17 | [2026-12-17-unified-full-standard-and-anti-rot.md](2026-12-17-unified-full-standard-and-anti-rot.md)（`ADR-20261217`） | 生效中（部分取代） | 废除 5 项选修开关、全量内置规范与 4 档交付拓扑；部分取代 `ADR-20261202`；`25-standards/` 构成、无角色隔离与补丁词门禁条款已由 `ADR-20261218` 部分取代 |
 | 2026-12-02 | [2026-12-02-ui-handoff-and-spec-archive.md](2026-12-02-ui-handoff-and-spec-archive.md)（`ADR-20261202`） | 生效中（部分取代） | `UH-1`–`UH-3` 持续有效；选修边界与存量不归档条款已由 `ADR-20261217` 部分取代 |
 | 2026-11-05 | [2026-11-05-delegate-spec-generation.md](2026-11-05-delegate-spec-generation.md)（`ADR-20261105`） | 已废止 / 未实施 | 已被 `2026-11-20` 取消外部澄清依赖方案替代；保留历史原正文零改写 |
 
