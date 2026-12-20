@@ -30,7 +30,7 @@
 
 - **目标**：将方案定为可执行 spec。
 - **完成（全真）**
-  - 方案/备选/代价、三问终稿、四类验收、依赖与 DB 齐；行为含触发/响应/失败/空态。
+  - 方案/备选/代价、三问终稿、正常/异常/边界/回归验收、依赖与 DB 齐；行为含触发/响应/失败/空态。
   - 承重一致且经可推翻例子核过，未核标明；迁移/回滚/兼容与 [adr](25-standards/adr.md) 取代链一致；按 [hive-critique](25-standards/hive-critique.md) 走「D1 硬前提 → 初稿 → 自动蜂群打靶三出口收敛 → D2 选审」，0 占 R1–R3；D2 过 `split-planning` 体量复核与切分/免拆举证。
   - 治理按 `spec-governance` 触发组件 1–3，组件 3 走 [change-protocol](25-standards/change-protocol.md)；按 D2 与 [review-contract](25-standards/review-contract.md) 审修且文档检查绿。
 - **证据**：含三问终稿与打靶追踪表的 spec、决定表、盘点对账、体量复核/免拆举证、例子、manifest、审修与文档检查。

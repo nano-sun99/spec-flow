@@ -400,6 +400,43 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5f.stdout)
         self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5f.stdout)
 
+        # 5g. 删 15-records 全部 6 项 OWNER_CHECKS 守卫词必报红
+        c5g = self._make_copy("cd_records_owners_missing")
+        p_r15_g = c5g / "references/15-records.md"
+        p_r15_g.write_text(
+            p_r15_g.read_text(encoding="utf-8")
+            .replace("获批依据", "依据说明")
+            .replace("预期交付", "交付说明")
+            .replace("四种载体", "四类媒介")
+            .replace("双向挂载", "双端登记")
+            .replace("替换式变更载体处置表", "变更媒介处置说明")
+            .replace("观察式例外", "观察豁免规则"),
+            encoding="utf-8",
+        )
+        p5g = self._run_docs(c5g)
+        self.assertEqual(p5g.returncode, 1, msg=p5g.stdout)
+        for tok in ("获批依据", "预期交付", "四种载体", "双向挂载", "替换式变更载体处置表", "观察式例外"):
+            self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5g.stdout)
+
+        # 5h. 把 15-records 守卫词移入 HTML 注释或围栏代码块同样必报红
+        c5h = self._make_copy("cd_records_owners_masked")
+        p_r15_h = c5h / "references/15-records.md"
+        p_r15_h.write_text(
+            p_r15_h.read_text(encoding="utf-8")
+            .replace("获批依据", "依据说明")
+            .replace("预期交付", "交付说明")
+            .replace("四种载体", "四类媒介")
+            .replace("双向挂载", "双端登记")
+            .replace("替换式变更载体处置表", "变更媒介处置说明")
+            .replace("观察式例外", "观察豁免规则")
+            + "\n<!-- 获批依据 预期交付 四种载体 -->\n```text\n双向挂载 替换式变更载体处置表 观察式例外\n```\n",
+            encoding="utf-8",
+        )
+        p5h = self._run_docs(c5h)
+        self.assertEqual(p5h.returncode, 1, msg=p5h.stdout)
+        for tok in ("获批依据", "预期交付", "四种载体", "双向挂载", "替换式变更载体处置表", "观察式例外"):
+            self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5h.stdout)
+
         # 6. 90% 预算黄灯预警：正例（Playbook ~93% + SKILL 54/60 行 + 百分比不进位到 100%）与全仓 <90% 信息行
         c6 = self._make_copy("cd_warn90")
         p_pb_warn = c6 / "references/30-playbooks/direct.md"
