@@ -9,7 +9,7 @@
 
 There is no runtime or service: these are Markdown rules an agent reads. Spec-driven work preserves an approved specification, an execution issue and traceable sources. Direct implementation skips the spec phase without skipping delivery or merge gates. Code mapping stays off by default; source code, real diffs and relevant tests establish impact.
 
-[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars), backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), 9 domain standards under `references/25-standards/` (≤ 5,000 chars each), 4 playbooks (≤ 3,000 chars each) and a 27-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
+[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars) with role short-circuit guards, backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), 10 domain standards under `references/25-standards/` (≤ 5,000 chars each, including `references/25-standards/hive-critique.md`), 4 playbooks (≤ 3,000 chars each) and a 27-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
 
 **English** · [中文](README.zh-CN.md)
 
@@ -20,7 +20,7 @@ With a request like “add avatar uploads,” an agent without shared understand
 
 `spec-flow` checks existing facts first and asks only about gaps affecting scope, acceptance or authorization. Clear, small changes can go straight to direct implementation after stating the change surface. Complex requests clarify against real project facts and record decisions with verifiable sources.
 
-When a spec is needed, the outline, design comparison and final draft stay in one document and one PR. Pages wait for user designs; non-UI work uses verifiable inputs, outputs and a falsifiable business example. Review choices, revisions, merging and implementation delegation are separate user decisions.
+When a spec is needed, hard premises are aligned at D1 before drafting the core structure and running clean-context blind critique; the outline, design comparison and final draft stay in one document and one PR. Pages wait for user designs; non-UI work uses verifiable inputs, outputs and a falsifiable business example. Review choices, revisions, merging and implementation delegation are separate user decisions.
 
 <!-- s:problem -->
 ## The problem
@@ -45,8 +45,8 @@ Real incidents are preserved in [`references/40-cases/`](references/40-cases/) (
 
 Externally still **two phases** (Design & Implementation); internally structured in **four clean layers**:
 
-- **Always-read core**: L0 Constitution (8 iron rules) → L1 Stage Contracts & Records (4 stages, anti-entropy 3 questions & as-built sync, 15 record groups) → L2 Decision Catalog (D0–D7 hard gates + interaction card contract).
-- **Domain standards (`references/25-standards/`)**: 9 canonical normative standards built in for all projects (`spec-governance`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`), activated by objective facts and project `delivery` topology.
+- **Always-read core & 3-role context isolation**: L0 Constitution (8 iron rules) → L1 Stage Contracts & Records (4 stages, anti-entropy 3 questions & as-built sync, contiguous 4-section / 4-carrier records) → L2 Decision Catalog (D0–D7 hard gates + interaction card contract). Top-of-entry short-circuit guards separate `Orchestrator`, read-only `Critic`, and `Execution Worker` contexts so workers never load design-phase meta-governance.
+- **Domain standards (`references/25-standards/`)**: 10 domain standards built in for all projects (`spec-governance`, `hive-critique`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol` — see [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md)), activated by objective facts and project `delivery` topology.
 - **Reference playbooks & cases**: 4 example playbooks under [`references/30-playbooks/`](references/30-playbooks/) (`new-spec`, `direct`, `issue`, `worktree`) and 27 cases under [`references/40-cases/`](references/40-cases/).
 
 See [`references/README.md`](references/README.md) for the full file map.
@@ -55,6 +55,8 @@ See [`references/README.md`](references/README.md) for the full file map.
 ## The one rule worth stealing: a subagent is not a second opinion
 
 A spawned subagent is still the main agent's execution delegate. Changing models, names or prompts does not make its opinion independent; self-testing and drafting never substitute for review.
+
+Before D2 confirmation, an author may dispatch clean-context, read-only `Critic` subagents under [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md) to stress-test a draft and converge findings via three exits (fix now / cut or simplify / defer with threshold). That draft-phase Hive Critique is self-driven quality improvement — it **never substitutes for or impersonates formal D2/D4 independent review** and consumes **0 `R1–R3` rounds**.
 
 The user chooses whether and how to review each deliverable (none / light / heavy / heavy+mutation). Where another party must truly decide, prepare the evidence and stop for that party. Markdown rules are not platform access control.
 
@@ -68,7 +70,7 @@ All standards apply automatically without opt-in flags, triggered by objective f
 <!-- s:longrun -->
 ## Why it survives long work
 
-Git holds the claim lock (`issue/<N>` worktree); the issue handoff holds current phase and all merged PR sources; the frozen spec holds approved scope; append-only records hold D0–D7 approvals. A new session never relies on private chat memory to guess what shipped or who owns the work.
+Four carriers keep state out of chat memory: Git holds the claim lock (`issue/<N>` worktree); the issue handoff holds current phase and all merged PR sources; the frozen spec holds approved scope; append-only records hold D0–D7 approvals. In multi-issue execution, a single-writer Orchestrator owns parent-blackboard and child-handoff sync (with Wave multi-select dispatch per D0), while Execution Workers stay isolated to their assigned paths.
 
 <!-- s:limits -->
 ## What it doesn't do
@@ -106,14 +108,14 @@ Specifications, change manifests, behavioral evals, cases and verification scrip
 
 | File / Directory | Responsibility |
 |---|---|
-| `SKILL.md` | Single entry point, execution loop, 5-scenario routing matrix and exception protocol |
+| `SKILL.md` | Single entry point, role short-circuit guards, execution loop, routing matrix and exception protocol |
 | `AGENTS.md`, `CLAUDE.md` | Repository maintenance rules; `CLAUDE.md` imports `AGENTS.md` |
-| `references/README.md` | Four-layer overview and reading-order map |
+| `references/README.md` | Four-layer overview, role boundaries and reading-order map |
 | `references/00-constitution.md` | L0: 8 iron rules (user-only edits via L0-8) |
 | `references/10-stages.md` | L1: 4 stage contracts, core glossary and workspace/delivery preconditions |
-| `references/15-records.md` | L1: 15 record groups, D0–D7 logs, document carriers, close-out and exceptions |
-| `references/20-decisions.md` | L2: D0–D7 hard gates, interaction card contract and label confirmations |
-| `references/25-standards/` | 9 canonical domain standards (`spec-governance`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
+| `references/15-records.md` | L1: contiguous 4-section / 4-carrier records, D0–D7 logs, bidirectional PR sync, replacement table and close-out/exceptions |
+| `references/20-decisions.md` | L2: D0–D7 hard gates (with Wave multi-select dispatch), interaction card contract and label confirmations |
+| `references/25-standards/` | 10 domain standards (`spec-governance`, `hive-critique`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
 | `references/30-playbooks/` | 4 example reference playbooks (`new-spec`, `direct`, `issue`, `worktree`) |
 | `references/40-cases/` | L4: 27 incident & drill cases (narrative + proposals, not authority) |
 | `references/50-adapters/` | Self-contained pointer-only adoption contract, 9-line profile template & `adopt.py` usage |

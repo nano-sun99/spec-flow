@@ -37,4 +37,4 @@
 ## 三、常见坑与指针
 
 - **坑**：标签当状态机或静默盖过交接区冲突；在 `none` 拓扑仓硬建 `待上线` / `待验证`；PR 写 `Closes`/`Fixes`/`Resolves` 自动关单跳分拣；上线后留着过期「待上线」即报闭合或关单漏摘标；盘点顺手改标或未授权覆写已有标签。
-- **指针**：三确认项（[20-decisions](../20-decisions.md#标签确认与观察式例外)）、[15-records](../15-records.md) #10 与 §三、[10-stages](../10-stages.md)、建标与安全迁标工具见 [50-adapters](../50-adapters/README.md)。
+- **指针**：三确认项（[20-decisions](../20-decisions.md#标签确认与观察式例外)）、[15-records](../15-records.md) §三.1、[10-stages](../10-stages.md)、建标与安全迁标工具见 [50-adapters](../50-adapters/README.md)。

@@ -6,7 +6,7 @@
 
 - **权威域分权**：视觉原稿（工具/预览）对 DOM/布局/Token/交互态具门禁效力；业务规则/字段/枚举/权限/开关以 Spec / 现行 ADR（按 [adr](adr.md) 客观触发）为准。旧夹具用「原稿 → 现行字段」覆盖表声明，禁整包降级。
 - **常青基线（按稳定页面域）**：每域 1 套视觉基线（终态 **Storybook**；过渡期单一主干稿/Main + `tokens.css`）+ 1 份契约（如 `CONTRACT.md`，记红线/CSS 隔离/Token，原位覆写不记流水）。
-- **Delta UI 映射**：取消长篇 `*-handoff.md`，压为 4 块并入前端 Spec（或附表），不写进度（真身在 issue/PR），关单随 Spec 归档（[15-records](../15-records.md) §五）。
+- **Delta UI 映射**：取消长篇 `*-handoff.md`，压为 4 块并入前端 Spec（或附表），不写进度（真身在 issue/PR），关单随 Spec 归档（[15-records](../15-records.md) §四）。
 
 ## 二、Delta UI 映射写法（规范性）
 
@@ -24,4 +24,4 @@
 
 - **运行态门禁**：开 spec 有页面改动须附覆盖 §二 矩阵（隐藏态/三态/切页签/断点）的**真实浏览器多态截图对照**作合并/关单证据（L0-3）；仅构建/静态扫源码/默认截图不算视觉验收。
 - **常见坑**：整包降级预览；按首期名堆 `*-handoff.md` 成补丁栈；设计稿落单主仓与 spec 劈叉；引未定义变量；静态核对漏隐藏态与兄弟串味；局部样式细节滥建 ADR。
-- **指针**：[10-stages](../10-stages.md) §一/§三/交付、[15-records](../15-records.md) §四–§五、[new-spec](../30-playbooks/new-spec.md)、[worktree](../30-playbooks/worktree.md)、[direct](../30-playbooks/direct.md)、[adr](adr.md)。
+- **指针**：[10-stages](../10-stages.md) §一/§三/交付、[15-records](../15-records.md) §一/§四、[new-spec](../30-playbooks/new-spec.md)、[worktree](../30-playbooks/worktree.md)、[direct](../30-playbooks/direct.md)、[adr](adr.md)。

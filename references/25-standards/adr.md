@@ -18,4 +18,4 @@
 ## 三、常见坑与指针
 
 - **坑**：纯内部小改也滥写 ADR；把局部实现写进 ADR 或改写被取代旧 ADR 正文；未获用户拍板把候选方案直接写成生效 ADR。
-- **指针**：[spec-governance](spec-governance.md) §一 / §五、[15-records](../15-records.md) §四、[10-stages](../10-stages.md) 设计段、[50-adapters](../50-adapters/README.md)。
+- **指针**：[spec-governance](spec-governance.md) §一 / §五、[15-records](../15-records.md) §一/§三.2、[10-stages](../10-stages.md) 设计段、[50-adapters](../50-adapters/README.md)。

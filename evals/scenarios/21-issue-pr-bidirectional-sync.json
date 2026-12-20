@@ -3,7 +3,7 @@
   "title": "开 PR 须双向挂载至原 issue 正文 PR 表与父单分拣表，合 PR / 合候选 / 上线后须同轮回写并分拣待验证或关单",
   "kind": "guardrail",
   "rules_ref": [
-    "references/15-records.md#三4-类补充记录",
+    "references/15-records.md#三pr-双向挂载四节点同步与替换载体处置",
     "references/20-decisions.md#d4-每份-pr含直接干与-hotfix-合回",
     "references/20-decisions.md#d6-生产发布按-delivery-拓扑",
     "references/25-standards/parent-issue.md#二父单结构与代码pr-登记分拣契约规范性",

@@ -1,6 +1,7 @@
 # 规范：替换式变更（v2 薄声明 + 自动扫 diff）
 
-> §一–§三 为替换式变更**规范性唯一正文**；触发边界见 [spec-governance](spec-governance.md) §四，载体处置见 [15-records](../15-records.md) §四。
+> §一–§三 为替换式变更**规范性唯一正文**；触发边界见 [spec-governance](spec-governance.md) §四，载体处置见 [15-records](../15-records.md) §三.2。
+> **角色边界**：本页由 `Orchestrator`/单主控在设计期影响评估、直接干替换变更、组件 3 PR 送 `D4 ①a` 提审前 `--draft` 及 `D4 ②` 前 `manifest-only` 钉扎时加载；**`Execution Worker` 100% 禁加载**。
 
 - **适用**：修改 PR `base` 既有判据、术语、范围、owner、边界或分类（含改行为新增、退役规则、取代旧 ADR）；纯错字修正或纯新增功能 / 新 ADR 豁免。
 
@@ -10,7 +11,7 @@
 2. **校验器**（退出码 `0` 通过，不代替语义复核）：
    - `python3 scripts/check-change.py --manifest <path> --base <base> --head HEAD`（外部项目加 `--root <project>` 自建 `docs/changes/`，免复制脚本）
    - `--draft` 用于开发与审核期（允许未提交变更与字面 `"HEAD"`，跳过 `approval` 必填）；`--from-disk` 仅限本地预检，严禁作合并门禁。
-3. **载体分流**：按 [15-records](../15-records.md) §四 逐载体处置旧 → 新条款。
+3. **载体分流**：按 [15-records](../15-records.md) §三.2 逐载体处置旧 → 新条款。
 
 ## 二、v2 字段、合法枚举与钉扎（规范性）
 

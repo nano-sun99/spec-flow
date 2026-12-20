@@ -21,4 +21,4 @@
 ## 三、常见坑与指针
 
 - **坑**：拿 `open` 当未认领双写；主仓直改、见脏主仓继续叠改或全局 `git stash` 吸走他会话改动；设计期占 `issue/<N>`；误以为跨机共享锁；提前或不放锁。
-- **指针**：[10-stages](../10-stages.md) §三、D0（[20-decisions](../20-decisions.md)）、[15-records](../15-records.md) §二/§五、L0-1（[00-constitution](../00-constitution.md)）。
+- **指针**：[10-stages](../10-stages.md) §三、D0（[20-decisions](../20-decisions.md)）、[15-records](../15-records.md) §二/§四、L0-1（[00-constitution](../00-constitution.md)）。

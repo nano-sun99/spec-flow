@@ -103,7 +103,10 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(p_sh.returncode, 0, msg=p_sh.stdout + p_sh.stderr)
         self.assertTrue(p_sh.stdout.strip().endswith("绿"), msg=p_sh.stdout)
         self.assertNotIn("5 选修", p_sh.stdout)
-        self.assertIn("核心 owner 章节、20 份导航与 27 份案例索引齐全", p_sh.stdout)
+        nav_count = len([p for p in specflow_meta.discover_active_rule_files(REPO_ROOT) if p != "SKILL.md"]) + (
+            1 if (REPO_ROOT / "references/40-cases/INDEX.md").is_file() else 0
+        )
+        self.assertIn(f"核心 owner 章节、{nav_count} 份导航与 27 份案例索引齐全", p_sh.stdout)
 
         p_py = subprocess.run(
             [sys.executable, str(SCRIPTS_DIR / "check_docs.py")],
@@ -183,7 +186,10 @@ class CheckDocsTest(unittest.TestCase):
 
         c2_core = self._make_copy("cd_core_cap")
         p_r15 = c2_core / "references/15-records.md"
-        p_r15.write_text(p_r15.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 14, encoding="utf-8")
+        max_c = specflow_meta.CORE_BUDGETS["references/15-records.md"][1]
+        cur_txt = p_r15.read_text(encoding="utf-8")
+        chunks = max(((max_c - len(cur_txt)) // 101) + 2, 1)
+        p_r15.write_text(cur_txt + "\n" + ("字" * 100 + "\n") * chunks, encoding="utf-8")
         p2_core = self._run_docs(c2_core)
         self.assertEqual(p2_core.returncode, 1, msg=p2_core.stdout)
         self.assertIn("核心层超预算", p2_core.stdout)
@@ -296,34 +302,103 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("非围栏正文缺「Wave 0 大体量可拆分」", p5b.stdout)
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5b.stdout)
 
-        # 5c. 删 20-decisions「阻塞式」或「回执三态」必报红
-        c5c = self._make_copy("cd_card_receipt_missing")
+        # 5c. 删 20-decisions「阻塞式」或「Wave」必报红
+        c5c = self._make_copy("cd_decisions_wave_missing")
         p_dec_c = c5c / "references/20-decisions.md"
         p_dec_c.write_text(
             p_dec_c.read_text(encoding="utf-8")
             .replace("阻塞式", "弹窗")
-            .replace("回执三态", "回执说明"),
+            .replace("Wave", "批次"),
             encoding="utf-8",
         )
         p5c = self._run_docs(c5c)
         self.assertEqual(p5c.returncode, 1, msg=p5c.stdout)
-        self.assertIn("非围栏正文缺「阻塞式」", p5c.stdout)
-        self.assertIn("非围栏正文缺「回执三态」", p5c.stdout)
+        self.assertIn("references/20-decisions.md 非围栏正文缺「阻塞式」", p5c.stdout)
+        self.assertIn("references/20-decisions.md 非围栏正文缺「Wave」", p5c.stdout)
 
         # 5d. 把 20-decisions 守卫词移入 HTML 注释或围栏代码块同样必报红
-        c5d = self._make_copy("cd_card_receipt_masked")
+        c5d = self._make_copy("cd_decisions_wave_masked")
         p_dec_d = c5d / "references/20-decisions.md"
         p_dec_d.write_text(
             p_dec_d.read_text(encoding="utf-8")
             .replace("阻塞式", "弹窗")
-            .replace("回执三态", "回执说明")
-            + "\n<!-- 阻塞式 -->\n```text\n回执三态\n```\n",
+            .replace("Wave", "批次")
+            + "\n<!-- 阻塞式 -->\n```text\nWave\n```\n",
             encoding="utf-8",
         )
         p5d = self._run_docs(c5d)
         self.assertEqual(p5d.returncode, 1, msg=p5d.stdout)
-        self.assertIn("非围栏正文缺「阻塞式」", p5d.stdout)
-        self.assertIn("非围栏正文缺「回执三态」", p5d.stdout)
+        self.assertIn("references/20-decisions.md 非围栏正文缺「阻塞式」", p5d.stdout)
+        self.assertIn("references/20-decisions.md 非围栏正文缺「Wave」", p5d.stdout)
+
+        # 5e. 删 hive-critique / parent-issue / split-planning 新增守卫词必报红
+        c5e = self._make_copy("cd_hive_owners_missing")
+        p_hc_e = c5e / "references/25-standards/hive-critique.md"
+        p_hc_e.write_text(
+            p_hc_e.read_text(encoding="utf-8")
+            .replace("三拍节奏", "三步节奏")
+            .replace("Critic Brief", "评审摘要")
+            .replace("暂不做", "延后处理")
+            .replace("不冒充", "不替代"),
+            encoding="utf-8",
+        )
+        p_pi_e = c5e / "references/25-standards/parent-issue.md"
+        p_pi_e.write_text(
+            p_pi_e.read_text(encoding="utf-8")
+            .replace("单写者", "多写者")
+            .replace("Wave", "批次"),
+            encoding="utf-8",
+        )
+        p_sp_e = c5e / "references/25-standards/split-planning.md"
+        p_sp_e.write_text(
+            p_sp_e.read_text(encoding="utf-8").replace("Execution Worker Brief", "工蜂指令"),
+            encoding="utf-8",
+        )
+        p5e = self._run_docs(c5e)
+        self.assertEqual(p5e.returncode, 1, msg=p5e.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「三拍节奏」", p5e.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「Critic Brief」", p5e.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「暂不做」", p5e.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「不冒充」", p5e.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5e.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5e.stdout)
+        self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5e.stdout)
+
+        # 5f. 把 hive-critique / parent-issue / split-planning 新增守卫词移入 HTML 注释或围栏代码块同样必报红
+        c5f = self._make_copy("cd_hive_owners_masked")
+        p_hc_f = c5f / "references/25-standards/hive-critique.md"
+        p_hc_f.write_text(
+            p_hc_f.read_text(encoding="utf-8")
+            .replace("三拍节奏", "三步节奏")
+            .replace("Critic Brief", "评审摘要")
+            .replace("暂不做", "延后处理")
+            .replace("不冒充", "不替代")
+            + "\n<!-- 三拍节奏 Critic Brief -->\n```text\n暂不做 不冒充\n```\n",
+            encoding="utf-8",
+        )
+        p_pi_f = c5f / "references/25-standards/parent-issue.md"
+        p_pi_f.write_text(
+            p_pi_f.read_text(encoding="utf-8")
+            .replace("单写者", "多写者")
+            .replace("Wave", "批次")
+            + "\n<!-- 单写者 -->\n```text\nWave\n```\n",
+            encoding="utf-8",
+        )
+        p_sp_f = c5f / "references/25-standards/split-planning.md"
+        p_sp_f.write_text(
+            p_sp_f.read_text(encoding="utf-8").replace("Execution Worker Brief", "工蜂指令")
+            + "\n<!-- Execution Worker Brief -->\n```text\nExecution Worker Brief\n```\n",
+            encoding="utf-8",
+        )
+        p5f = self._run_docs(c5f)
+        self.assertEqual(p5f.returncode, 1, msg=p5f.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「三拍节奏」", p5f.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「Critic Brief」", p5f.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「暂不做」", p5f.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「不冒充」", p5f.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5f.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5f.stdout)
+        self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5f.stdout)
 
         # 6. 90% 预算黄灯预警：正例（Playbook ~93% + SKILL 54/60 行 + 百分比不进位到 100%）与全仓 <90% 信息行
         c6 = self._make_copy("cd_warn90")

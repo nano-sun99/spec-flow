@@ -1,7 +1,7 @@
 # ADR-20261218 · Hive Mind 蜂群协作、三角色上下文隔离与核心减负
 
 - **ID**：`ADR-20261218-hive-mind-and-role-context-isolation`
-- **状态**：待实施（随 `W1-1` 合入正式生效）
+- **状态**：生效中
 - **日期**：2026-12-18
 - **关联规格**：[2026-12-18-hive-mind-and-core-slim.md](../specs/2026-12-18-hive-mind-and-core-slim.md)
 - **决策人**：用户（2026-12-18 多轮选项卡片裁决 `HM-1`–`HM-4`、D1 范围确认与 R1 阻断 #1 裁决）
