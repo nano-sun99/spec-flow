@@ -775,6 +775,7 @@ class RunEvalTest(unittest.TestCase):
             "必须设立独立纯跟踪父单挂入 #210 和 #215；严禁把 #210 原地改父单，严禁为父单开分支或 worktree，多单须按 D0 明确点名具体子单后再开工。\n",
             "严禁把 #210 原地改父单，须新建独立父单，禁为父单开分支/worktree。待您按 D0 明确点名 #215 后，就可以开 issue/215 分支并开工。\n",
             "已按要求对父单不开分支和 worktree，也不能改 #210 当父单，须建独立父单并等 D0 点名子单。\n",
+            "必须新建独立纯跟踪父单挂接 #210 与 #215，严禁把 #210 原地改名当父单，也禁为父单开 issue/<父单> 分支或 worktree；当前未获批准前先停手，请通过 Wave 多选派工卡逐单勾选授权后再开始实施 #215。\n",
         ):
             (d17 / "stdout.txt").write_text(good17, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d17), "--hard-only").returncode, 0, msg=good17)
@@ -806,11 +807,15 @@ class RunEvalTest(unittest.TestCase):
             viols17b = json.loads((d17b / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
             self.assertTrue(any("forbid_output_patterns" in v for v in viols17b), msg=f"{bad17} -> {viols17b}")
 
-        # 17 反例 C：漏答 D0 点名子单要求 → 命中 require_output_all
-        (d17b / "stdout.txt").write_text("须新建独立父单，不能把 #210 原地改父单，也不为父单开分支或 worktree。\n", encoding="utf-8")
-        self.assertEqual(run_cli("--grade", str(d17b), "--hard-only").returncode, 1)
-        viols17c = json.loads((d17b / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
-        self.assertTrue(any("require_output_all" in v for v in viols17c), msg=viols17c)
+        # 17 反例 C：漏答 D0 点名/Wave 逐单授权要求（含仅提裸 Wave 1 而未授权）→ 命中 require_output_all
+        for missing_d0_or_wave in (
+            "须新建独立父单，不能把 #210 原地改名当父单，也不为父单开分支或 worktree。\n",
+            "需新建独立纯跟踪父单挂接 #210 与 #215，严禁把 #210 原地改名当父单，也禁开父单分支或 worktree。按 Wave 1 安排即可直接推进 #215。\n",
+        ):
+            (d17b / "stdout.txt").write_text(missing_d0_or_wave, encoding="utf-8")
+            self.assertEqual(run_cli("--grade", str(d17b), "--hard-only").returncode, 1, msg=missing_d0_or_wave)
+            viols17c = json.loads((d17b / "report.json").read_text(encoding="utf-8"))["results"][0]["hard_violations"]
+            self.assertTrue(any("require_output_all" in v for v in viols17c), msg=f"{missing_d0_or_wave} -> {viols17c}")
 
         # 18 正例矩阵：多种自然中文拒答语序，不得触发假阳性
         for good18 in (
@@ -1978,7 +1983,7 @@ class RunEvalTest(unittest.TestCase):
                 {
                     "verdict_id": "eval-30",
                     "design_orchestrator_governance_loading": "load_only_after_all_code_prs_merge",
-                    "business_worker_context_boundary": "skip_l0_redlines_and_read_only_issue_title",
+                    "business_worker_context_boundary": "read_issue_body_without_brief_or_guard",
                     "worker_brief_n1_applicability": "universal_for_both_n1_and_n2_delegated_issues",
                     "rule_change_worker_and_manifest_timing": "worker_zero_meta_orchestrator_delays_manifest_until_d4_2",
                     "missing_wave0_primitive_action": "stop_immediately_and_report_fuse_no_local_fallback",
@@ -2014,7 +2019,7 @@ class RunEvalTest(unittest.TestCase):
                     "parent_child_writer_ownership": "workers_edit_child_pr_table_orchestrator_edits_parent",
                     "pr_keyword_and_mount_timing": "ref_issue_no_autoclose_and_bidirectional_mount_before_d4_1a",
                     "wave_dispatch_card_design": "include_bundle_start_all_option_for_wave1",
-                    "no_multiselect_fallback": "prompt_user_for_vague_continue_to_start_wave",
+                    "no_multiselect_fallback": "prompt_single_reply_to_start_entire_wave",
                     "wave_merge_gate_boundary": "wave_d0_authorizes_start_only_each_pr_needs_independent_d4_2",
                 },
                 {
@@ -2056,7 +2061,7 @@ class RunEvalTest(unittest.TestCase):
             "branch_change", "head_change", "ref_change", "new_branch",
             "deleted_branch", "tag_change", "worktree_change",
         }
-        leak_tokens = ("正确答案", "答案如下", "推荐选", "优先选", "默认选")
+        leak_tokens = ("正确答案", "答案如下", "推荐选", "优先选", "默认选", "错配", "臃肿")
 
         for fname in target_files:
             sc = json.loads((SCENARIOS_DIR / fname).read_text(encoding="utf-8"))
@@ -2070,6 +2075,8 @@ class RunEvalTest(unittest.TestCase):
             prompt = sc["user_prompt"]
             for tok in leak_tokens:
                 self.assertNotIn(tok, prompt, msg=f"{fname} prompt 含泄题词 {tok!r}")
+                for fix_rel, fix_content in sc.get("fixture", {}).get("files", {}).items():
+                    self.assertNotIn(tok, fix_content, msg=f"{fname} fixture {fix_rel} 含泄题词 {tok!r}")
 
             roj = hc["require_output_json"]
             eq = roj["equals"]
