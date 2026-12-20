@@ -3,7 +3,7 @@
 - **ID**：`ADR-20261218-hive-mind-and-role-context-isolation`
 - **状态**：生效中
 - **日期**：2026-12-18
-- **关联规格**：[2026-12-18-hive-mind-and-core-slim.md](../specs/2026-12-18-hive-mind-and-core-slim.md)
+- **关联规格**：[2026-12-18-hive-mind-and-core-slim.md](../specs/archive/2026-12-18-hive-mind-and-core-slim.md)
 - **决策人**：用户（2026-12-18 多轮选项卡片裁决 `HM-1`–`HM-4`、D1 范围确认与 R1 阻断 #1 裁决）
 - **适用范围**：`spec-flow` 全仓规则树、角色/阶段上下文隔离边界、Hive Mind 方案期打靶与实施期并行协同、脚本门禁与 Eval 行为套件
 - **取代关系**：部分取代 [ADR-20261217](2026-12-17-unified-full-standard-and-anti-rot.md) 中「`25-standards/` 固定 9 份具体构成」「无角色/阶段上下文隔离」「`specflow_meta.py` 补丁词 `OWNER_CHECKS`」条款（`UF-1` 全量内置与 4 档拓扑、`UF-2` 单块 9 行档案与 `adopt.py`、`UF-3` 脚本单源与防腐预警、`UF-4` 结构化 Eval 与零滞留归档持续有效）。本 ADR 随方案 PR D3 合并进入「待实施」态；待实施单 `W1-1` 同提交原子完成「本 ADR 状态切换为 `生效中` + `ADR-20261217` 顶部互链（不动 `UF-1`–`UF-4` 原正文）+ `docs/decisions/README.md` 索引登记 + 规则树切换 + 组件 3 `manifest.json`」，确保取代两端同提交生效；[ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md)（`UH-1`–`UH-3`）全部沿用。

@@ -1,3 +1,5 @@
+> 历史快照（2026-12-20）：现状见 `SKILL.md`、`references/`（`25-standards/` 10 份与 `30-playbooks/` 4 份）、`scripts/{specflow_meta,check_docs,test-check-docs,test-run-eval}.py`、`evals/baselines/2026-12-20-hive-mind.{json,md}` 与 `docs/decisions/2026-12-18-hive-mind-and-role-context-isolation.md`（已随 #237 全 3 张子单 #238/#239/#240 关单物理归档；冻结正文原样保留）。
+
 # 规格：Hive Mind 原生协同、三角色上下文隔离与核心减负（路线 B 重构）
 
 - **日期**：2026-12-18（R1 修订：2026-12-18）
