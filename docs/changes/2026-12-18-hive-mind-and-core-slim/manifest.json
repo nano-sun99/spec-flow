@@ -3,11 +3,18 @@
   "change": "2026-12-18-hive-mind-and-core-slim",
   "title": "Hive Mind 方案期蜂群打靶规范、三角色上下文隔离、核心层解压瘦身、15-records 连续 4 节收束与单写者/Wave 派工同步",
   "base": "08489e1eacf74c3eba67af1fd08e4caa4cc40426",
-  "head": "HEAD",
+  "head": "99b2ef2cf49e52a0c2655976266ab90c90371903",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md"],
-  "approval": {},
+  "approval": {
+    "user_quote": "确认编排方案并正式委托开工 #238（W1-1）— 立即 SWARM IT；R2：全改（在 manifest-only 钉扎提交中同步 13,861→13,870，按 §五.3 免复审直进 D4 ②）",
+    "timestamp": "2026-12-20T13:00:38+08:00",
+    "scope": "#238 (W1-1)：规则树解压瘦身、Hive Mind 规范落地、门禁切表与双语同步（PR #241）",
+    "base": "08489e1eacf74c3eba67af1fd08e4caa4cc40426",
+    "head": "99b2ef2cf49e52a0c2655976266ab90c90371903",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/241"
+  },
   "rules": [
     {
       "id": "R-001",
@@ -17,7 +24,7 @@
         "references/10-stages.md",
         "references/20-decisions.md"
       ],
-      "summary": "在 SKILL.md 顶部设角色短路守卫并升级三角色路由矩阵，解压必读核电报体至 13,861 字；废除 same-window-handoff、同窗口闭集微规则与异步回执三态，在 D0 增补 Wave 多选派工与无控件兜底，在设计段挂接 hive-critique 盲审打靶，并同步 15-records 新节号",
+      "summary": "在 SKILL.md 顶部设角色短路守卫并升级三角色路由矩阵，解压必读核电报体至 13,870 字；废除 same-window-handoff、同窗口闭集微规则与异步回执三态，在 D0 增补 Wave 多选派工与无控件兜底，在设计段挂接 hive-critique 盲审打靶，并同步 15-records 新节号",
       "disposition": "replace",
       "status": "done"
     },
@@ -197,7 +204,7 @@
     {
       "item": "验收、范围与默认边界一致性检查：L0 零改动、review-contract 仅增 1 句、必读核 < 14,000 且除 L0 外全 < 90%、脚本单测与 Eval 校验是否一致无冲突",
       "conclusion": "changed",
-      "evidence": "references/00-constitution.md diff 为空；review-contract.md 仅在 §二 增 1 句且 4,485/5,000 字（89.7%）；必读核 13,861/16,500 字且除 L0 外全规则 < 90%；check-docs.sh、4 套 test-*.py、run-eval.py --validate（28 条）与 adopt.py --check 全部退出码 0"
+      "evidence": "references/00-constitution.md diff 为空；review-contract.md 仅在 §二 增 1 句且 4,485/5,000 字（89.7%）；必读核 13,870/16,500 字且除 L0 外全规则 < 90%；check-docs.sh、4 套 test-*.py、run-eval.py --validate（28 条）与 adopt.py --check 全部退出码 0"
     },
     {
       "item": "权限与载体错配检查：三角色上下文隔离与工蜂 100% 禁加载元治理、ADR-20261218 原子生效与 ADR-20261217 零改旧正文、40-cases/archive/9 行接入契约是否无错配",
