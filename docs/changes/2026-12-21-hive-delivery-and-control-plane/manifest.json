@@ -3,10 +3,18 @@
   "change": "2026-12-21-hive-delivery-and-control-plane",
   "title": "交付期 Hive Mind 灵活调度规范、L0-5 宪章例外、D0/D4 单卡成章与 review-contract 防噪升级",
   "base": "e5dc64ca80badc81fd74e5f9455d585a3b3232a1",
-  "head": "HEAD",
+  "head": "9040344a3be2282e439b5c47f52a00e8cf7645ce",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md"],
+  "approval": {
+    "user_quote": "签署《交付宪章》并立即并行开工 Wave 1（#248 // #249 按现行 L0-5 过 D4；合入 main 后自动以 scripts/hive.py 激活本宪章真自举流式跑完 #250 → #251）；R1/R2 审修与合入按 Hive Mind 授权代决（PR #254）",
+    "timestamp": "2026-12-21T06:00:00Z",
+    "scope": "#248 (W1-1)：交付期 Hive Mind 规范、L0-5 宪章例外、review-contract 防噪、案例 #28、门禁与双语同步（PR #254）",
+    "base": "e5dc64ca80badc81fd74e5f9455d585a3b3232a1",
+    "head": "9040344a3be2282e439b5c47f52a00e8cf7645ce",
+    "link": "https://github.com/nano-sun99/spec-flow/issues/247#issuecomment-7902998854"
+  },
   "rules": [
     {
       "id": "R-001",
