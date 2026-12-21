@@ -1691,7 +1691,10 @@ class HiveControlPlaneTest(unittest.TestCase):
     # ------------------------------------------------------------------
     def test_update_single_line_for_pr_markdown_table_and_checklist(self) -> None:
         spec = importlib.util.spec_from_file_location("hive_mod", HIVE_SCRIPT)
-        assert spec is not None and spec.loader is not None
+        self.assertIsNotNone(spec)
+        assert spec is not None
+        self.assertIsNotNone(spec.loader)
+        assert spec.loader is not None
         hive_mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(hive_mod)
         fn = hive_mod._update_single_line_for_pr
@@ -1711,7 +1714,32 @@ class HiveControlPlaneTest(unittest.TestCase):
         # 幂等二次调用零变化
         self.assertEqual(fn(updated_parent, 255, "0c85027"), updated_parent)
 
-        # 2) 无待合状态词的 Markdown 表格行：追加在尾 '|' 之前的最后一个数据单元格内
+        # 2) F1 回归：前置说明列含 OPENAPI/REOPENED/进行中任务说明，不得误覆非状态列
+        for desc in ("修复 OPENAPI 校验", "处理 REOPENED 工单", "进行中任务说明"):
+            row = f"| `#255` | {desc} | `#250` | 待审 | — |\n"
+            self.assertEqual(
+                fn(row, 255, "0c85027"),
+                f"| `#255` | {desc} | `#250` | 已合并（`0c85027`） | — |\n",
+            )
+
+        # 3) F2/F3 回归：备注/说明含「已合并 #200」或更长 SHA 子串仍须更新真实状态列
+        remark_merged = "| `#255` | 基于已合并 #200 改造 | `#250` | 待审 | — |\n"
+        self.assertEqual(
+            fn(remark_merged, 255, "0c85027"),
+            "| `#255` | 基于已合并 #200 改造 | `#250` | 已合并（`0c85027`） | — |\n",
+        )
+        remark_sha = "| `#255` | fix | `#250` | 待审 | ref 0c85027999 |\n"
+        self.assertEqual(
+            fn(remark_sha, 255, "0c85027"),
+            "| `#255` | fix | `#250` | 已合并（`0c85027`） | ref 0c85027999 |\n",
+        )
+
+        # 4) 反引号包裹状态词与无状态词尾格追加
+        bt_row = "| `#255` | 子单 | `#250` | `待审` | — |\n"
+        self.assertEqual(
+            fn(bt_row, 255, "0c85027"),
+            "| `#255` | 子单 | `#250` | 已合并（`0c85027`） | — |\n",
+        )
         no_status_md = "| `#256` | 白名单 `fix/*` | `#247` | 备注 |\n"
         updated_no_status = fn(no_status_md, 256, "abcdef1")
         self.assertEqual(
@@ -1720,17 +1748,26 @@ class HiveControlPlaneTest(unittest.TestCase):
         )
         self.assertEqual(fn(updated_no_status, 256, "abcdef1"), updated_no_status)
 
-        # 3) 空末尾单元格且无 short_sha / 含转义管道符
+        # 5) F4/F5 回归：转义管道符、偶数反斜杠 \\|、空尾格无双空格及无 short_sha
         escaped_md = "| `#257` | foo\\|bar | 待审 |  |\n"
         self.assertEqual(fn(escaped_md, 257, ""), "| `#257` | foo\\|bar | 已合并 |  |\n")
+        even_bs_md = "| `#259` | foo\\\\| 待审 | — |\n"
+        self.assertEqual(fn(even_bs_md, 259, "0c85027"), "| `#259` | foo\\\\| 已合并（`0c85027`） | — |\n")
         empty_last_md = "| `#258` | foo | — |  |\n"
-        self.assertEqual(fn(empty_last_md, 258, "1234567"), "| `#258` | foo | — | 已合入 1234567  |\n")
+        self.assertEqual(fn(empty_last_md, 258, "1234567"), "| `#258` | foo | — | 已合入 1234567 |\n")
 
-        # 4) Checklist 行保持既有格式且幂等（兼容已合并）
+        # 6) F6 回归：非表格行含 '|' 与 checklist 含「基于已合并 #200」兼容
+        quote_row = "> | #255 note |\n"
+        self.assertEqual(fn(quote_row, 255, "0c85027"), "> | #255 note |（已合入 0c85027）\n")
         checklist_md = "- [ ] #54 子单 #50\n"
         updated_ck = fn(checklist_md, 54, "abcdef1")
         self.assertEqual(updated_ck, "- [x] #54 子单 #50（已合入 abcdef1）\n")
         self.assertEqual(fn(updated_ck, 54, "abcdef1"), updated_ck)
+        checklist_ref_merged = "- [ ] #55 基于已合并 #200 改造\n"
+        self.assertEqual(
+            fn(checklist_ref_merged, 55, "abcdef1"),
+            "- [x] #55 基于已合并 #200 改造（已合入 abcdef1）\n",
+        )
         already_merged_ck = "- [x] #54 子单 #50（已合并）\n"
         self.assertEqual(fn(already_merged_ck, 54, "abcdef1"), already_merged_ck)
 
