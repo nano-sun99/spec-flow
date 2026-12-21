@@ -3,7 +3,7 @@
   "change": "2026-12-21-hive-consult-and-routing",
   "title": "修复 Hive Mind 裁决官三 CLI consult 协议，补齐两级升级顺序与派审减堵纪律",
   "base": "aadcac2d6991bfdc70e7e3dd6f9150f4e151320f",
-  "head": "HEAD",
+  "head": "351ecaa41538757d7cf4059cb2bf6becb12c8b0d",
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md"],
@@ -47,6 +47,14 @@
       "evidence": "claude 含 MultiEdit 禁写与 --output-format json；codex 新开 --ephemeral -；agy 改双向 stream-json 与 --settings deny（禁 --disable-slash-commands 与裸 -p）；移除共享目录快照连坐 halt，改三段式短 hd/.lock + 独立 .arbiter.lock"
     }
   ],
+  "approval": {
+    "user_quote": "同意合并：执行 manifest-only 正式钉扎（内容 SHA 351ecaa41538757d7cf4059cb2bf6becb12c8b0d）与 check-change.py 正式校验，合并 PR #261 并清理 worktree",
+    "timestamp": "2026-12-21T10:34:10Z",
+    "scope": "PR #261：修复 Hive Mind 裁决官三 CLI consult 协议、取消共享目录快照连坐 halt、独立 .arbiter.lock、两级升级顺序与并发派审减堵（含 R1 F1–F6 修订与 R2 仅复核）",
+    "base": "aadcac2d6991bfdc70e7e3dd6f9150f4e151320f",
+    "head": "351ecaa41538757d7cf4059cb2bf6becb12c8b0d",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/261#issuecomment-7909200592"
+  },
   "rebuild": {
     "triggered": false,
     "reason": "",
