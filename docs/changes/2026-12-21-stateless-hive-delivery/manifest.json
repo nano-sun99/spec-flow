@@ -3,7 +3,7 @@
   "change": "2026-12-21-stateless-hive-delivery",
   "title": "无状态真托管交付期 Hive Mind 与 scripts/consult-arbiter.py（删除 scripts/hive.py 状态机）",
   "base": "c54f8c6f74c1b6731b515425eebe22d6db6b8be8",
-  "head": "HEAD",
+  "head": "682f135436ced18b6c7ff8c80ec689e12b275cf8",
   "classification": "replace",
   "rule_paths": [
     "SKILL.md",
@@ -361,5 +361,13 @@
       "「禁写死 R2 轻」与「重画后至少独立重审 1 轮」字面歧义导致全开双路 heavy",
       "无载体 max_unplanned_fix_prs 及父/子单表格行正则强匹配拦截"
     ]
+  },
+  "approval": {
+    "user_quote": "同意合并（执行 manifest-only 正式钉扎 682f135436ced18b6c7ff8c80ec689e12b275cf8、check-change.py 正式绿、合并 PR #264、关 #263 并清理 worktree）",
+    "timestamp": "2026-12-21T12:43:20Z",
+    "scope": "PR #264（#263）：无状态真托管交付期 Hive Mind 与 scripts/consult-arbiter.py（删除 scripts/hive.py 状态机，含 R1 修订与 R2 仅复核）",
+    "base": "c54f8c6f74c1b6731b515425eebe22d6db6b8be8",
+    "head": "682f135436ced18b6c7ff8c80ec689e12b275cf8",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/264#issuecomment-7912362958"
   }
 }
