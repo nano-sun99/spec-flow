@@ -1,0 +1,144 @@
+{
+  "schema": 2,
+  "change": "2026-12-21-hive-v3-streamline",
+  "title": "交付期 Hive Mind 减法松绑：L0-7 治本拍板例外、1 页备忘录与工蜂直连干净裁决、Park-and-Drain 及 wave-dag 流式发车",
+  "base": "87f23644162893ae6494f4d95c02dbcee1b51a2a",
+  "head": "d182a246305b31a264fdf5ec17ecd25239bd8e38",
+  "classification": "replace",
+  "approval": {
+    "user_quote": "先按照原始需求合并，我们继续研究如何进行agent之间的交互",
+    "timestamp": "2026-12-21T22:46:00+08:00",
+    "scope": "PR #265（task/hive-v3-streamline -> main）：交付期 Hive Mind 减法松绑（L0-7 治本拍板、1 页备忘录、工蜂直连无状态裁决、Park-and-Drain 与 wave-dag 流式发车）",
+    "base": "87f23644162893ae6494f4d95c02dbcee1b51a2a",
+    "head": "d182a246305b31a264fdf5ec17ecd25239bd8e38",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/265#issuecomment-7915704844"
+  },
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/00-constitution.md"
+      ],
+      "summary": "按 L0-8 经用户逐字批准修订 L0-7，增《交付宪章》指定裁决官按治本最优解拍板非 L0-1 红线重画与边角口径缺口例外并追加变更记录（保持 8 条、60/62 行、2790/2800 字）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md"
+      ],
+      "summary": "重写减法收口：统一父单与单单托管宪章、极轻主控 4 职责禁微操、Park-and-Drain 不熄火、按 wave-dag 跑 scripts/wave-ready.py 流式并发发车、R2/R3 仅复核一律默认 light（保留 epoch>=1 R1 高危域升 heavy）、工蜂直连无状态干净裁决（≤2 次/轮 + 1 页备忘录 + 无 PR 传 --issue）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/25-standards/review-contract.md"
+      ],
+      "summary": "同步 R2/R3 仅复核一律默认 light（高危域仅管 R1 重审）与 L0-7 宪章内裁决官治本拍板指针",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/25-standards/parent-issue.md"
+      ],
+      "summary": "父单块 ② 嵌入机器可读 wave-dag 围栏块（id/wave/blocked_by/mode(real|contract_mock|integration)/contract）供 scripts/wave-ready.py 算就绪队列；块 ① 注明老项目缺备忘录时开 Hive 现造 1 页评论兜底",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "references/25-standards/split-planning.md"
+      ],
+      "summary": "Execution Worker Brief 对齐三值 mode（real/contract_mock/integration，contract_mock 禁因并行后端未合入假停工）并增可选 Hive 工蜂直连裁决占位；补充 Wave 0 压扁共享契约减串行链（<90% 预算）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-006",
+      "type": "replace",
+      "files": [
+        "references/25-standards/spec-governance.md"
+      ],
+      "summary": "新增 D2 终稿末尾固定附 ≤1 页「原设计意图备忘录」口径（老项目冻结 spec 缺此节时开 Hive 现造 1 页评论兜底，不动冻结正文）",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "缺底座件立即停报熔断|唯一辅助脚本|sole helper script|L0-5 唯一例外|L0-5 sole exception|多模块或资金/权限/安全/迁移升 `heavy`",
+      "allow": []
+    },
+    {
+      "query": "缺底座件立即停报熔断|唯一辅助脚本|sole helper script|L0-5 唯一例外|L0-5 sole exception",
+      "scope": [
+        "README.md",
+        "README.zh-CN.md",
+        "evals/README.md"
+      ],
+      "scope_reason": "补充扫描默认规则域外的双语 README 与 evals/README.md"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "反向冲突① 同触发异行为（L0-1/L0-5/L0-7 永不代理红线、R2/R3 降档与 epoch>=1 R1 升档口径一致性）",
+      "conclusion": "match",
+      "evidence": "hive-delivery.md:11 与 README*.md:58,90 均保留改冻结 spec 正文/冻结硬契约/核心目标/砍需求永不代理红线；hive-delivery.md:25,28 与 review-contract.md 对齐高危域仅管 R1 及 epoch>=1 R1 升 heavy、R2/R3 仅复核一律默认 light"
+    },
+    {
+      "item": "反向冲突② 旧 owner 仍现行（旧 ADR 取代链与活跃旧词残留扫描）",
+      "conclusion": "changed",
+      "evidence": "新 ADR-20261221-hive-v3-streamline 明确取代 SH-1/SH-2.3/SH-3.1/SH-3.3 旧表述并与旧 ADR 顶部双向互链（旧 ADR 正文零改写）；scans[] 全量 0 命中且无需白名单"
+    },
+    {
+      "item": "反向冲突③ 多 owner（唯一正文与指针分工）",
+      "conclusion": "match",
+      "evidence": "hive-delivery.md 独占托管宪章/Park-and-Drain/两脚本契约，parent-issue.md 独占 wave-dag 格式，split-planning.md 独占 Worker Brief 三值 mode 与裁决占位，spec-governance.md 独占 1 页备忘录口径，他处仅留指针"
+    },
+    {
+      "item": "反向冲突④ 验收范围默认不一致（wave-dag 三值 mode 与 wave-ready.py staging/OPEN 状态优先级）",
+      "conclusion": "changed",
+      "evidence": "ADR/parent-issue/split-planning/wave-ready.py 四处统一 real|contract_mock|integration 枚举；wave-ready.py 过滤 issue/* 目标分支与代码块围栏、守住 parked/worktree/open-PR 优先于 OPEN+merged 且对畸形 gh fail-closed"
+    },
+    {
+      "item": "反向冲突⑤ 权限载体错配（L0-7 宪章例外授权边界与只读裁决工具硬禁令）",
+      "conclusion": "match",
+      "evidence": "L0-7 宪章例外仅凭父单/单单已签《交付宪章》生效，L0-1 余项与改冻结 spec 正文/核心目标/砍需求永不代理；consult-arbiter.py 强制三 CLI 只读边界、恢复仓根推导且命中免审/改 spec 红线回评并 exit 3"
+    },
+    {
+      "item": "文档预算、脚本行数预算、双语 README 与 Eval 32/35/37 同步核验",
+      "conclusion": "changed",
+      "evidence": "00-constitution.md 60/62 行、2790/2800 字，非 L0 现行规则全部 <90% 且单行 ≤220 字，consult-arbiter.py ≤450 行，双语 README 12/12 同步，第 31 条案例与 Eval 32/35/37 全套离线单测与 check-docs/check-change 绿"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "按 ADR-20261221-hive-v3-streamline 对交付期 Hive Mind 权责边界（L0-7 宪章治本拍板）、裁决调用形态（默认无状态干净实例 + 1 页备忘录 + 工蜂直连）与并行发车机制（wave-dag + scripts/wave-ready.py + Park-and-Drain）进行减法松绑重构",
+    "old_behaviors": [
+      "L0-7 无《交付宪章》例外导致非红线边角口径与局部重画反复退回人类拍板",
+      "单单受阻时主控直接结束回合问人导致并行兄弟单随主控一起熄火空等",
+      "主控替工蜂翻源码写提问传话，并反复向同一个活无分叉 agy --resume 会话灌入全量 diff 与 10 条旧评",
+      "资金/权限/安全/迁移触发每轮 R2/R3 均升 2 路 heavy",
+      "Execution Worker Brief 未区分 contract_mock 导致并行前端单见不到后端代码即触发缺底座假停工，且父单缺少机器可读 wave-dag 发车表"
+    ]
+  }
+}

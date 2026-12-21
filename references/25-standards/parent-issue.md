@@ -12,8 +12,15 @@
 ## 二、父单结构与代码/PR 登记分拣契约（规范性）
 
 - **真身 4 块**：单内实现、D0 与本单自足验收留在子单，白名单 PR 验收留在该 PR，父单只作索引分拣禁止双写：
-  - ① **依据**（总纲/共享 spec、合并 SHA、组号；选填原设计会话血缘 `<client>:<session_id>`）；
-  - ② **子单、并行波次与三类依赖**（按子单分列 `波次 / 写入路径 / 开工前置 / 合入前置 / 发布前置 / 单内自足验收`，以「提供方 → 消费方」具体产物表达，不笼统写「等前单全完」；写入路径互斥、Wave 0 供给/拆分与自足验收口径见 [split-planning](split-planning.md) §二–§三）；
+  - ① **依据**（总纲/共享 spec、合并 SHA、组号；选填原设计会话血缘 `<client>:<session_id>`，老项目冻结 spec 缺备忘录时开 Hive 现造 1 页《原设计意图备忘录》评论链）；
+  - ② **子单、并行波次与三类依赖**（按子单分列 `波次 / 写入路径 / 开工前置 / 合入前置 / 发布前置 / 单内自足验收`，以「提供方 → 消费方」具体产物表达，不笼统写「等前单全完」；写入路径互斥、Wave 0 供给与自足验收见 [split-planning](split-planning.md) §二–§三）：
+    - 同块附机器可读 `wave-dag` 围栏块（字段 `id/wave/blocked_by/mode(real|contract_mock|integration)/contract`），供 `scripts/wave-ready.py` 计算流式就绪队列：
+      ```yaml
+      # wave-dag
+      - { id: 101, wave: 0, blocked_by: [], mode: real }
+      - { id: 102, wave: 1, blocked_by: [101], mode: contract_mock, contract: "docs/specs/<spec>.md#§4" }
+      - { id: 103, wave: 2, blocked_by: [101, 102], mode: integration }
+      ```
   - ③ **PR 分拣表**（`PR # | 类 | 归属 | 态 | 源自`）；
   - ④ **收口项**（含全局构建产物汇总、跨单真环境联调、as-built 复核与延迟删旧）。
 - **全量双向挂载与单写者黑板红线**：

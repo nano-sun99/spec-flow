@@ -8,7 +8,7 @@
 
 一个主权意志（用户、冻结的获批规格与单写者 `Orchestrator`），配合零历史上下文的只读 `Critic` 对抗分身与彼此隔离的 `Execution Worker` 施工工蜂。硬闸严格，闸内路径灵活——既能零文书税直接干小改、单 agent 跑 spec，也能在显式授权下流式推进多 agent 蜂群交付。
 
-规则树仍是纯 Markdown，任何编码 agent 均可直接读取：[`SKILL.md`](SKILL.md) 唯一入口、精简必读内核（L0–L2）、11 份领域硬规范、4 份参考 Playbook 与 30 条事故案例。配套唯一无状态、零依赖的裁决官调用工具（`scripts/consult-arbiter.py`，无本地状态机或后台守护进程）以及 36 条行为级 Eval（旧版 35/35 真模型快照待按新规刷新）。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+规则树仍是纯 Markdown，任何编码 agent 均可直接读取：[`SKILL.md`](SKILL.md) 唯一入口、精简必读内核（L0–L2）、11 份领域硬规范、4 份参考 Playbook 与 31 条事故案例。配套两份无状态、零依赖辅助脚本（`scripts/consult-arbiter.py` 与纯只读 `scripts/wave-ready.py`，无本地状态机或后台守护进程）以及 37 条行为级 Eval（旧版 35/35 真模型快照待按新规刷新）。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 <!-- s:why -->
 ## 为什么是 Hive Mind
@@ -45,17 +45,17 @@
 
 ### 交付期 · 流式蜂群推进（[`hive-delivery.md`](references/25-standards/hive-delivery.md)）
 
-**默认永远是人机逐闸**，边界清晰的小改走零文书税的 `direct` 逃生阀。只有用户显式提出用 Hive Mind 推进父单（如「用 Hive Mind 推进 `#P`」）时，才走**「单卡成章」开启协议**（`L0-5` 唯一例外）：预填 `scope_issues`、`allowed_base_branches`、`allowed_actions`、预算及可选的原设计会话只读裁决官（`agy` / `claude` / `codex`），仅摆 1 张卡签署开启。
+**默认永远是人机逐闸**，边界清晰的小改走零文书税的 `direct` 逃生阀。只有用户显式提出用 Hive Mind 推进父单（`#P`）或单 Issue（`#N`）时，才走统一的**「单卡成章」开启协议**（`L0-5` / `L0-7` 配套例外）：预填 `scope_issues`、`allowed_base_branches`、`arbiter`、`memo_ref`、预算与可选 `design_session_id`，仅摆 1 张卡签署开启。
 
-实施层严格守规矩（独立 worktree、双向挂载、单写者黑板、实证留痕、收口归档）；调度层极度灵活，只锁 **5 条底线**：
+实施层严格守规矩（独立 worktree、双向挂载、单写者黑板、实证留痕、收口归档）；**极轻主控**只管 4 件事（按 `wave-dag` 并发发车、选档派审、过审合入、Park-and-Drain 汇总，**禁翻业务源码或长测试日志排障**），只锁 **5 条底线**：
 
-1. **流式推进** — 同波独立子单先完先审先合，不设同步栅栏陪跑最慢单；后置单等显式前置合入即解锁。
-2. **1 Issue 1 热工蜂 + 上下文工程师** — 单单从施工到返修复用同一热工蜂，合并关单即销毁（不跨单）；压缩失忆、连错或越水位时抽取 `diff --stat` / 未闭合发现 / `tabu[]` / 验证命令派新工蜂干净接力。
+1. **按 `wave-dag` 流式并发发车** — `scripts/wave-ready.py` 读父单 10 行 `wave-dag` 与 GitHub/worktree 实态，上游 `blocked_by` 清零即刻产出 `READY_TO_SPAWN` 并发派工；`mode: contract_mock` 并行单按冻结契约+Mock 自足验收，禁因后端未合入假停工。
+2. **1 Issue 1 热工蜂 + 上下文工程师** — 单单从施工到返修复用同一热工蜂，合并关单即销毁；工蜂遇疑义先攒成 1 份问题单**直调 `scripts/consult-arbiter.py`**（单轮 ≤ 2 次，主控零传话）；失忆或越水位时用 `diff --stat` 与最新 PR 评论干净接力。
 3. **测试灵活、证据过硬** — 单测 / Mock / 容器 / 真素材按现状选用，可与 R1 评审并行，但须附可核命令、实跑输出与未测项回写 Issue。
 4. **共享 spec 归档锁末波** — 总纲规格仅在全子单与验收 `fix/*` PR 合入复测通过后归档至 `docs/specs/archive/`。
-5. **动态风险选档** — R1 按实际风险面定档；**R2/R3 仅复核与局部重画默认 `light`**，跨多模块或触及资金/权限/安全/数据迁移时升 `heavy`。
+5. **动态降档（R2/R3 彻底减负）** — 高危域（资金/权限/安全/迁移）仅管 **R1 走 `heavy`**；**R2/R3 仅复核一律默认 `light`（1 路）**，仅整段重画或跨多模块返修才升 `heavy`。
 
-**永不代理红线**：`D6` 生产发布、`D7` 回滚、`force push`、保护分支直推、删库 / 不可逆迁移、权限降级、未批依赖、改冻结 spec 正文、越界他仓。聊天撤权/停机即时生效并追加轻量 GitHub 状态评论（`[hive-revoke]` / `[hive-halt]` / `[hive-resume]`）抗 `/compact` 失忆，禁自动重试；恢复须明确点名对象且无未解 `L0-4`。
+**永不代理红线与 Park-and-Drain**：`D6` 生产发布、`D7` 回滚、`force push`、保护分支直推、删库 / 不可逆迁移、权限降级、未批依赖、改冻结 spec 正文/核心目标/砍需求、越界他仓。依 `L0-7` 宪章例外，非红线的工程重画与边角口径由指定裁决官按**治本最优解**拍板留评继续（汇总入最终交卷供复核）。若单单撞红线或缺外部真事实，主控仅贴 `[hive-parked]` 搁置该单，**只要 `queue_drained == false` 严禁结束主回合问人**，抽干全队列后一次交卷。聊天撤权/停机即时生效并追加 `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` 评论；恢复须明确点名对象且无未解 `L0-4`。
 
 <!-- s:control-plane -->
 ## 唯一真相源与无状态裁决工具
@@ -69,9 +69,13 @@
 - **冻结规格** — 合并即冻结；新开 spec 经 D1–D3，改旧已合并 spec 须走 D3；关单收尾归档。
 - **只追加 D0–D7 拍板记录** — GitHub Issue / PR 评论始终是 100% 唯一永久真相源。
 
-开启交付期 Hive Mind 时，**Git + GitHub 为唯一真相源**（零本地黑板、零后台守护进程）。父单顶部的 1 条《交付宪章》评论承载唯一托管授权；轻量 `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` 与行首 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA>` 评论抗 `/compact` 留痕并支持跨 PR 累计重画次数。
+开启交付期 Hive Mind 时，**Git + GitHub 为唯一真相源**（零本地黑板、零后台守护进程）。1 条《交付宪章》评论承载唯一托管授权；轻量 `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` / `[hive-parked]` 与行首 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA>` 评论抗 `/compact` 留痕并跨 PR 累计重画次数。
 
-唯一辅助脚本 [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py) 零依赖且无状态（`≤ 450` 行）：打包 PR 上下文（含 `reviews`、过滤 lockfile 的 diff 摘要与全量 `[hive-rewrite]` 计数），封装 `agy` / `claude` / `codex` 原生只读/禁写参数，支持随时传新 `--session` ID（非 fork 续接 `agy`/`codex` 时用 `/tmp/spec-flow-arbiter-<uid>/` 临时锁串行），命中红线以 `exit 3` 拦截并通过 `gh pr comment --body-file` 原样回评。合入前执行轻量只读 5 项核对并调 `gh pr merge --match-head-commit`。
+两份零依赖、无状态辅助脚本协同收口：
+- [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py)（`≤ 450` 行）：默认起**全新无状态只读裁决实例**（喂冻结 spec + `--memo-file` 1 页《原设计意图备忘录》+ 文件变更摘要 + 最近 3 条评论；按需 `--include-diff`，无 PR 支持 `--issue` 直贴 Issue，零串台污染），封装 `agy` / `claude` / `codex` 原生只读参数（显式 `--session` 续活会话时按独立 `--lock-wait` 单车道排队），命中红线以 `exit 3` 拦截并通过 `--body-file` 原样回评。
+- [`scripts/wave-ready.py`](scripts/wave-ready.py)（纯只读）：解析父单 `wave-dag` 块 + 实时 GitHub/worktree 状态，输出 `READY_TO_SPAWN`（带 `mode`/`contract`）、`RUNNING`、`PARKED`、`BLOCKED`、`DONE` 与 `queue_drained`。
+
+合入前执行轻量只读 5 项核对并调 `gh pr merge --match-head-commit`。
 
 <!-- s:review -->
 ## 审核哲学：分身不是第二个人
@@ -82,8 +86,8 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 
 - **失效证据闸** — `阻断 / 高` 必须给出可复现失效链（`输入 → file:line → 必然失效`），否则降为 `低`；`低`（Nit）与 Linter 项永不挡合、不返工；`中` 限 R1 顺手修，R2 起只记不拦。
 - **`Pre-existing` 独立分流** — 非本 PR 引入的存量老 Bug 单独标注，严禁绑架当前 PR（挡本单 / 被放大才修，P0 炸弹另开高优单，其余仅留评放行）。
-- **R1–R3 上限与重画重新独立审核** — R2/R3 仅复核默认 `light`（禁重跑全量历史文档核对或临时变异测试；变异测试仅归 `重审+变异`）。已启裁决官且未超 `max_rewrites` 时，R2 震荡与 R3 撞停先调 `scripts/consult-arbiter.py` 闭环不扰人；选择**重画 / 重写**即开新 epoch，**必须按新全量 diff 至少重新独立审核 1 轮**（局部重画默认 `light`），严禁借「禁派第 4 轮」免审或复用旧 `base` 报告。
-- **只读裁决官** — 用户自由指定并可绑定原设计会话血缘；提示词禁写 + CLI 原生只读/禁写（不设共享目录快照连坐）；禁免审、禁评论区静默改冻结规格；全原文（含红线拦截标记）必须回评。
+- **R1–R3 上限与重画重新独立审核** — 高危域仅管 R1 重审，R2/R3 仅复核一律默认 `light`（禁重跑全量历史文档核对或临时变异测试；变异测试仅归 `重审+变异`）。已启裁决官且未超 `max_rewrites` 时，R2 震荡与 R3 撞停依 `L0-7` 宪章例外调 `scripts/consult-arbiter.py` 按治本最优解拍板闭环不扰人；选择**重画 / 重写**即开新 epoch，**必须按新全量 diff 至少重新独立审核 1 轮**（局部重画默认 `light`），严禁借「禁派第 4 轮」免审或复用旧 `base` 报告。
+- **无状态只读裁决官** — 用户自由指定；默认以全新干净实例读冻结 spec + 1 页《原设计意图备忘录》（零跨单污染、无共享目录快照连坐）；提示词禁写 + CLI 原生只读/禁写；禁免审、禁静默改冻结硬契约或核心目标；全原文（含红线拦截标记）必回评。
 
 <!-- s:gates -->
 ## 硬闸严格，闸内顺滑
@@ -109,7 +113,7 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 <!-- s:limits -->
 ## 边界：它不做什么
 
-- **不跑后台守护进程、不建本地状态机、不静默自动续跑，也不提供操作系统级权限隔离** — `scripts/consult-arbiter.py` 仅是在用户显式签署宪章后调用的无状态 CLI 封装。
+- **不跑后台守护进程、不建本地状态机、不静默自动续跑，也不提供操作系统级权限隔离** — `scripts/consult-arbiter.py` 与 `scripts/wave-ready.py` 仅是在用户显式签署宪章后调用的无状态 CLI 辅助脚本。
 - **不保证永不出错** — 完成意味着约定交付存在、必要检查通过、无已知阻断且证据可核。
 - **不把合并等同于上线** — 已合并 PR、标签或 tag 不等于线上部署验证成功。
 - **不静默改动环境** — 不静默安装外部技能、建长期分支、改 CI/Hook 或造发布平台；issue/PR 流程假定 GitHub。
@@ -130,17 +134,17 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | 「修这个小 bug / 改错字」 | 说明改动面，开 `task/<slug>` worktree 实现验收后提 PR 走 D4——零额外文书税 |
 | 「设计个人资料头像上传」 | 核事实问缺口 → D1 硬前提 → 单文件初稿 + D2 前盲审打靶 → D2 选审 → D3 合并 |
 | 「做 `#12`」 | 核获批 spec SHA 与 `issue/12` worktree 锁，留 D0 委托痕，完工提 PR 写 `关联 issue：#12` |
-| 「用 Hive Mind 推进 `#P`」 | 「单卡成章」签《交付宪章》（`L0-5` 例外），以 Git + GitHub 为唯一真相源配合 `scripts/consult-arbiter.py` 流式推进并守每 PR 独立审与红线边界 |
+| 「用 Hive Mind 推进 `#P`（或 `#N`）」 | 「单卡成章」签《交付宪章》（`L0-5`/`L0-7` 例外），配合 `wave-ready.py` 流式发车、工蜂直连无状态 `consult-arbiter.py` 与 Park-and-Drain 推进并守每 PR 独立审与红线边界 |
 
 <!-- s:verification -->
 ## 本仓自证与回归评测
 
 规格、ADR、变更清单、案例、行为评测与校验脚本全在本仓。静态绿是必要条件，不代替客户端或生产实测：
 
-- **行为级 Eval 套件（`evals/`）** — 36 条单文件自足场景（`01..36.json`：28 guardrail + 8 anti-bloat，覆盖 Hive Mind 方案打靶与交付红线）；注：`evals/baselines/2026-12-21-hive-delivery.json` 为此前 35/35 真模型旧快照，其中 `32`/`33`/`35` 早于本次无状态重构，待按新规刷新（见 [`evals/README.md`](evals/README.md)）。
+- **行为级 Eval 套件（`evals/`）** — 37 条单文件自足场景（`01..37.json`：29 guardrail + 8 anti-bloat，覆盖 Hive Mind 方案打靶、交付红线、Park-and-Drain、工蜂直连裁决官与 `wave-dag` 流式发车）；注：`evals/baselines/2026-12-21-hive-delivery.json` 为此前 35/35 真模型旧快照，其中 `32`/`33`/`35` 早于本次无状态重构，待按新规刷新（见 [`evals/README.md`](evals/README.md)）。
 - **文档与预算门禁（`scripts/check-docs.sh`）** — 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行可见字数上限、相对链接与精确 `#锚点` 可达性以及双语 README 同步。
 - **替换式变更校验器（`scripts/check-change.py`）** — 跨项目便携 `schema: 2` 薄声明 + 自动扫 diff 校验（`--root <project>`、`--draft`、manifest-only 尾钉扎）。
-- **离线确定性单测** — 零模型调用覆盖无状态裁决工具、文档门禁、Eval Runner、接入工具与变更校验（`test-consult-arbiter.py`、`test-check-docs.py`、`test-run-eval.py`、`test-adopt.py`、`test-check-change.py`）。
+- **离线确定性单测** — 零模型调用覆盖无状态裁决工具、只读波次就绪队列、文档门禁、Eval Runner、接入工具与变更校验（`test-consult-arbiter.py`、`test-wave-ready.py`、`test-check-docs.py`、`test-run-eval.py`、`test-adopt.py`、`test-check-change.py`）。
 
 <!-- s:map -->
 ## 仓库地图
@@ -156,14 +160,14 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `references/20-decisions.md` | L2：D0–D7 硬闸（含 Wave 派工与宪章例外）、交互卡片契约与标签确认 |
 | `references/25-standards/` | 11 份内置领域硬规范唯一正文（`spec-governance`、`hive-critique`、`hive-delivery`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
 | `references/30-playbooks/` | 4 份纯参考操作走法（`new-spec`、`direct`、`issue`、`worktree`） |
-| `references/40-cases/` | L4：30 条事故与演练案例（只叙述提议，非授权） |
+| `references/40-cases/` | L4：31 条事故与演练案例（只叙述提议，非授权） |
 | `references/50-adapters/` | 只指向式项目接入契约、单块 9 行档案模板与 `scripts/adopt.py` 用法 |
 | `assets/cover/`、`assets/logo/` | V3 Hive Mind 封面横幅（`hive-mind-cover.jpg`）与定稿 `A1 + D` Logo 套件、图标阶梯及 `manifest.json` |
 | `docs/decisions/` | 跨任务架构决策记录（ADR）与索引 |
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |
 | `docs/maintainer-notes.md` | 本机软链接线与仓库历史 |
-| `evals/` | 36 条行为级 Eval 场景、脱敏基线与 `evals/README.md` |
-| `scripts/` | `specflow_meta.py`、`check-docs.sh` / `check_docs.py`、`check-change.py`、`adopt.py`、`run-eval.py`、`consult-arbiter.py` 与离线单测 |
+| `evals/` | 37 条行为级 Eval 场景、脱敏基线与 `evals/README.md` |
+| `scripts/` | `specflow_meta.py`、`check-docs.sh` / `check_docs.py`、`check-change.py`、`adopt.py`、`run-eval.py`、`consult-arbiter.py`、`wave-ready.py` 与离线单测 |
 
 README 是介绍，实际执行请从 `SKILL.md` 进入各唯一正文 owner。
 

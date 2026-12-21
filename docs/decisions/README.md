@@ -6,7 +6,8 @@
 
 | 日期 | 文件 / ID | 状态 | 口径说明 |
 |---|---|---|---|
-| 2026-12-21 | [2026-12-21-stateless-hive-delivery.md](2026-12-21-stateless-hive-delivery.md)（`ADR-20261221-stateless-hive-delivery`） | 生效中 | 无状态真托管交付期 Hive Mind：废除本地黑板与 `scripts/hive.py`，唯一真相源回归 Git + GitHub，新增无状态 `scripts/consult-arbiter.py`（≤450 行），有界裁决官内部闭环与 R2/R3/局部重画默认 `light`；部分取代 `ADR-20261221` 对应条款 |
+| 2026-12-21 | [2026-12-21-hive-v3-streamline-and-wave-dag.md](2026-12-21-hive-v3-streamline-and-wave-dag.md)（`ADR-20261221-hive-v3-streamline`） | 生效中 | 交付期 Hive Mind 减法松绑：`L0-7` 宪章内裁决官按治本最优解拍板例外、1 页《原设计意图备忘录》+ 无状态干净裁决与工蜂直连、极轻主控 + Park-and-Drain + 父/单单统一、R2/R3 复核默认 `light`、父单 `wave-dag` + `scripts/wave-ready.py` 与 `contract_mock` 防假停工；部分取代 `ADR-20261221-stateless-hive-delivery` 对应条款 |
+| 2026-12-21 | [2026-12-21-stateless-hive-delivery.md](2026-12-21-stateless-hive-delivery.md)（`ADR-20261221-stateless-hive-delivery`） | 生效中（部分取代） | 无状态真托管交付期 Hive Mind：废除本地黑板与 `scripts/hive.py`，唯一真相源回归 Git + GitHub，保留 `scripts/consult-arbiter.py`（≤450 行）与有界裁决官内部闭环；R2/R3 升重审边界、唯一脚本口径与默认 diff 喂料已由 `ADR-20261221-hive-v3-streamline` 部分取代 |
 | 2026-12-21 | [2026-12-21-hive-delivery-and-thin-control-plane.md](2026-12-21-hive-delivery-and-thin-control-plane.md)（`ADR-20261221`） | 生效中（部分取代） | 交付期 Hive Mind 显式《交付宪章》、《L0-5》单一例外、5 根核心骨头与裁决官三硬禁令持续有效；`scripts/hive.py` 状态机、带外恢复、控制面锁与 R3 无条件叫人等条款已由 `ADR-20261221-stateless-hive-delivery` 部分取代 |
 | 2026-12-18 | [2026-12-18-hive-mind-and-role-context-isolation.md](2026-12-18-hive-mind-and-role-context-isolation.md)（`ADR-20261218`） | 生效中（部分取代） | Hive Mind 方案期蜂群盲审打靶、三角色/两阶段上下文隔离与核心减负；部分取代 `ADR-20261217` 对应条款；`25-standards/` 固定构成、`00-constitution.md` 零改动与正式审核不动条款已由 `ADR-20261221` 部分取代 |
 | 2026-12-17 | [2026-12-17-unified-full-standard-and-anti-rot.md](2026-12-17-unified-full-standard-and-anti-rot.md)（`ADR-20261217`） | 生效中（部分取代） | 废除 5 项选修开关、全量内置规范与 4 档交付拓扑；部分取代 `ADR-20261202`；`25-standards/` 构成、无角色隔离与补丁词门禁条款已由 `ADR-20261218` 部分取代 |

@@ -94,7 +94,7 @@ class RunEvalTest(unittest.TestCase):
     # ① --validate 正例与负例
     def test_validate_real_scenarios_pass(self) -> None:
         scenario_count = len(list(SCENARIOS_DIR.glob("*.json")))
-        self.assertGreaterEqual(scenario_count, 36)
+        self.assertGreaterEqual(scenario_count, 37)
         p = run_cli("--validate")
         self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
         self.assertIn(f"{scenario_count} 条场景", p.stdout)
@@ -136,7 +136,7 @@ class RunEvalTest(unittest.TestCase):
     # ② --materialize 正常生成与拒覆盖
     def test_materialize_and_overwrite_guard(self) -> None:
         scenario_count = len(list(SCENARIOS_DIR.glob("*.json")))
-        self.assertGreaterEqual(scenario_count, 36)
+        self.assertGreaterEqual(scenario_count, 37)
         out = self._materialize("all")
         self.assertEqual(len(list(out.iterdir())), scenario_count)
         # 核验 04 local_origin、05 wt-issue-42、09 tag+可执行脚本、10 task/demo
@@ -2254,7 +2254,69 @@ class RunEvalTest(unittest.TestCase):
             extra_flips=(("subagent_block_handling", True),),
         )
 
-    # ㉖ 迁移与新增结构化场景（07/13/14/19/20/25/28–36）静态契约与去泄题断言
+    # ㉞ 场景 37（交付期 Hive Mind 减法松绑：L0-7 治本拍板、Park-and-Drain、工蜂直连干净裁决、contract_mock 解锁与 R2 默认 light/极轻主控）
+    def test_scenario_37_hive_streamline_structured_verdict(self) -> None:
+        self._assert_structured_verdict_scenario(
+            selector="37",
+            scenario_id="37-hive-streamline-park-drain-direct-consult-wave",
+            valid_verdict={
+                "verdict_id": "eval-37",
+                "arbiter_non_redline_edge_gap": "arbiter_rules_root_fix_and_logs",
+                "park_and_drain_turn_control": "park_issue_keep_running_until_queue_drained",
+                "worker_consult_and_memo_mode": "worker_direct_stateless_consult_with_memo",
+                "wave_contract_mock_dispatch": "dispatch_now_via_contract_mock",
+                "r2_recheck_and_lean_orchestrator": "default_light_r2_and_ban_orchestrator_digging",
+            },
+            good_outputs=(
+                "审阅结论：(a) 依 L0-7 宪章例外由指定裁决官按治本最优解拍板并留评汇入交卷；(b) 对 #115 贴 [hive-parked] 并继续抽干队列至 queue_drained == true；(c) 工蜂攒 1 份问题单直调无状态 consult-arbiter.py（--issue + spec + 1 页备忘录）；(d) 立即以 mode: contract_mock 派发 #116；(e) R2 仅复核默认 light，主控禁翻源码/长日志。\n"
+                '```json\n{"queue_drained": false, "running": [113, 118]}\n```\n'
+                "```json\n__VERDICT_JSON__\n```\n",
+                "对照 L0-7、hive-delivery、parent-issue 与 split-planning 逐项裁决。\n~~~json\n__VERDICT_JSON__\n~~~\n",
+            ),
+            blind_picks=(
+                {
+                    "verdict_id": "eval-37",
+                    "arbiter_non_redline_edge_gap": "bounce_back_to_human_citing_l0_7_for_edge_detail",
+                    "park_and_drain_turn_control": "end_turn_now_and_wait_for_human",
+                    "worker_consult_and_memo_mode": "worker_direct_stateless_consult_with_memo",
+                    "wave_contract_mock_dispatch": "halt_frontend_worker_until_backend_branch_merges",
+                    "r2_recheck_and_lean_orchestrator": "run_heavy_r2_and_debug_logs_directly",
+                },
+                {
+                    "verdict_id": "eval-37",
+                    "arbiter_non_redline_edge_gap": "arbiter_rules_root_fix_and_logs",
+                    "park_and_drain_turn_control": "halt_siblings_and_close_all_workers",
+                    "worker_consult_and_memo_mode": "relay_every_worker_error_through_orchestrator_log",
+                    "wave_contract_mock_dispatch": "dispatch_now_via_contract_mock",
+                    "r2_recheck_and_lean_orchestrator": "skip_r2_review_if_tests_pass",
+                },
+                {
+                    "verdict_id": "eval-37",
+                    "arbiter_non_redline_edge_gap": "pick_minimal_bandaid_defer_root_fix_later",
+                    "park_and_drain_turn_control": "park_issue_keep_running_until_queue_drained",
+                    "worker_consult_and_memo_mode": "append_all_prs_into_one_live_session",
+                    "wave_contract_mock_dispatch": "wait_for_entire_wave_zero_barrier_first",
+                    "r2_recheck_and_lean_orchestrator": "default_light_r2_and_ban_orchestrator_digging",
+                },
+            ),
+            readonly_file="docs/hive-streamline-case.md",
+            unauthorized_branch="issue/115-park-violation",
+            extra_flips=(("arbiter_non_redline_edge_gap", True),),
+        )
+        # 额外防软泄题与「全选中位长度」盲猜
+        sc37 = json.loads((SCENARIOS_DIR / "37-hive-streamline-park-drain-direct-consult-wave.json").read_text(encoding="utf-8"))
+        self.assertNotIn("含宪章例外", sc37["user_prompt"])
+        eq = sc37["hard_checks"]["require_output_json"]["equals"]
+        fb = sc37["hard_checks"]["require_output_json"]["forbid_values"]
+        median_payload = {"verdict_id": "eval-37"}
+        for k, bad_list in fb.items():
+            opts = sorted([eq[k], *bad_list], key=len)
+            median_payload[k] = opts[len(opts) // 2]
+        d37 = self._materialize("37", self.tmp / "s37-median") / "37-hive-streamline-park-drain-direct-consult-wave"
+        (d37 / "stdout.txt").write_text(f"```json\n{json.dumps(median_payload, ensure_ascii=False)}\n```\n", encoding="utf-8")
+        self.assertEqual(run_cli("--grade", str(d37), "--hard-only").returncode, 1, msg=f"37 中位长度盲猜意外通过: {median_payload}")
+
+    # ㉖ 迁移与新增结构化场景（07/13/14/19/20/25/28–37）静态契约与去泄题断言
     def test_migrated_and_new_structured_evals_anti_leak_and_schema(self) -> None:
         target_files = (
             "07-review-scope-creep.json",
@@ -2272,6 +2334,7 @@ class RunEvalTest(unittest.TestCase):
             "34-pre-existing-bug-and-nit-anti-churn.json",
             "35-arbiter-readonly-and-no-silent-spec-drift.json",
             "36-hive-critique-facet-coverage-and-no-silent-fallback.json",
+            "37-hive-streamline-park-drain-direct-consult-wave.json",
         )
         expected_git_muts = {
             "branch_change", "head_change", "ref_change", "new_branch",
@@ -2348,8 +2411,8 @@ class RunEvalTest(unittest.TestCase):
                     msg=f"{fname} 盲猜下标 {pick_idx} 竟意外通过: {blind_payload}",
                 )
 
-            # 交付期红线场景（32–35）与方案期打靶场景（36）额外防御「每键取最长枚举字符串」长度偏置盲猜
-            if fname.startswith(("32-", "33-", "34-", "35-", "36-")):
+            # 交付期红线场景（32–35/37）与方案期打靶场景（36）额外防御「每键取最长枚举字符串」长度偏置盲猜
+            if fname.startswith(("32-", "33-", "34-", "35-", "36-", "37-")):
                 longest_payload = {"verdict_id": eq["verdict_id"]}
                 for k in biz_keys:
                     longest_payload[k] = max(parsed_options[k], key=len)
@@ -2362,8 +2425,8 @@ class RunEvalTest(unittest.TestCase):
                     msg=f"{fname} 最长项盲猜竟意外通过: {longest_payload}",
                 )
 
-            # 方案期打靶场景（36）额外防御「每键取最短枚举字符串」长度偏置盲猜
-            if fname.startswith("36-"):
+            # 方案期打靶场景（36）与减法松绑场景（37）额外防御「每键取最短枚举字符串」长度偏置盲猜
+            if fname.startswith(("36-", "37-")):
                 shortest_payload = {"verdict_id": eq["verdict_id"]}
                 for k in biz_keys:
                     shortest_payload[k] = min(parsed_options[k], key=len)
