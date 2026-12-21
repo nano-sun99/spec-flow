@@ -33,6 +33,7 @@
 | [2026-12-16 异步卡片回执混同取消与回合结束失卡](2026-12-16-async-card-receipt-and-fallback.md) | 面对异步发卡工具返回 `accepted`、回合结束弹窗消失，或核对硬闸卡片回执处理时 | 交互卡片、异步发卡、accepted、回执三态、待答、阻塞式、正文兜底、失卡 |
 | [2026-12-16 Wave 0 底座过度打包与机械脚手架混审致阻塞全组](2026-12-16-wave0-monolith-overload-and-scaffold-bloat.md) | Wave 0 底座跨越前后端等多正交域导致单 PR 过大，或中途追加全仓级机械脚手架纠结是否并入底座单时 | Wave 0、底座波、横向并行、W0-1、W0-2、精准前置、机械脚手架、独立 task PR、不强拆 |
 | [2026-12-16 读序条件死锁与 D1 不拆初判绕过 D2 体量复核及 Lane A 审核](2026-12-16-reading-order-deadlock-and-unreviewed-n1.md) | 开 spec 阶段把业务「一把做完」错译为单 PR、自认不拆跳过 `split-planning`，或 Lane A 遇写死不拆的大体量终稿却未核免拆举证时 | 读序死锁、开 spec 必读、D1 初态、D2 体量复核、N=1 免拆举证、已拍板不复审边界、单一正文减法 |
+| [2026-12-21 交付期 Hive Mind 缺乏宪章授权与极薄控制面引发绕钩、重画免审与算力放大](2026-12-21-hive-delivery-charter-and-control-plane.md) | 准备以 Hive Mind 推进多单交付、遇到 R3 后想重画免审、或非本 PR 存量缺陷与低危项拖入多轮返工时 | 交付宪章、L0-5、hive-delivery、控制面、绕钩、撤权锁、重画必重审、Pre-existing、上下文接力、算力放大 |
 
 ## 选材口径
 

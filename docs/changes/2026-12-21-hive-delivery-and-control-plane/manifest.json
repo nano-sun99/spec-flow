@@ -1,0 +1,154 @@
+{
+  "schema": 2,
+  "change": "2026-12-21-hive-delivery-and-control-plane",
+  "title": "交付期 Hive Mind 灵活调度规范、L0-5 宪章例外、D0/D4 单卡成章与 review-contract 防噪升级",
+  "base": "e5dc64ca80badc81fd74e5f9455d585a3b3232a1",
+  "head": "9040344a3be2282e439b5c47f52a00e8cf7645ce",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md"],
+  "approval": {
+    "user_quote": "签署《交付宪章》并立即并行开工 Wave 1（#248 // #249 按现行 L0-5 过 D4；合入 main 后自动以 scripts/hive.py 激活本宪章真自举流式跑完 #250 → #251）；R1/R2 审修与合入按 Hive Mind 授权代决（PR #254）",
+    "timestamp": "2026-12-21T06:00:00Z",
+    "scope": "#248 (W1-1)：交付期 Hive Mind 规范、L0-5 宪章例外、review-contract 防噪、案例 #28、门禁与双语同步（PR #254）",
+    "base": "e5dc64ca80badc81fd74e5f9455d585a3b3232a1",
+    "head": "9040344a3be2282e439b5c47f52a00e8cf7645ce",
+    "link": "https://github.com/nano-sun99/spec-flow/issues/247#issuecomment-7902998854"
+  },
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/00-constitution.md"
+      ],
+      "summary": "按用户 L0-8 终核方案 B 及 D3 改旧补「派工」2 字修订 L0-5 增显式《交付宪章》常规派工审合单一例外，L0-1 首位补互指并留变更记录（59/62 行、2,790/2,800 字、8 条不变）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "SKILL.md",
+        "references/20-decisions.md"
+      ],
+      "summary": "SKILL 交付路由挂接 hive-delivery 并恢复压缩后重读铁律；20-decisions 的 D0 与 D4 同步补《交付宪章》例外句（含免弹常规 ①a/①b/② 卡，反引号引用防断链与预算超限）并回填失效/边界词，守住必读核 < 14,000 字（实测 13,802）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "add",
+      "files": [
+        "references/25-standards/hive-delivery.md"
+      ],
+      "summary": "新增第 11 份领域硬规范 hive-delivery.md（4,477/5,000 字），确立单卡成章开启协议（含签署后自主选档返修并核验合入、免弹常规 D4 ①a/①b/② 卡及完整停报边界）、5 条灵活调度底线、R2 震荡阈值、自由指定裁决官 3 硬禁令与 scripts/hive.py 6 原语调用边界",
+      "disposition": "not-applicable",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/25-standards/review-contract.md"
+      ],
+      "summary": "净压重复括号说明并升级权威严重度/失效证据链闸、Pre-existing 老 Bug 独立三问分流、动态风险选档（宪章内免弹常规 ①a/①b/② 卡）与 R2 仅复核防越界、同一实现 R3 禁 R4 与重画新基线必重审分层，完整保留核心保护句与 Eval 07 锚句（4,246/5,000 字）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "references/25-standards/split-planning.md",
+        "references/25-standards/parent-issue.md"
+      ],
+      "summary": "split-planning 工蜂 Brief 禁加载列表补 hive-delivery（4,433/5,000 字）；parent-issue 块①增选填原设计会话血缘、§三.1 补 L0-5 宪章指针、§四另起短子项锁定共享 spec 归档晚于全部在途测试修复 PR 复测通过",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "10\\s*份|10\\s+(?:canonical\\s+)?domain\\s+standards",
+      "scope": ["SKILL.md", "references/", "docs/", "README.md", "README.zh-CN.md", "AGENTS.md"],
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-17-unified-full-standard-and-anti-rot.md",
+          "match": "「`25-standards/` 10 份构成（取代原 9 份）」",
+          "count": 1,
+          "reason": "ADR-20261217 顶部历史取代关系记录 ADR-20261218 当时由 9 份扩至 10 份的事实，保留不改写",
+          "reviewer": "review-agent",
+          "review_ref": "PR #246"
+        },
+        {
+          "file": "docs/decisions/2026-12-18-hive-mind-and-role-context-isolation.md",
+          "match": "由 9 份扩展为 10 份",
+          "count": 1,
+          "reason": "ADR-20261218 HM-2 历史原正文保留零改写，已在顶部加注由 ADR-20261221 部分取代互链",
+          "reviewer": "review-agent",
+          "review_ref": "PR #246"
+        },
+        {
+          "file": "docs/decisions/2026-12-18-hive-mind-and-role-context-isolation.md",
+          "match": "在 `25-standards/` 增至 10 份独立文件",
+          "count": 1,
+          "reason": "ADR-20261218 备选方案历史原正文保留零改写，已在顶部加注由 ADR-20261221 部分取代互链",
+          "reviewer": "review-agent",
+          "review_ref": "PR #246"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "固定 10 份具体构成",
+          "count": 1,
+          "reason": "ADR-20261221 取代关系说明被部分取代的 ADR-20261218 原条款名称",
+          "reviewer": "review-agent",
+          "review_ref": "PR #246"
+        }
+      ]
+    },
+    {
+      "query": "27\\s*(?:条|份)?(?:[^。\\n]{0,8})?案例|27[- ](?:[A-Za-z& ]{0,20})?cases?",
+      "scope": ["SKILL.md", "references/", "docs/", "README.md", "README.zh-CN.md", "AGENTS.md"]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "同触发异行为检查：L0-1/L0-5 宪章例外、20-decisions D0/D4、parent-issue §三.1 与 hive-delivery 单卡成章协议是否口径一致",
+      "conclusion": "changed",
+      "evidence": "00-constitution L0-1 补（L0-5 宪章例外除外）且 L0-5 改为常规派工审合单一例外；hive-delivery §一明示签署后自主选档、推进常规返修并核验合入且免弹常规 D4 ①a/①b/② 卡（仅红线/超预算/R3 撞停/L0-4 熔断/重画/承重缺口停报）；20-decisions D0/D4 与 review-contract :7,16,22 及 parent-issue §三.1 同步口径并保持 wave-dispatch 既有枚举"
+    },
+    {
+      "item": "旧 owner 仍现行检查：10 份领域规范与 27 条案例旧计数在活跃规则、AGENTS.md、references/README.md 与双语 README 是否清零",
+      "conclusion": "changed",
+      "evidence": "2 组 scans[] 覆盖 SKILL.md、references/、docs/、README*.md 与 AGENTS.md，仅 3 份 ADR 历史/取代说明存在 4 处白名单命中；活跃规则与双语 README 全部同步为 11 份领域硬规范与 28 条案例，test-check-docs.py:109 已改动态统计"
+    },
+    {
+      "item": "多 owner 冲突检查：交付期调度（hive-delivery）、正式审核（review-contract）、工蜂 Brief（split-planning）与父单治理（parent-issue）是否各守唯一正文",
+      "conclusion": "changed",
+      "evidence": "hive-delivery.md 为单卡成章、5 调度底线、R2 震荡阈值与 hive.py 调用边界唯一 owner；review-contract.md 为严重度/Pre-existing/动态选档/R2 防越界/重画必重审唯一 owner；他处仅留触发条件与指针"
+    },
+    {
+      "item": "验收、范围与默认边界一致性检查：L0 59/62 行与 2,790/2,800 字、必读核 < 14,000、非 L0 零黄灯、20 重点锚点与双语 README 14/14 同步",
+      "conclusion": "changed",
+      "evidence": "check-docs.sh 退出码 0 绿（00-constitution 59/62 行 2,790/2,800 字；必读核 13,802/16,500；review-contract 4,246、split-planning 4,433、hive-delivery 4,477、references/README 1,521）；test-check-docs.py、test-check-change.py（81/81）、run-eval.py --validate（31/31）全绿"
+    },
+    {
+      "item": "权限与载体错配检查：工蜂禁加载 hive-delivery.md、ADR-20261221 生效中与 ADR-20261218 顶部部分取代互链（不动 HM-1–HM-4 原正文）",
+      "conclusion": "changed",
+      "evidence": "split-planning Execution Worker Brief (:46,:54) 与 AGENTS.md 第 4 条均补禁加载 hive-delivery；ADR-20261221 切生效中、ADR-20261218 仅改顶部状态与取代关系互链并同步 docs/decisions/README.md；跨波对 scripts/hive.py 仅用反引号零相对断链"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "按 ADR-20261221（HD-1/HD-3/HD-4）与总纲 spec（HD-5/HD-7）执行规则层局部重构：经用户 L0-8 终核修订 L0-5 增显式《交付宪章》常规派工审合单一例外并补 L0-1 互指、新增第 11 份领域硬规范 hive-delivery.md、同步 D0/D4 与工蜂禁加载边界、压缩升级 review-contract.md 并更新双语 README 与门禁单测",
+    "old_behaviors": [
+      "L0-5 与 20-decisions D0/D4 仅支持单次逐单/逐 PR 人工确认，缺少显式签署《交付宪章》的常规派工审合单一例外与单卡成章开启协议",
+      "references/25-standards/ 仅 10 份规范，缺少交付期灵活调度、R2 震荡阈值、自由指定裁决官 3 硬禁令与极薄控制面调用边界规范",
+      "review-contract.md 未对齐失效证据链门槛、Pre-existing 老 Bug 独立三问分流、R2 仅复核防越界及同一实现禁 R4 与重画新基线必重审分层",
+      "Execution Worker Brief 与 AGENTS.md 未明列禁加载 hive-delivery.md，parent-issue.md 缺原设计会话血缘与共享 spec 归档晚于在途测试修复 PR 的时序锁",
+      "scripts/test-check-docs.py:109 硬编码 27 份案例索引齐全，且 specflow_meta.py 缺 hive-delivery 与 review-contract 新增守卫词"
+    ]
+  }
+}

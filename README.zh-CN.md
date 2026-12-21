@@ -7,9 +7,9 @@
 
 **给 AI 编码 agent 用的决策环境——不是流程编译器。** 先谈清目标、范围和验收，再按明确委托实现与交付；硬闸严格，闸内路径灵活。
 
-它没有运行时或服务，是 agent 读取的 Markdown 规则。开 spec 路径保留获批规格、执行 issue 与可追溯来源；直接干跳过方案期，但不免独立 worktree、验收与合并闸。代码地图默认停用，影响判断靠源码、真实 diff 与相关测试。
+规则树仍是纯 Markdown，供 agent 直接读取，并配一份可选的本地极薄确定性控制面脚本（`scripts/hive.py`），无后台守护进程或常驻服务。开 spec 路径保留获批规格、执行 issue 与可追溯来源；直接干跳过方案期，但不免独立 worktree、验收与合并闸。代码地图默认停用，影响判断靠源码、真实 diff 与相关测试。
 
-[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字）并设角色短路守卫，背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、`references/25-standards/` 下 10 份领域硬规范（单份 ≤ 5,000 字，含 `references/25-standards/hive-critique.md`）、4 份参考 Playbook（单份 ≤ 3,000 字）与 27 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+[`SKILL.md`](SKILL.md) 是唯一入口（正文 ≤ 2,600 字）并设角色短路守卫，背后是极简的必读内核（L0–L2，总上限 ≤ 16,500 字且 L0 严控）、`references/25-standards/` 下 11 份领域硬规范（单份 ≤ 5,000 字，含 `references/25-standards/hive-critique.md` 与 `references/25-standards/hive-delivery.md`）、4 份参考 Playbook（单份 ≤ 3,000 字）与 28 条案例库。[`scripts/check-docs.sh`](scripts/check-docs.sh) 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行长度上限、链接 / 锚点可达性与双语 README 同步。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 [English](README.md) · **中文**
 
@@ -46,8 +46,8 @@
 对外仍是**两段主线**（方案期与实施期），对内按**四层清晰组织**：
 
 - **每次必读内核与三角色上下文隔离**：L0 铁律（8 条）→ L1 阶段合同与记录（4 段完成条件、反熵增三问与竣工回写、连续 4 节 / 4 种载体）→ L2 决策目录（D0–D7 硬闸 + 交互卡片契约）。顶部短路守卫隔离 `Orchestrator`、只读 `Critic` 与 `Execution Worker` 上下文，施工工蜂 100% 不加载设计期元治理。
-- **领域硬规范（`references/25-standards/`）**：全量内置 10 份唯一正文规范（`spec-governance`、`hive-critique`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`，打靶规范见 [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md)），按客观事实与项目 `delivery` 拓扑触发。
-- **参考 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 4 份纯操作走法（`new-spec`、`direct`、`issue`、`worktree`）与 [`references/40-cases/`](references/40-cases/) 下 27 条案例。
+- **领域硬规范（`references/25-standards/`）**：全量内置 11 份唯一正文规范（`spec-governance`、`hive-critique`、`hive-delivery`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`，详见 [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md) 与 [`references/25-standards/hive-delivery.md`](references/25-standards/hive-delivery.md)），按客观事实与项目 `delivery` 拓扑触发。
+- **参考 Playbook 与案例**：[`references/30-playbooks/`](references/30-playbooks/) 下 4 份纯操作走法（`new-spec`、`direct`、`issue`、`worktree`）与 [`references/40-cases/`](references/40-cases/) 下 28 条案例。
 
 完整文件地图见 [`references/README.md`](references/README.md)。
 
@@ -75,7 +75,7 @@ D2 确认前，作者可按 [`references/25-standards/hive-critique.md`](referen
 <!-- s:limits -->
 ## 它不做什么
 
-- 不调度 agent、不自动续跑，也不提供平台级权限隔离。
+- 不运行后台调度守护进程、不自动续跑，也不提供平台级权限隔离（交付期 Hive Mind 仅在用户显式签署宪章后搭配可选本地极薄脚本 `scripts/hive.py` 使用）。
 - 不保证永不出错；完成意味着约定交付存在、必要检查通过、无已知阻断且证据可核。
 - 不把实现合并、标签或 tag 等同于线上部署验证成功。
 - 不静默安装外部技能、建长期分支、造 CI/Hook 或发布平台；issue/PR 流程假定 GitHub。
@@ -115,9 +115,9 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `references/10-stages.md` | L1：4 段阶段合同、核心术语与工作区/交付前置 |
 | `references/15-records.md` | L1：连续 4 节 / 4 种载体、D0–D7 留痕、PR 双向挂载、替换载体处置与关单/观察式例外 |
 | `references/20-decisions.md` | L2：D0–D7 硬闸（含 Wave 多选派工）、交互卡片契约与标签确认 |
-| `references/25-standards/` | 10 份领域硬规范唯一正文（`spec-governance`、`hive-critique`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
+| `references/25-standards/` | 11 份领域硬规范唯一正文（`spec-governance`、`hive-critique`、`hive-delivery`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
 | `references/30-playbooks/` | 4 份纯参考操作走法（`new-spec`、`direct`、`issue`、`worktree`） |
-| `references/40-cases/` | L4：27 条事故与演练案例（叙述 + 提议，不是授权） |
+| `references/40-cases/` | L4：28 条事故与演练案例（叙述 + 提议，不是授权） |
 | `references/50-adapters/` | 自足的只指向式项目接入契约、单块 9 行档案模板与 `adopt.py` 用法 |
 | `evals/` | 行为级 Eval 回归套件（`evals/README.md`、自足 JSON `scenarios/` 与脱敏 `baselines/`） |
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |
@@ -126,6 +126,7 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `scripts/check-docs.sh` | 转发 `scripts/check_docs.py` 守卫分层预算、90%/欠账/滞留预警、链接锚点与双语同步 |
 | `scripts/check-change.py` | 跨项目 v2 薄声明 + 自动扫 diff 替换式变更校验器（`schema: 2`、`--root`、`--draft`、manifest-only 尾钉扎） |
 | `scripts/run-eval.py` | CLI 无关行为级 Eval Runner（`--validate`、`--materialize`、`--run`、`--grade`、`--baseline`） |
+| `scripts/hive.py` | 可选本地零依赖极薄控制面脚本（6 条原子原语、无守护进程、宪章租约与停机锁） |
 
 README 是介绍，实际执行请从 `SKILL.md` 进入各唯一正文 owner。
 

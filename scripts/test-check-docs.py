@@ -106,7 +106,11 @@ class CheckDocsTest(unittest.TestCase):
         nav_count = len([p for p in specflow_meta.discover_active_rule_files(REPO_ROOT) if p != "SKILL.md"]) + (
             1 if (REPO_ROOT / "references/40-cases/INDEX.md").is_file() else 0
         )
-        self.assertIn(f"核心 owner 章节、{nav_count} 份导航与 27 份案例索引齐全", p_sh.stdout)
+        case_count = len([
+            p for p in (REPO_ROOT / "references/40-cases").glob("*.md")
+            if p.is_file() and p.name != "INDEX.md"
+        ])
+        self.assertIn(f"核心 owner 章节、{nav_count} 份导航与 {case_count} 份案例索引齐全", p_sh.stdout)
 
         p_py = subprocess.run(
             [sys.executable, str(SCRIPTS_DIR / "check_docs.py")],
@@ -436,6 +440,58 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(p5h.returncode, 1, msg=p5h.stdout)
         for tok in ("获批依据", "预期交付", "四种载体", "双向挂载", "替换式变更载体处置表", "观察式例外"):
             self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5h.stdout)
+
+        # 5i. 删 hive-delivery 全部 4 项与 review-contract 新增 2 项守卫词必报红
+        c5i = self._make_copy("cd_hive_delivery_missing")
+        p_hd_i = c5i / "references/25-standards/hive-delivery.md"
+        p_hd_i.write_text(
+            p_hd_i.read_text(encoding="utf-8")
+            .replace("交付宪章", "交付约定")
+            .replace("上下文工程师", "调度助手")
+            .replace("重画", "重写")
+            .replace("hive.py", "ctrl.py"),
+            encoding="utf-8",
+        )
+        p_rc_i = c5i / "references/25-standards/review-contract.md"
+        p_rc_i.write_text(
+            p_rc_i.read_text(encoding="utf-8")
+            .replace("Pre-existing", "存量老问题")
+            .replace("重画", "重写"),
+            encoding="utf-8",
+        )
+        p5i = self._run_docs(c5i)
+        self.assertEqual(p5i.returncode, 1, msg=p5i.stdout)
+        for tok in ("交付宪章", "上下文工程师", "重画", "hive.py"):
+            self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5i.stdout)
+        for tok in ("Pre-existing", "重画"):
+            self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5i.stdout)
+
+        # 5j. 把 hive-delivery 与 review-contract 新增守卫词移入 HTML 注释或围栏代码块同样必报红
+        c5j = self._make_copy("cd_hive_delivery_masked")
+        p_hd_j = c5j / "references/25-standards/hive-delivery.md"
+        p_hd_j.write_text(
+            p_hd_j.read_text(encoding="utf-8")
+            .replace("交付宪章", "交付约定")
+            .replace("上下文工程师", "调度助手")
+            .replace("重画", "重写")
+            .replace("hive.py", "ctrl.py")
+            + "\n<!-- 交付宪章 上下文工程师 -->\n```text\n重画 hive.py\n```\n",
+            encoding="utf-8",
+        )
+        p_rc_j = c5j / "references/25-standards/review-contract.md"
+        p_rc_j.write_text(
+            p_rc_j.read_text(encoding="utf-8")
+            .replace("Pre-existing", "存量老问题")
+            .replace("重画", "重写")
+            + "\n<!-- Pre-existing -->\n```text\n重画\n```\n",
+            encoding="utf-8",
+        )
+        p5j = self._run_docs(c5j)
+        self.assertEqual(p5j.returncode, 1, msg=p5j.stdout)
+        for tok in ("交付宪章", "上下文工程师", "重画", "hive.py"):
+            self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5j.stdout)
+        for tok in ("Pre-existing", "重画"):
+            self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5j.stdout)
 
         # 6. 90% 预算黄灯预警：正例（Playbook ~93% + SKILL 54/60 行 + 百分比不进位到 100%）与全仓 <90% 信息行
         c6 = self._make_copy("cd_warn90")

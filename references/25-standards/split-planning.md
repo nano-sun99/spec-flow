@@ -9,8 +9,8 @@
 - **D2 终稿前自动复核与 `N=1` 免拆举证（D2 阻断）**：无论 D1 初态为何，只要终稿命中任一客观信号（跨前后端/跨服务、≥2 个独立页面或正交无重叠模块、或盘点表自然分块）：
   - **可并行大体量** → 同 PR 补齐冻结共享契约与并行切分表，经 D2 同审确认（免重走 D1）并于 D3 后一步建父子单；`单单分多 PR 受单锁约束 ≠ 可并行`，同批发布不挡并行开发。
   - **确维持 `N=1` 不拆** → 须在 spec 写明具体**免拆举证**（为何改动极薄或强耦合不可靠冻结契约/夹具解耦，**禁以「D1 已拍板不拆」或「同批交付」敷衍**）；缺有效举证即属 D2 阻断，由 Lane A 拦下。
-- **默认形态与 D3 后兜底**：默认**单 spec 拆多单**（子单正文锚定总纲节号、盘点行与真实写入路径），仅分期独立审合/发布或总纲过载时拆子 spec。
-  - D3 后未开工补拆走轻量补契约 PR（追契约与切分表、不动冻结正文，过 D3「改旧」并刷父子单 SHA，见 [15-records](../15-records.md) §三.2），建父子单注明替代后经用户确认关闭原单（属未开工替代关闭，禁触发 spec 提前归档）。
+- **默认形态与 D3 后兜底**：默认**单 spec 拆多单**（子单锚定总纲节号、盘点行与写入路径），仅分期审合/发布或总纲过载时拆子 spec。
+  - D3 后未开工补拆走轻量补契约 PR（过 D3 改旧刷 SHA，见 [15-records](../15-records.md) §三.2），建父子单后确认关闭原单（禁提前归档）。
 - **D3 改旧全组同步清点**：实施中途 D3 改旧动业务口径、盘点表或切分表，须**同轮逐单更新全部受影响 open 子单**（标题/范围/写入路径/验收/获批 SHA）与父单，并重跑 §二–§三 四项阻断核对，禁留旧口径子单开工。
 
 ## 二、单归属唯一、同波次写入面互斥与大项拆解（规范性）
@@ -43,7 +43,7 @@
 ### Execution Worker Brief（`N=1` 与 `N≥2` 通用）
 
 覆盖全部已委托子单（[parent-issue](parent-issue.md) 与 [issue](../30-playbooks/issue.md) 仅留指针）；指令正文 `≤ 500` 字，含 5 要素（路径与契约按引用挂载）：
-1. **单号、锁与短路**：锁定 `issue/<N>` worktree 与远端基线；停在 `SKILL.md` 守卫，**100% 禁加载** `spec-governance`/`change-protocol`/`hive-critique`/全量 L1–L2。
+1. **单号、锁与短路**：锁定 `issue/<N>` worktree 与远端基线；停在 `SKILL.md` 守卫，**100% 禁加载** `spec-governance`/`change-protocol`/`hive-critique`/`hive-delivery`/全量 L1–L2。
 2. **独占路径与契约**：引盘点表独占路径与 Wave 0/spec 冻结接口（改规则单仅传目标路径）。
 3. **自足验收**：列明单内可独立证真命令/测试/截图。
 4. **内嵌 L0 与单写者·熔断**：守 `L0-1/3/4/6/7`（按需查 `00-constitution`）；**禁写父单、子单交接区或他单**；缺冻结底座立即停报。
@@ -51,7 +51,7 @@
 
 ```text
 你是单单 Execution Worker（#N，worktree：{wt_path}，分支：issue/{N}，基线：{base_sha}）。
-守卫：停在 SKILL.md 顶部守卫，禁加载 spec-governance / change-protocol / hive-critique 与全量 L1/L2。
+守卫：停在 SKILL.md 顶部守卫，禁加载 spec-governance / change-protocol / hive-critique / hive-delivery 与全量 L1/L2。
 写入与契约：仅改 {write_paths}；冻结契约 {contract_refs}（缺底座件立即停报熔断）。
 底线（可按需查 00-constitution）：守 L0-1/3/4/6/7；禁写父单或子单交接区（单写者归 Orchestrator）。
 自足验收：{verify_cmds}。出口：贴证提交并建 PR（写「关联 issue：#N」，禁自动关单词），停等统筹者挂载与 D4。
