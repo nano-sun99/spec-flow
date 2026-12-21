@@ -58,15 +58,15 @@ Per-issue implementation stays strict (isolated worktree, bidirectional PR links
 **Never-delegated redlines**: `D6` production release, `D7` rollback, `force push`, direct pushes to protected branches, destructive migrations, permission downgrades, unapproved dependencies, editing frozen specs, and operating outside declared repos. Revocation, API/model crashes (`L0-4`), arbiter repo mutations, or budget breaches trigger a **fail-closed halt lock** that survives `/compact` — no silent retry or reset, unlocked only by human out-of-band proof.
 
 <!-- s:control-plane -->
-## Thin Control Plane & Four Permanent Carriers
+## Thin Control Plane & Four State Carriers
 
 State lives in the repository and GitHub rather than chat memory, with zero background daemon required.
 
-Four permanent carriers ([`references/15-records.md`](references/15-records.md)) keep long runs legible across sessions:
+Four cross-session state carriers (see [`references/10-stages.md`](references/10-stages.md) §三 and [`references/15-records.md`](references/15-records.md); the latter's four record carriers cover living docs, specs, ADRs, and issues/PRs) keep long runs legible across sessions:
 
 - **Git worktree lock** — atomic claim via `issue/<N>` worktree creation (`task/<slug>` for direct changes, `design/` for drafts).
 - **Issue handoff & single-writer parent blackboard** — current stage, all merged PR sources, and bidirectional links (`关联 issue：#N`, no auto-close keywords).
-- **Frozen approved spec** — locked on merge; scope changes open a new spec via D3; archived upon close-out.
+- **Frozen approved spec** — locked on merge; new specs go through D1–D3, while amending a merged spec goes through D3; archived upon close-out.
 - **Append-only D0–D7 approval logs** — GitHub issue/PR comments remain 100% the permanent source of truth.
 
 For opted-in Hive Mind delivery, the optional zero-dependency Python script [`scripts/hive.py`](scripts/hive.py) maintains a cross-worktree runtime blackboard under `--git-common-dir/spec-flow/hive-<parent>/` (protected by `flock` + atomic replace, cleaned on parent close) with **six atomic primitives**:
@@ -76,7 +76,7 @@ For opted-in Hive Mind delivery, the optional zero-dependency Python script [`sc
 | `charter` | Initialize, inspect, revoke, halt, resume (out-of-band proof required), or clear charter leases without overwrite-washing |
 | `task` | Single write entry for task hot state, `scope_issues` checks, and `mark-rewrite` (advances `rewrite_epoch`, blocks old SHAs, enforces re-review) |
 | `record-review` | Validate structured review JSON, recompute counts from `findings[]`, bucket by `(head_sha, rewrite_epoch, round)` and lane, warn on R2 rework oscillation |
-| `consult` | Read-only `Arbiter` invocation (`agy` / `claude` / `codex`) with optional original-design session resume, pre/post `git status` + `HEAD` write guard, and verbatim PR/issue posting |
+| `consult` | Read-only `Arbiter` invocation (`agy` / `claude` / `codex`) with optional original-design session resume, pre/post `git status` + `HEAD` write guard, and verbatim PR comment posting |
 | `merge` | Single compliant merge path: verifies lease, branch, lane-complete SHA, `!rewrite_pending_review`, 0 blocking/high, bidirectional links, clean worktree, and no `> 1 MB` undeclared binaries before `gh pr merge --match-head-commit` |
 | `report` | Generate post-run diagnostics and clean context-relay packets from `events.jsonl` and `tasks/*.json` |
 
@@ -91,7 +91,7 @@ Review depth (`none` / `light` / `heavy` / `heavy+mutation`) is chosen per deliv
 
 - **Evidence-gated severity** — `Blocking` and `High` findings require a reproducible failure chain (`input → file:line → failure`), or downgrade to `Low`. `Low` (Nit) and linter items never block merge or trigger churn; `Medium` is opportunistic in R1 and non-blocking from R2 onward.
 - **`Pre-existing` triage** — legacy defects not introduced by the PR are labeled separately instead of hijacking it (fix only if blocking/amplified or escalate P0 separately; otherwise leave a note and pass).
-- **R1–R3 cap + rewrite re-review** — R2 stays review-only (no full historical doc re-audits or ad-hoc mutation suites), with an oscillation warning when rework introduces new high/blocking bugs. Choosing a **rewrite** opens a new epoch that **must pass ≥ 1 independent review** before merge — never waiving review via “no R4.”
+- **R1–R3 cap + rewrite re-review** — R2 stays review-only by default (no full historical doc re-audits or ad-hoc mutation testing; mutation runs only in `heavy+mutation`), with an oscillation warning when rework introduces `≥ 2` new non-pre-existing high/blocking bugs at `round >= 2`. Choosing a **rewrite** opens a new epoch that **must pass ≥ 1 independent review** before merge — never waiving review via “no R4.”
 - **Read-only `Arbiter`** — freely chosen by the user with optional design-session lineage; physically verified against repo writes via pre/post snapshots; forbidden from waiving review or silently altering frozen specs; full verbatim output (including redline blocks) is posted back.
 
 <!-- s:gates -->
@@ -111,7 +111,7 @@ Every rule traces back to a real failure recorded in [`references/40-cases/`](re
 - **Criterion drift** — an IDC rule widened to CIDR ∪ ASN while implementation and parent docs drifted → single-owner replacement protocol and `scripts/check-change.py`.
 - **Claim race** — two agents treated an `open` issue as unclaimed → atomic claim via Git creating the isolated `issue/<N>` worktree.
 - **Review scope explosion** — six review rounds adding conflicting rules → cause classification, “can we cut instead?”, and a strict `R1–R3` cap.
-- **Merged-spec edits** — 17 commits rewriting a merged spec body → merged specs freeze; scope changes open a new spec via D3.
+- **Merged-spec edits** — 17 commits rewriting a merged spec body → merged specs freeze; new specs go through D1–D3, and amending a merged spec requires D3.
 - **Unreviewed rewrite & hook bypass** — waiving review under “no R4” and bypassing stateless hooks after compaction → `L0-5` explicit charter, `rewrite_pending_review` lock, and fail-closed `hive.py merge`.
 - **Patch-treadmill bloat** — rules rebounding whenever incidents stacked up → three-question anti-bloat gate: isolate context first → push to deterministic script/hook second → edit rule text last (merge or delete one before adding).
 
@@ -132,7 +132,7 @@ Clone directly into your client's skill path (or clone once and symlink — no e
 git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 ```
 
-**Adopt into a project** by saying *“apply spec-flow to this project”* (or *“update this project's spec-flow integration”* to fold legacy sections). The central portable `scripts/adopt.py` writes only a single 9-line pointer block to `AGENTS.md` (`CLAUDE.md` imports `@AGENTS.md`) and creates topology-matched GitHub labels — never copying rule text or scripts into downstream repos. See [`references/50-adapters/README.md`](references/50-adapters/README.md).
+**Adopt into a project** by saying *“apply spec-flow to this project”* (or *“update this project's spec-flow integration”* to fold legacy sections). The central portable `scripts/adopt.py` writes only a single 9-line pointer block to `AGENTS.md` (`CLAUDE.md` imports `@AGENTS.md`), initializes `docs/decisions/README.md` by default (unless `--no-init-adr`), and creates topology-matched GitHub labels — never copying rule text or scripts into downstream repos. See [`references/50-adapters/README.md`](references/50-adapters/README.md).
 
 | What you say | What happens |
 |---|---|
@@ -161,7 +161,7 @@ Specifications, ADRs, change manifests, cases, evals, and verification scripts a
 | `references/README.md` | Four-layer architecture, role boundaries, and reading-order map |
 | `references/00-constitution.md` | L0: 8 iron rules (`L0-1`–`L0-8`, user-only edits via `L0-8`) |
 | `references/10-stages.md` | L1: 4 stage contracts, core glossary, and workspace/delivery preconditions |
-| `references/15-records.md` | L1: 4 permanent carriers, contiguous 4-section records, D0–D7 logs, bidirectional PR sync, and close-out |
+| `references/15-records.md` | L1: 4 record carriers (living docs/specs/ADRs/issues-PRs), contiguous 4-section records, D0–D7 logs, bidirectional PR sync, and close-out |
 | `references/20-decisions.md` | L2: D0–D7 hard gates (incl. Wave dispatch & charter exception), interaction cards, and label confirmations |
 | `references/25-standards/` | 11 built-in domain standards (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
 | `references/30-playbooks/` | 4 non-binding reference playbooks (`new-spec`, `direct`, `issue`, `worktree`) |

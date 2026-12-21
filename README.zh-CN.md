@@ -58,15 +58,15 @@
 **永不代理红线**：`D6` 生产发布、`D7` 回滚、`force push`、保护分支直推、删库 / 不可逆迁移、权限降级、未批依赖、改冻结 spec 正文、越界他仓。撤权、接口或模型崩溃（`L0-4`）、裁决官改仓、超预算均落**抗 `/compact` 停机锁**，禁自动重试或静默续跑，仅凭人类带外证明解锁。
 
 <!-- s:control-plane -->
-## 极薄控制面与四种永久载体
+## 极薄控制面与四类状态载体
 
 状态留在仓库与 GitHub，而不是聊天记忆里；不需要任何后台常驻服务。
 
-四种永久载体（[`references/15-records.md`](references/15-records.md)）让长活跨会话依然清晰可核：
+四类跨会话状态载体（见 [`references/10-stages.md`](references/10-stages.md) §三与 [`references/15-records.md`](references/15-records.md)；后者「四种载体」表涵盖现状文档、spec、ADR 与 issue/PR）让长活跨会话依然清晰可核：
 
 - **Git worktree 原子锁** — 建出 `issue/<N>` worktree 即真实认领锁（直接干用 `task/<slug>`，设计草稿用 `design/`）。
 - **Issue 交接区与单写者父单黑板** — 记录当前阶段、全部合入 PR 来源与双向挂载（`关联 issue：#N`，禁自动关单词）。
-- **冻结规格** — 合并即冻结；范围变化走 D3 新开 spec；关单收尾归档。
+- **冻结规格** — 合并即冻结；新开 spec 经 D1–D3，改旧已合并 spec 须走 D3；关单收尾归档。
 - **只追加 D0–D7 拍板记录** — GitHub Issue / PR 评论始终是 100% 唯一永久真相源。
 
 开启交付期 Hive Mind 时，可选的零依赖 Python 脚本 [`scripts/hive.py`](scripts/hive.py) 在 `--git-common-dir/spec-flow/hive-<parent>/` 维护跨 worktree 运行态黑板（`flock` 排他锁 + 原子替换，关父单即清），提供 **6 条确定性原子原语**：
@@ -91,7 +91,7 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 
 - **失效证据闸** — `阻断 / 高` 必须给出可复现失效链（`输入 → file:line → 必然失效`），否则降为 `低`；`低`（Nit）与 Linter 项永不挡合、不返工；`中` 限 R1 顺手修，R2 起只记不拦。
 - **`Pre-existing` 独立分流** — 非本 PR 引入的存量老 Bug 单独标注，严禁绑架当前 PR（挡本单 / 被放大才修，P0 炸弹另开高优单，其余仅留评放行）。
-- **R1–R3 上限与重画必重审** — R2 仅复核（禁重跑全量历史文档核对或新建变异框架），返修自炸新高危自动触发震荡预警；一旦选择**重画 / 重写**即开新 epoch，**必须至少独立重审 1 轮**才可合入，严禁借「禁派第 4 轮」免审。
+- **R1–R3 上限与重画必重审** — R2 默认仅复核（禁重跑全量历史文档核对或临时变异测试；变异测试仅归 `重审+变异`），`round >= 2` 且返修引入非存量高/阻断 `≥ 2` 条时自动触发震荡预警；一旦选择**重画 / 重写**即开新 epoch，**必须至少独立重审 1 轮**才可合入，严禁借「禁派第 4 轮」免审。
 - **只读裁决官** — 用户自由指定并可绑定原设计会话血缘；前后快照物理防写；禁免审、禁评论区静默改冻结规格；全原文（含红线拦截标记）必须回评。
 
 <!-- s:gates -->
@@ -111,7 +111,7 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 - **判据漂移** — IDC 判据扩成 CIDR ∪ ASN，实现与父文档却滞留旧口径 → 单一 owner 替换式变更与 `scripts/check-change.py`。
 - **并发认领** — 两个 agent 都把 `open` issue 当无人认领 → Git 建出独立 `issue/<N>` worktree 作为原子认领锁。
 - **审核范围扩散** — 连续六轮审核不断叠规则导致互殴 → 成因分类、「能不能砍路径？」与 `R1–R3` 硬上限。
-- **反复改已合并 spec** — 17 个提交重写已合并规格正文 → 合并即冻结，范围变化走 D3 新开 spec。
+- **反复改已合并 spec** — 17 个提交重写已合并规格正文 → 合并即冻结，新开 spec 经 D1–D3，改旧已合并 spec 须走 D3。
 - **重画免审与绕钩失控** — 借「禁 R4」豁免重审、压缩后绕过无状态钩子 → `L0-5` 显式宪章、`rewrite_pending_review` 锁与 fail-closed `hive.py merge`。
 - **补丁跑步机反弹** — 每出一次事就向必读核叠微条款 → 防膨胀三问：先角色隔离 → 次下沉脚本 / Hook → 最后才动规则正文（加一先合并或删一）。
 
@@ -132,7 +132,7 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 ```
 
-**接入项目**：说「把 spec-flow 应用到本项目」（旧接入迁移说「更新本项目的 spec-flow 接入」）。中央便携工具 `scripts/adopt.py` 仅向 `AGENTS.md` 写入单块 9 行只指向式档案（`CLAUDE.md` 导入 `@AGENTS.md`）并按拓扑建标，绝不向目标仓复制规则正文或脚本。详见 [`references/50-adapters/README.md`](references/50-adapters/README.md)。
+**接入项目**：说「把 spec-flow 应用到本项目」（旧接入迁移说「更新本项目的 spec-flow 接入」）。中央便携工具 `scripts/adopt.py` 仅向 `AGENTS.md` 写入单块 9 行只指向式档案（`CLAUDE.md` 导入 `@AGENTS.md`），默认附建 `docs/decisions/README.md`（除非 `--no-init-adr`）并按拓扑建标，绝不向目标仓复制规则正文或脚本。详见 [`references/50-adapters/README.md`](references/50-adapters/README.md)。
 
 | 你怎么说 | 会发生什么 |
 |---|---|
@@ -161,7 +161,7 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `references/README.md` | 四层结构、角色边界与阅读顺序地图 |
 | `references/00-constitution.md` | L0：8 条铁律（`L0-1`–`L0-8`，仅用户按 `L0-8` 修改） |
 | `references/10-stages.md` | L1：4 段阶段合同、核心术语与工作区/交付前置 |
-| `references/15-records.md` | L1：4 种永久载体、连续 4 节记录、D0–D7 留痕、PR 双向挂载与关单收尾 |
+| `references/15-records.md` | L1：四种载体（现状文档/spec/ADR/issue-PR）、连续 4 节记录、D0–D7 留痕、PR 双向挂载与关单收尾 |
 | `references/20-decisions.md` | L2：D0–D7 硬闸（含 Wave 派工与宪章例外）、交互卡片契约与标签确认 |
 | `references/25-standards/` | 11 份内置领域硬规范唯一正文（`spec-governance`、`hive-critique`、`hive-delivery`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
 | `references/30-playbooks/` | 4 份纯参考操作走法（`new-spec`、`direct`、`issue`、`worktree`） |
