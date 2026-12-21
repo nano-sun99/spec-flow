@@ -7,9 +7,9 @@
 
 **A decision environment for AI coding agents — not a process compiler.** Agree on goals, scope and acceptance, then implement and deliver under explicit delegation. Hard gates stay strict; paths inside them stay flexible.
 
-There is no runtime or service: these are Markdown rules an agent reads. Spec-driven work preserves an approved specification, an execution issue and traceable sources. Direct implementation skips the spec phase without skipping delivery or merge gates. Code mapping stays off by default; source code, real diffs and relevant tests establish impact.
+The rule tree remains pure Markdown an agent reads, paired with an optional local thin deterministic control-plane script (`scripts/hive.py`) with no background daemon or service. Spec-driven work preserves an approved specification, an execution issue and traceable sources. Direct implementation skips the spec phase without skipping delivery or merge gates. Code mapping stays off by default; source code, real diffs and relevant tests establish impact.
 
-[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars) with role short-circuit guards, backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), 10 domain standards under `references/25-standards/` (≤ 5,000 chars each, including `references/25-standards/hive-critique.md`), 4 playbooks (≤ 3,000 chars each) and a 27-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
+[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars) with role short-circuit guards, backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), 11 domain standards under `references/25-standards/` (≤ 5,000 chars each, including `references/25-standards/hive-critique.md` and `references/25-standards/hive-delivery.md`), 4 playbooks (≤ 3,000 chars each) and a 28-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
 
 **English** · [中文](README.zh-CN.md)
 
@@ -46,8 +46,8 @@ Real incidents are preserved in [`references/40-cases/`](references/40-cases/) (
 Externally still **two phases** (Design & Implementation); internally structured in **four clean layers**:
 
 - **Always-read core & 3-role context isolation**: L0 Constitution (8 iron rules) → L1 Stage Contracts & Records (4 stages, anti-entropy 3 questions & as-built sync, contiguous 4-section / 4-carrier records) → L2 Decision Catalog (D0–D7 hard gates + interaction card contract). Top-of-entry short-circuit guards separate `Orchestrator`, read-only `Critic`, and `Execution Worker` contexts so workers never load design-phase meta-governance.
-- **Domain standards (`references/25-standards/`)**: 10 domain standards built in for all projects (`spec-governance`, `hive-critique`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol` — see [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md)), activated by objective facts and project `delivery` topology.
-- **Reference playbooks & cases**: 4 example playbooks under [`references/30-playbooks/`](references/30-playbooks/) (`new-spec`, `direct`, `issue`, `worktree`) and 27 cases under [`references/40-cases/`](references/40-cases/).
+- **Domain standards (`references/25-standards/`)**: 11 domain standards built in for all projects (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol` — see [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md) and [`references/25-standards/hive-delivery.md`](references/25-standards/hive-delivery.md)), activated by objective facts and project `delivery` topology.
+- **Reference playbooks & cases**: 4 example playbooks under [`references/30-playbooks/`](references/30-playbooks/) (`new-spec`, `direct`, `issue`, `worktree`) and 28 cases under [`references/40-cases/`](references/40-cases/).
 
 See [`references/README.md`](references/README.md) for the full file map.
 
@@ -75,7 +75,7 @@ Four carriers keep state out of chat memory: Git holds the claim lock (`issue/<N
 <!-- s:limits -->
 ## What it doesn't do
 
-- It does not schedule agents, auto-resume sessions or provide platform permission isolation.
+- It does not run a background scheduling daemon, auto-resume sessions or provide platform permission isolation (delivery-phase Hive Mind uses the optional local thin script `scripts/hive.py` only under an explicit user-signed charter).
 - It does not promise zero future bugs; “done” means agreed deliverables exist, required checks pass, no known blockers remain and evidence is verifiable.
 - It does not equate a merged PR, label or tag with verified production deployment.
 - It does not silently install external skills, create long-lived branches, CI/hooks or release platforms; issue/PR workflows assume GitHub.
@@ -115,9 +115,9 @@ Specifications, change manifests, behavioral evals, cases and verification scrip
 | `references/10-stages.md` | L1: 4 stage contracts, core glossary and workspace/delivery preconditions |
 | `references/15-records.md` | L1: contiguous 4-section / 4-carrier records, D0–D7 logs, bidirectional PR sync, replacement table and close-out/exceptions |
 | `references/20-decisions.md` | L2: D0–D7 hard gates (with Wave multi-select dispatch), interaction card contract and label confirmations |
-| `references/25-standards/` | 10 domain standards (`spec-governance`, `hive-critique`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
+| `references/25-standards/` | 11 domain standards (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
 | `references/30-playbooks/` | 4 example reference playbooks (`new-spec`, `direct`, `issue`, `worktree`) |
-| `references/40-cases/` | L4: 27 incident & drill cases (narrative + proposals, not authority) |
+| `references/40-cases/` | L4: 28 incident & drill cases (narrative + proposals, not authority) |
 | `references/50-adapters/` | Self-contained pointer-only adoption contract, 9-line profile template & `adopt.py` usage |
 | `evals/` | Behavioral Eval regression suite (`evals/README.md`, self-contained JSON `scenarios/`, sanitized `baselines/`) |
 | `docs/archive/v1/` | Archived v1 documents & frozen `rationale.md` (historical reference only) |
@@ -126,6 +126,7 @@ Specifications, change manifests, behavioral evals, cases and verification scrip
 | `scripts/check-docs.sh` | Wrapper for `scripts/check_docs.py` guarding budgets, 90%/gap/backlog alerts, links/anchors and bilingual sync |
 | `scripts/check-change.py` | Portable v2 thin-manifest + auto-diff validator (`schema: 2`, `--root`, `--draft`, manifest-only pinning) |
 | `scripts/run-eval.py` | CLI-agnostic behavioral Eval runner (`--validate`, `--materialize`, `--run`, `--grade`, `--baseline`) |
+| `scripts/hive.py` | Optional local zero-dependency thin control-plane script (6 atomic primitives, no daemon, charter lease & lock) |
 
 The README introduces the system; follow `SKILL.md` to each sole canonical owner.
 

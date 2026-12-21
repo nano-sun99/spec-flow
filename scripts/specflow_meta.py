@@ -184,9 +184,10 @@ OWNER_CHECKS: dict[str, list[str]] = {
     ],
     "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约", "阻塞式", "Wave"],
     "references/25-standards/hive-critique.md": ["三拍节奏", "Critic Brief", "暂不做", "不冒充"],
+    "references/25-standards/hive-delivery.md": ["交付宪章", "上下文工程师", "重画", "hive.py"],
     "references/25-standards/parent-issue.md": ["单写者", "Wave"],
     "references/25-standards/spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断", "免拆举证"],
-    "references/25-standards/review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决", "免拆举证"],
+    "references/25-standards/review-contract.md": ["文档检查", "Lane A", "Lane B", "关闭清单", "需裁决", "免拆举证", "Pre-existing", "重画"],
     "references/25-standards/split-planning.md": [
         "免拆举证",
         "1 项只归 1 单",
