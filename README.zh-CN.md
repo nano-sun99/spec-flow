@@ -8,7 +8,7 @@
 
 一个主权意志（用户、冻结的获批规格与单写者 `Orchestrator`），配合零历史上下文的只读 `Critic` 对抗分身与彼此隔离的 `Execution Worker` 施工工蜂。硬闸严格，闸内路径灵活——既能零文书税直接干小改、单 agent 跑 spec，也能在显式授权下流式推进多 agent 蜂群交付。
 
-规则树仍是纯 Markdown，任何编码 agent 均可直接读取：[`SKILL.md`](SKILL.md) 唯一入口、精简必读内核（L0–L2）、11 份领域硬规范、4 份参考 Playbook 与 28 条事故案例。配套一份可选的零依赖本地极薄控制面脚本（`scripts/hive.py`，无后台守护进程）以及 35 条行为级 Eval（已通过 35/35 真模型基线）。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+规则树仍是纯 Markdown，任何编码 agent 均可直接读取：[`SKILL.md`](SKILL.md) 唯一入口、精简必读内核（L0–L2）、11 份领域硬规范、4 份参考 Playbook 与 29 条事故案例。配套一份可选的零依赖本地极薄控制面脚本（`scripts/hive.py`，无后台守护进程）以及 36 条行为级 Eval（最新 35/35 真模型基线）。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 <!-- s:why -->
 ## 为什么是 Hive Mind
@@ -146,7 +146,7 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 
 规格、ADR、变更清单、案例、行为评测与校验脚本全在本仓。静态绿是必要条件，不代替客户端或生产实测：
 
-- **行为级 Eval 套件（`evals/`）** — 35 条单文件自足场景（`01..35.json`：27 guardrail + 8 anti-bloat，覆盖 Hive Mind 方案打靶与交付红线），已刷新 **35/35 真模型基线**（`evals/baselines/2026-12-21-hive-delivery.json`），由 CLI 无关的 `scripts/run-eval.py` 驱动（见 [`evals/README.md`](evals/README.md)）。
+- **行为级 Eval 套件（`evals/`）** — 36 条单文件自足场景（`01..36.json`：28 guardrail + 8 anti-bloat，覆盖 Hive Mind 方案打靶与交付红线），最新 **35/35 真模型基线**覆盖 `01..35`（`evals/baselines/2026-12-21-hive-delivery.json`），由 CLI 无关的 `scripts/run-eval.py` 驱动（见 [`evals/README.md`](evals/README.md)）。
 - **文档与预算门禁（`scripts/check-docs.sh`）** — 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行可见字数上限、相对链接与精确 `#锚点` 可达性以及双语 README 同步。
 - **替换式变更校验器（`scripts/check-change.py`）** — 跨项目便携 `schema: 2` 薄声明 + 自动扫 diff 校验（`--root <project>`、`--draft`、manifest-only 尾钉扎）。
 - **离线确定性单测** — 零模型调用覆盖控制面、文档门禁、Eval Runner、接入工具与变更校验（`test-hive.py`、`test-check-docs.py`、`test-run-eval.py`、`test-adopt.py`、`test-check-change.py`）。
@@ -165,13 +165,13 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `references/20-decisions.md` | L2：D0–D7 硬闸（含 Wave 派工与宪章例外）、交互卡片契约与标签确认 |
 | `references/25-standards/` | 11 份内置领域硬规范唯一正文（`spec-governance`、`hive-critique`、`hive-delivery`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
 | `references/30-playbooks/` | 4 份纯参考操作走法（`new-spec`、`direct`、`issue`、`worktree`） |
-| `references/40-cases/` | L4：28 条事故与演练案例（只叙述提议，非授权） |
+| `references/40-cases/` | L4：29 条事故与演练案例（只叙述提议，非授权） |
 | `references/50-adapters/` | 只指向式项目接入契约、单块 9 行档案模板与 `scripts/adopt.py` 用法 |
 | `assets/cover/`、`assets/logo/` | V3 Hive Mind 封面横幅（`hive-mind-cover.jpg`）与定稿 `A1 + D` Logo 套件、图标阶梯及 `manifest.json` |
 | `docs/decisions/` | 跨任务架构决策记录（ADR）与索引 |
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |
 | `docs/maintainer-notes.md` | 本机软链接线与仓库历史 |
-| `evals/` | 35 条行为级 Eval 场景、脱敏基线与 `evals/README.md` |
+| `evals/` | 36 条行为级 Eval 场景、脱敏基线与 `evals/README.md` |
 | `scripts/` | `specflow_meta.py`、`check-docs.sh` / `check_docs.py`、`check-change.py`、`adopt.py`、`run-eval.py`、`hive.py` 与离线单测 |
 
 README 是介绍，实际执行请从 `SKILL.md` 进入各唯一正文 owner。

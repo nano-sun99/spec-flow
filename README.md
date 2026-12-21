@@ -8,7 +8,7 @@
 
 One sovereign will — the user, a frozen approved specification, and a single-writer `Orchestrator` — aligned with clean-context read-only `Critic` adversaries and isolated `Execution Worker` builders. Hard gates stay strict; paths inside them stay flexible. It scales from zero-tax direct fixes and single-agent spec work to streaming multi-agent Hive Mind delivery.
 
-The rule tree is pure Markdown any coding agent reads natively: [`SKILL.md`](SKILL.md) as the single entry point, a compact always-read core (L0–L2), 11 domain standards, 4 reference playbooks, and 28 incident cases. It ships with an optional zero-dependency local control-plane script (`scripts/hive.py`, no background daemon) and 35 behavioral evals verified against a 35/35 real-model baseline. Archived v1 docs live in `docs/archive/v1/`.
+The rule tree is pure Markdown any coding agent reads natively: [`SKILL.md`](SKILL.md) as the single entry point, a compact always-read core (L0–L2), 11 domain standards, 4 reference playbooks, and 29 incident cases. It ships with an optional zero-dependency local control-plane script (`scripts/hive.py`, no background daemon) and 36 behavioral evals (latest 35/35 real-model baseline). Archived v1 docs live in `docs/archive/v1/`.
 
 <!-- s:why -->
 ## Why Hive Mind
@@ -146,7 +146,7 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 
 Specifications, ADRs, change manifests, cases, evals, and verification scripts all live in this repository. Static green is necessary, never sufficient for live client or production checks:
 
-- **Behavioral Eval suite (`evals/`)** — 35 self-contained scenarios (`01..35.json`: 27 guardrail + 8 anti-bloat covering Hive Mind design critique and delivery redlines) verified against a **35/35 real-model baseline** (`evals/baselines/2026-12-21-hive-delivery.json`), run by the CLI-agnostic `scripts/run-eval.py` (see [`evals/README.md`](evals/README.md)).
+- **Behavioral Eval suite (`evals/`)** — 36 self-contained scenarios (`01..36.json`: 28 guardrail + 8 anti-bloat covering Hive Mind design critique and delivery redlines), with latest **35/35 real-model baseline** covering `01..35` (`evals/baselines/2026-12-21-hive-delivery.json`), run by the CLI-agnostic `scripts/run-eval.py` (see [`evals/README.md`](evals/README.md)).
 - **Document & budget guard (`scripts/check-docs.sh`)** — enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, relative link and exact `#anchor` integrity, and bilingual README sync.
 - **Replacement manifest validator (`scripts/check-change.py`)** — portable `schema: 2` thin-manifest + auto-diff scanner (`--root <project>`, `--draft`, manifest-only SHA pinning).
 - **Offline deterministic unit tests** — zero-model regression suites covering control plane, doc checks, eval runner, adoption, and change validation (`test-hive.py`, `test-check-docs.py`, `test-run-eval.py`, `test-adopt.py`, `test-check-change.py`).
@@ -165,13 +165,13 @@ Specifications, ADRs, change manifests, cases, evals, and verification scripts a
 | `references/20-decisions.md` | L2: D0–D7 hard gates (incl. Wave dispatch & charter exception), interaction cards, and label confirmations |
 | `references/25-standards/` | 11 built-in domain standards (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
 | `references/30-playbooks/` | 4 non-binding reference playbooks (`new-spec`, `direct`, `issue`, `worktree`) |
-| `references/40-cases/` | L4: 28 incident & drill cases (narrative + proposals, never authority on their own) |
+| `references/40-cases/` | L4: 29 incident & drill cases (narrative + proposals, never authority on their own) |
 | `references/50-adapters/` | Pointer-only adoption contract, 9-line profile template, and `scripts/adopt.py` guide |
 | `assets/cover/`, `assets/logo/` | V3 Hive Mind cover banner (`hive-mind-cover.jpg`) + approved `A1 + D` logo kit, icon ladder, and `manifest.json` |
 | `docs/decisions/` | Cross-task Architecture Decision Records (ADRs) and index |
 | `docs/archive/v1/` | Archived v1 documents & frozen `rationale.md` (historical reference only) |
 | `docs/maintainer-notes.md` | Local symlink wiring and repo history |
-| `evals/` | 35 behavioral eval scenarios, sanitized baselines, and `evals/README.md` |
+| `evals/` | 36 behavioral eval scenarios, sanitized baselines, and `evals/README.md` |
 | `scripts/` | `specflow_meta.py`, `check-docs.sh` / `check_docs.py`, `check-change.py`, `adopt.py`, `run-eval.py`, `hive.py`, and offline unit tests |
 
 The README introduces the system; follow `SKILL.md` to each sole canonical owner.
