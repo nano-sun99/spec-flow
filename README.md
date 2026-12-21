@@ -8,7 +8,7 @@
 
 One sovereign will — the user, a frozen approved specification, and a single-writer `Orchestrator` — aligned with clean-context read-only `Critic` adversaries and isolated `Execution Worker` builders. Hard gates stay strict; paths inside them stay flexible. It scales from zero-tax direct fixes and single-agent spec work to streaming multi-agent Hive Mind delivery.
 
-The rule tree is pure Markdown any coding agent reads natively: [`SKILL.md`](SKILL.md) as the single entry point, a compact always-read core (L0–L2), 11 domain standards, 4 reference playbooks, and 30 incident cases. It ships with one stateless, zero-dependency arbiter wrapper (`scripts/consult-arbiter.py`, no local state machine or daemon) and 36 behavioral evals (prior 35/35 real-model snapshot due for refresh). Archived v1 docs live in `docs/archive/v1/`.
+The rule tree is pure Markdown any coding agent reads natively: [`SKILL.md`](SKILL.md) as the single entry point, a compact always-read core (L0–L2), 11 domain standards, 4 reference playbooks, and 31 incident cases. It ships with two stateless, zero-dependency helpers (`scripts/consult-arbiter.py` and read-only `scripts/wave-ready.py`, no local state machine or daemon) and 37 behavioral evals (prior 35/35 real-model snapshot due for refresh). Archived v1 docs live in `docs/archive/v1/`.
 
 <!-- s:why -->
 ## Why Hive Mind
@@ -45,17 +45,17 @@ Complex specs follow a three-beat rhythm that protects first-draft focus while b
 
 ### Delivery Phase — Streaming Hive Delivery ([`hive-delivery.md`](references/25-standards/hive-delivery.md))
 
-Standard **human gate-by-gate** execution is always the default — and clear, small edits take the zero-doc-tax `direct` escape hatch. When the user explicitly requests Hive Mind for a parent issue (e.g., “advance `#P` with Hive Mind”), the **One Card to Charter** protocol (`L0-5` sole exception) pre-fills `scope_issues`, `allowed_base_branches`, `allowed_actions`, budget, and an optional read-only `Arbiter` bound to the original design session (`agy` / `claude` / `codex`).
+Standard **human gate-by-gate** execution is always the default — and clear, small edits take the zero-doc-tax `direct` escape hatch. When the user explicitly requests Hive Mind for either a parent issue (`#P`) or a single issue (`#N`), the unified **One Card to Charter** protocol (`L0-5` & `L0-7` exceptions) pre-fills `scope_issues`, `allowed_base_branches`, `arbiter`, `memo_ref`, budget, and optional `design_session_id`.
 
-Per-issue implementation stays strict (isolated worktree, bidirectional PR links, single-writer blackboard, recorded evidence, close-out archiving). Scheduling stays flexible around **five hard guardrails**:
+Per-issue implementation stays strict (isolated worktree, bidirectional PR links, single-writer blackboard, recorded evidence, close-out archiving). The `Orchestrator` stays **ultra-lean** (4 duties only: `wave-dag` dispatch, review tiering, merge, and Park-and-Drain — never digging into source code or long test logs) around **five hard guardrails**:
 
-1. **Streaming flow** — independent sibling issues finish, review, and merge without waiting on the slowest sibling; downstream issues unlock as soon as explicit dependencies merge.
-2. **One issue, one hot worker + Context Engineer** — reuse one worker from implementation through rework and retire it on merge; on compaction amnesia, repeated mistakes, or context overload, generate a clean relay packet (`diff --stat`, open findings, `tabu[]`, verify commands) for a fresh worker.
+1. **Streaming `wave-dag` dispatch** — `scripts/wave-ready.py` reads the parent issue's 10-line `wave-dag` YAML + live GitHub/worktree state to emit `READY_TO_SPAWN` immediately when `blocked_by` clears; `mode: contract_mock` parallel workers verify against frozen contracts + mocks and never false-stop for unmerged sibling backends.
+2. **One issue, one hot worker + Context Engineer** — reuse one worker from implementation through rework and retire it on merge; workers bundle questions and call `scripts/consult-arbiter.py` directly (`≤ 2`/round, zero orchestrator relay); on amnesia or overload, hand off via `diff --stat` + latest PR comments.
 3. **Flexible testing, hard evidence** — choose unit, mock, container, or live checks freely (even in parallel with R1), but post reproducible commands, real outputs, and untested items back to the issue.
 4. **Shared spec archiving locked to the final wave** — archive umbrella specs to `docs/specs/archive/` only after every child issue and follow-up `fix/*` PR is merged and verified.
-5. **Dynamic risk-based review tiering** — choose R1 depth from actual diff risk; **R2/R3 review-only checks and local rewrites default to `light`**, escalating to `heavy` for broad multi-module changes or money/auth/security/migration risk.
+5. **Dynamic review tiering (lean R2/R3)** — high-risk domains (money/auth/security/migrations) govern **R1 `heavy`**; **R2/R3 review-only checks always default to `light` (1 lane)**, escalating to `heavy` only on full rewrites or cross-module rework.
 
-**Never-delegated redlines**: `D6` production release, `D7` rollback, `force push`, direct pushes to protected branches, destructive migrations, permission downgrades, unapproved dependencies, editing frozen specs, and operating outside declared repos. Chat revocations/halts take effect immediately with lightweight GitHub status comments (`[hive-revoke]` / `[hive-halt]` / `[hive-resume]`) so state survives `/compact` — no silent retry; resume requires explicitly naming the target with no unresolved `L0-4`.
+**Never-delegated redlines & Park-and-Drain**: `D6` production release, `D7` rollback, `force push`, direct pushes to protected branches, destructive migrations, permission downgrades, unapproved dependencies, altering frozen spec core goals/cutting scope, and operating outside declared repos. Under `L0-7`'s charter exception, the designated `Arbiter` rules directly on non-redline engineering rewrites and edge-case gaps using the **root-cause optimal solution** (logged for final review). If an issue hits a true redline or missing external fact, the orchestrator parks only that issue (`[hive-parked]`), **never yields the turn while `queue_drained == false`**, finishes all runnable siblings, and reports all parked items in one final summary. Chat revocations/halts take effect immediately with `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` comments; resume requires explicitly naming the target with no unresolved `L0-4`.
 
 <!-- s:control-plane -->
 ## Single Source of Truth & Stateless Arbiter Tool
@@ -69,9 +69,13 @@ Four cross-session state carriers (see [`references/10-stages.md`](references/10
 - **Frozen approved spec** — locked on merge; new specs go through D1–D3, while amending a merged spec goes through D3; archived upon close-out.
 - **Append-only D0–D7 approval logs** — GitHub issue/PR comments remain 100% the permanent source of truth.
 
-For opted-in Hive Mind delivery, **Git + GitHub is the sole source of truth** (zero local blackboard, zero background daemon). The single parent-issue Delivery Charter comment carries authorization; lightweight `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` and line-start `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA>` comments survive `/compact` and track cross-PR rewrite counts.
+For opted-in Hive Mind delivery, **Git + GitHub is the sole source of truth** (zero local blackboard, zero background daemon). The single Delivery Charter comment carries authorization; lightweight `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` / `[hive-parked]` and line-start `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA>` comments survive `/compact` and track cross-PR rewrite counts.
 
-The sole helper script [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py) is zero-dependency and stateless (`≤ 450` lines): it packs PR context (`reviews`, lockfile-filtered diff summary, full `[hive-rewrite]` count), enforces native read-only/deny flags across `agy`, `claude`, and `codex`, accepts fresh `--session` IDs anytime (serializing non-fork `agy`/`codex` resumes via a temporary `/tmp/spec-flow-arbiter-<uid>/` lock), blocks redline outputs with `exit 3`, and posts verbatim responses via `gh pr comment --body-file`. Merges follow a lightweight read-only 5-item check plus `gh pr merge --match-head-commit`.
+Two zero-dependency, stateless helper scripts keep coordination crisp:
+- [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py) (`≤ 450` lines): launches a **fresh stateless read-only arbiter** by default (fed frozen spec + 1-page `Design Intent Memo` via `--memo-file` + concise file summary + recent 3 comments; opt-in `--include-diff`, `--issue`-only without a PR, zero cross-issue session pollution), enforces native read-only/deny flags across `agy`/`claude`/`codex` (single-lane `--lock-wait` queue only when explicitly resuming a live `--session`), blocks redlines with `exit 3`, and posts verbatim responses via `--body-file`.
+- [`scripts/wave-ready.py`](scripts/wave-ready.py) (pure read-only): parses the parent issue's `wave-dag` block + live GitHub/worktree state to output `READY_TO_SPAWN` (with `mode`/`contract`), `RUNNING`, `PARKED`, `BLOCKED`, `DONE`, and `queue_drained`.
+
+Merges follow a lightweight read-only 5-item check plus `gh pr merge --match-head-commit`.
 
 <!-- s:review -->
 ## Review Philosophy: A Subagent Is Not a Second Opinion
@@ -82,8 +86,8 @@ Review depth (`none` / `light` / `heavy` / `heavy+mutation`) is chosen per deliv
 
 - **Evidence-gated severity** — `Blocking` and `High` findings require a reproducible failure chain (`input → file:line → failure`), or downgrade to `Low`. `Low` (Nit) and linter items never block merge or trigger churn; `Medium` is opportunistic in R1 and non-blocking from R2 onward.
 - **`Pre-existing` triage** — legacy defects not introduced by the PR are labeled separately instead of hijacking it (fix only if blocking/amplified or escalate P0 separately; otherwise leave a note and pass).
-- **R1–R3 cap + rewrite fresh independent review** — R2/R3 review-only checks default to `light` (no full historical doc re-audits or ad-hoc mutation testing; mutation runs only in `heavy+mutation`). When an arbiter is enabled and within `max_rewrites`, R2 oscillation and R3 stalls go to `scripts/consult-arbiter.py` before escalating to humans. Choosing a **rewrite** opens a new epoch that **must pass ≥ 1 fresh independent review of the full new diff** (local rewrites default to `light`) — never waiving review via “no R4” or reusing old `base` reports.
-- **Read-only `Arbiter`** — freely chosen by the user with optional design-session lineage; enforced via prompt mandate + native CLI read-only/deny flags (no shared-directory snapshot halt); forbidden from waiving review or silently altering frozen specs; full verbatim output (including redline blocks) is posted back.
+- **R1–R3 cap + rewrite fresh independent review** — high-risk domains govern R1 `heavy`, while R2/R3 review-only checks default to `light` (no full historical doc re-audits or ad-hoc mutation testing; mutation runs only in `heavy+mutation`). When an arbiter is enabled and within `max_rewrites`, R2 oscillation and R3 stalls go to `scripts/consult-arbiter.py` for a root-cause optimal ruling (`L0-7` charter exception) before escalating to humans. Choosing a **rewrite** opens a new epoch that **must pass ≥ 1 fresh independent review of the full new diff** (local rewrites default to `light`) — never waiving review via “no R4” or reusing old `base` reports.
+- **Stateless Read-only `Arbiter`** — freely chosen by the user; reads frozen spec + 1-page `Design Intent Memo` in a fresh clean instance by default (zero cross-issue pollution, zero snapshot halts); enforced via prompt mandate + native CLI read-only/deny flags; forbidden from waiving review or silently altering frozen core goals; full verbatim output (including redline blocks) is posted back.
 
 <!-- s:gates -->
 ## Hard Gates, Smooth Flow
@@ -109,7 +113,7 @@ Every rule traces back to a real failure recorded in [`references/40-cases/`](re
 <!-- s:limits -->
 ## Boundaries: What It Doesn't Do
 
-- **No background daemon, local state machine, silent auto-resume, or OS permission isolation** — `scripts/consult-arbiter.py` is a stateless CLI wrapper invoked under an explicit user-signed charter, not a running service.
+- **No background daemon, local state machine, silent auto-resume, or OS permission isolation** — `scripts/consult-arbiter.py` and `scripts/wave-ready.py` are stateless CLI helpers invoked under an explicit user-signed charter, not running services.
 - **No zero-bug promise** — “done” means agreed deliverables exist, required checks pass, no known blockers remain, and evidence is verifiable.
 - **Never equates merge with production** — a merged PR, label, or tag is not verified production deployment.
 - **No silent environment mutation** — never silently installs external skills, creates long-lived branches, edits CI/hooks, or provisions release platforms. Issue/PR workflows assume GitHub.
@@ -130,17 +134,17 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | “Fix this typo / small internal bug” | States the change surface, edits in `task/<slug>` worktree, verifies, opens PR for D4 — zero extra doc tax |
 | “Design avatar uploads” | Clarifies gaps → D1 premises → single-doc draft + pre-D2 blind `Critic` swarm → D2 formal review choice → D3 merge |
 | “Do `#12`” | Verifies approved spec SHA and `issue/12` worktree lock, records D0 delegation, executes and opens PR with `关联 issue：#12` |
-| “Advance `#P` with Hive Mind” | Pre-fills One Card to Charter (`L0-5` exception), streams wave execution with Git + GitHub truth and `scripts/consult-arbiter.py`, enforces per-PR review & redline limits |
+| “Advance `#P` (or `#N`) with Hive Mind” | Pre-fills One Card to Charter (`L0-5`/`L0-7` exceptions), streams `wave-ready.py` dispatch + worker direct stateless `consult-arbiter.py` + Park-and-Drain, enforces per-PR review & redline limits |
 
 <!-- s:verification -->
 ## Verified on Itself
 
 Specifications, ADRs, change manifests, cases, evals, and verification scripts all live in this repository. Static green is necessary, never sufficient for live client or production checks:
 
-- **Behavioral Eval suite (`evals/`)** — 36 self-contained scenarios (`01..36.json`: 28 guardrail + 8 anti-bloat covering Hive Mind design critique and delivery redlines); note that `evals/baselines/2026-12-21-hive-delivery.json` is a prior 35/35 real-model snapshot whose `32`/`33`/`35` entries predate the stateless Hive rewrite and are due for refresh (see [`evals/README.md`](evals/README.md)).
+- **Behavioral Eval suite (`evals/`)** — 37 self-contained scenarios (`01..37.json`: 29 guardrail + 8 anti-bloat covering Hive Mind design critique, delivery redlines, Park-and-Drain, worker direct consult, and `wave-dag` streaming dispatch); note that `evals/baselines/2026-12-21-hive-delivery.json` is a prior 35/35 real-model snapshot whose `32`/`33`/`35` entries predate the stateless Hive rewrite and are due for refresh (see [`evals/README.md`](evals/README.md)).
 - **Document & budget guard (`scripts/check-docs.sh`)** — enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, relative link and exact `#anchor` integrity, and bilingual README sync.
 - **Replacement manifest validator (`scripts/check-change.py`)** — portable `schema: 2` thin-manifest + auto-diff scanner (`--root <project>`, `--draft`, manifest-only SHA pinning).
-- **Offline deterministic unit tests** — zero-model regression suites covering the stateless arbiter wrapper, doc checks, eval runner, adoption, and change validation (`test-consult-arbiter.py`, `test-check-docs.py`, `test-run-eval.py`, `test-adopt.py`, `test-check-change.py`).
+- **Offline deterministic unit tests** — zero-model regression suites covering the stateless arbiter wrapper, read-only wave queue calculator, doc checks, eval runner, adoption, and change validation (`test-consult-arbiter.py`, `test-wave-ready.py`, `test-check-docs.py`, `test-run-eval.py`, `test-adopt.py`, `test-check-change.py`).
 
 <!-- s:map -->
 ## Repository Map
@@ -156,14 +160,14 @@ Specifications, ADRs, change manifests, cases, evals, and verification scripts a
 | `references/20-decisions.md` | L2: D0–D7 hard gates (incl. Wave dispatch & charter exception), interaction cards, and label confirmations |
 | `references/25-standards/` | 11 built-in domain standards (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
 | `references/30-playbooks/` | 4 non-binding reference playbooks (`new-spec`, `direct`, `issue`, `worktree`) |
-| `references/40-cases/` | L4: 30 incident & drill cases (narrative + proposals, never authority on their own) |
+| `references/40-cases/` | L4: 31 incident & drill cases (narrative + proposals, never authority on their own) |
 | `references/50-adapters/` | Pointer-only adoption contract, 9-line profile template, and `scripts/adopt.py` guide |
 | `assets/cover/`, `assets/logo/` | V3 Hive Mind cover banner (`hive-mind-cover.jpg`) + approved `A1 + D` logo kit, icon ladder, and `manifest.json` |
 | `docs/decisions/` | Cross-task Architecture Decision Records (ADRs) and index |
 | `docs/archive/v1/` | Archived v1 documents & frozen `rationale.md` (historical reference only) |
 | `docs/maintainer-notes.md` | Local symlink wiring and repo history |
-| `evals/` | 36 behavioral eval scenarios, sanitized baselines, and `evals/README.md` |
-| `scripts/` | `specflow_meta.py`, `check-docs.sh` / `check_docs.py`, `check-change.py`, `adopt.py`, `run-eval.py`, `consult-arbiter.py`, and offline unit tests |
+| `evals/` | 37 behavioral eval scenarios, sanitized baselines, and `evals/README.md` |
+| `scripts/` | `specflow_meta.py`, `check-docs.sh` / `check_docs.py`, `check-change.py`, `adopt.py`, `run-eval.py`, `consult-arbiter.py`, `wave-ready.py`, and offline unit tests |
 
 The README introduces the system; follow `SKILL.md` to each sole canonical owner.
 

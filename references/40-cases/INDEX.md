@@ -36,6 +36,7 @@
 | [2026-12-21 交付期 Hive Mind 缺乏宪章授权与极薄控制面引发绕钩、重画免审与算力放大](2026-12-21-hive-delivery-charter-and-control-plane.md) | 准备以 Hive Mind 推进多单交付、遇到 R3 后想重画免审、或非本 PR 存量缺陷与低危项拖入多轮返工时 | 交付宪章、L0-5、hive-delivery、控制面、绕钩、撤权锁、重画必重审、Pre-existing、上下文接力、算力放大 |
 | [2026-12-21 方案期蜂群盲审打靶遇上层规矩与本地钩子阻断，引发静默单人退化与架构/性能漏检](2026-12-21-hive-critique-blocked-by-global-rule-and-silent-fallback.md) | 方案期打靶遇上层规矩或钩子阻断、考虑退化单人自查、或审阅草案时担心无声漏掉架构/性能风险轴及退化说明埋在文末 | hive-critique、风险轴筛选、排除理由、静默退化、L0-7、钩子阻断、交稿亮账、N+1、全量加载、Lane A 底座 |
 | [2026-12-21 本地状态机膨胀与托管权责写偏引发主控内耗、误拉闸与 R3 扰人](2026-12-21-stateless-hive-delivery-postmortem.md) | 评估是否引入第二套本地状态机、遇裁决会话 ID 导入更新、或已启裁决官却在 R3 撞停弹窗打扰人类与全开双路重审时 | 无状态、consult-arbiter、双账本、会话锁、R3 内部闭环、动态降档、重画去重、38.7% 内耗、5 根骨头 |
+| [2026-12-21 交付期 Hive Mind 主控传话爆上下文、裁决官惧责踢回与前端并行假停工](2026-12-21-hive-arbiter-handoff-and-wave-dag-stall.md) | 交付期 Hive Mind 反复停下问人、单单卡住连累他单空等、主控频繁压缩、多单共用活裁决会话串台，或并行前端工蜂因缺后端代码假停工时 | L0-7 例外、治本最优解、工蜂直连、原设计意图备忘录、Park-and-Drain、极轻主控、wave-dag、wave-ready、contract_mock、假停工 |
 
 ## 选材口径
 

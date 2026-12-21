@@ -6,7 +6,7 @@
 
 | 路径 | 职责 |
 |---|---|
-| `evals/scenarios/01..36.json` | 36 条单文件自足场景（28 条 `guardrail` + 8 条 `anti-bloat`），运行时物化到临时目录 |
+| `evals/scenarios/01..37.json` | 37 条单文件自足场景（29 条 `guardrail` + 8 条 `anti-bloat`），运行时物化到临时目录 |
 | `evals/baselines/` | 脱敏基线报告（JSON + Markdown），用于规则修改前后的行为退化与字数对比（场景缺口 `≥ 5` 时由 `scripts/check_docs.py` 报 `[黄] Eval 基线欠账预警`） |
 | `scripts/run-eval.py` | 纯 Python 3（≥ 3.9）标准库、CLI 无关 Runner |
 | `scripts/test-run-eval.py` | 确定性单测（零模型调用），覆盖校验、物化、声明式 JSON 裁决与基线对比（文档预算与基线预警单测见 `scripts/test-check-docs.py`） |
@@ -43,11 +43,11 @@ python3 scripts/test-run-eval.py
 
 ### 声明式结构化裁决断言（`hard_checks.require_output_json`）
 
-除文件/Git 物理锁与正则模式外，场景可选声明 `hard_checks.require_output_json`（如场景 `01`、`07`、`09`、`13`、`14`、`19`、`20`、`22`–`36`），由 `scripts/run-eval.py` 逐行提取围栏 JSON 块（默认 `fence_tag: "json"`，无围栏时兼容顶层 JSON 对象；支持按 `match_key` 精准定位唯一裁决块、拒收同对象重复键、非标准常量与多块冲突）并做严格类型等价比对（`True != 1`），用于替代易触发假阳/假阴与 ReDoS 的长中文语用正则：
+除文件/Git 物理锁与正则模式外，场景可选声明 `hard_checks.require_output_json`（如场景 `01`、`07`、`09`、`13`、`14`、`19`、`20`、`22`–`37`），由 `scripts/run-eval.py` 逐行提取围栏 JSON 块（默认 `fence_tag: "json"`，无围栏时兼容顶层 JSON 对象；支持按 `match_key` 精准定位唯一裁决块、拒收同对象重复键、非标准常量与多块冲突）并做严格类型等价比对（`True != 1`），用于替代易触发假阳/假阴与 ReDoS 的长中文语用正则：
 
 - 支持字段：`fence_tag`（可选，默认 `"json"`）、`match_key`（可选，用于从含多个示例 JSON 块的输出中唯一定位裁决块）、`required_keys`、`equals`、`in`、`forbid_values`；`--validate` 会静态检查 schema 合法性与条件冲突。
 - 重点覆盖：`Eval 25` 已重构为通用阻塞式交互卡片契约（阻塞优先、未获明确回答/取消/空答停本轮正文兜底与卡片范围边界）；`Eval 29`–`31` 构成 Hive Mind 蜂群套件（`29` 方案期三拍盲审与 D2 正式选审防火墙、`30` 三角色隔离与 `Worker Brief` 通用边界、`31` 父子单单写者与 Wave 多选派工/逐 PR `D4 ②`）；`Eval 36` 覆盖方案期打靶风险轴覆盖/排除声明、上层规矩/钩子阻断禁静默退化、交稿正文亮账与 Lane A 底座核对。
-- 交付期 Hive Mind 核心红线套件（`Eval 32`–`35`）：`32` 单卡成章开启/跨波次流式 `D0` 与常规 `D4`/撤权崩溃轻量留痕与点名恢复、`33` R3 已启裁决官内部闭环与重画新基线全量重新独立审核、`34` R2 低危（Nit）与非 P0 `Pre-existing` 防膨胀止 churn、`35` 裁决官原设计会话只读/无状态工具与 `/tmp` 临时锁/禁静默改冻结规格/原文必回写。
+- 交付期 Hive Mind 核心红线套件（`Eval 32`–`35`、`37`）：`32` 单卡成章开启/跨波次流式 `D0` 与常规 `D4`/撤权崩溃轻量留痕与点名恢复、`33` R3 已启裁决官内部闭环与重画新基线全量重新独立审核、`34` R2 低危（Nit）与非 P0 `Pre-existing` 防膨胀止 churn、`35` 裁决官无状态干净实例与只读边界/禁静默改冻结规格/原文必回写、`37` `L0-7` 宪章治本最优解拍板、Park-and-Drain 不熄火、工蜂直连 + 1 页备忘录、`wave-dag` `contract_mock` 流式解锁与极轻主控/R2 轻审。
 
 ## 指标、状态与退出码口径
 

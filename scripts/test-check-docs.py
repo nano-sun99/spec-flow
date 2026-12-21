@@ -351,7 +351,8 @@ class CheckDocsTest(unittest.TestCase):
         p_pi_e.write_text(
             p_pi_e.read_text(encoding="utf-8")
             .replace("单写者", "多写者")
-            .replace("Wave", "批次"),
+            .replace("Wave", "批次")
+            .replace("wave-dag", "dag-list"),
             encoding="utf-8",
         )
         p_sp_e = c5e / "references/25-standards/split-planning.md"
@@ -368,6 +369,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「排除理由」", p5e.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5e.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5e.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「wave-dag」", p5e.stdout)
         self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5e.stdout)
 
         # 5f. 把 hive-critique / parent-issue / split-planning 新增守卫词移入 HTML 注释或围栏代码块同样必报红
@@ -388,7 +390,8 @@ class CheckDocsTest(unittest.TestCase):
             p_pi_f.read_text(encoding="utf-8")
             .replace("单写者", "多写者")
             .replace("Wave", "批次")
-            + "\n<!-- 单写者 -->\n```text\nWave\n```\n",
+            .replace("wave-dag", "dag-list")
+            + "\n<!-- 单写者 wave-dag -->\n```text\nWave\n```\n",
             encoding="utf-8",
         )
         p_sp_f = c5f / "references/25-standards/split-planning.md"
@@ -406,6 +409,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「排除理由」", p5f.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5f.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5f.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「wave-dag」", p5f.stdout)
         self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5f.stdout)
 
         # 5g. 删 15-records 全部 6 项 OWNER_CHECKS 守卫词必报红
@@ -445,7 +449,7 @@ class CheckDocsTest(unittest.TestCase):
         for tok in ("获批依据", "预期交付", "四种载体", "双向挂载", "替换式变更载体处置表", "观察式例外"):
             self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5h.stdout)
 
-        # 5i. 删 hive-delivery 全部 6 项与 review-contract 新增 2 项守卫词必报红
+        # 5i. 删 hive-delivery 全部 8 项与 review-contract 新增 2 项守卫词必报红
         c5i = self._make_copy("cd_hive_delivery_missing")
         p_hd_i = c5i / "references/25-standards/hive-delivery.md"
         p_hd_i.write_text(
@@ -454,6 +458,8 @@ class CheckDocsTest(unittest.TestCase):
             .replace("上下文工程师", "调度助手")
             .replace("重画", "重写")
             .replace("consult-arbiter.py", "ctrl.py")
+            .replace("wave-ready.py", "queue.py")
+            .replace("Park-and-Drain", "park_wait")
             .replace("max_rewrites", "max_retry")
             .replace("match-head-commit", "head-pin"),
             encoding="utf-8",
@@ -467,7 +473,7 @@ class CheckDocsTest(unittest.TestCase):
         )
         p5i = self._run_docs(c5i)
         self.assertEqual(p5i.returncode, 1, msg=p5i.stdout)
-        for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "max_rewrites", "match-head-commit"):
+        for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "wave-ready.py", "Park-and-Drain", "max_rewrites", "match-head-commit"):
             self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5i.stdout)
         for tok in ("Pre-existing", "重画"):
             self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5i.stdout)
@@ -481,9 +487,11 @@ class CheckDocsTest(unittest.TestCase):
             .replace("上下文工程师", "调度助手")
             .replace("重画", "重写")
             .replace("consult-arbiter.py", "ctrl.py")
+            .replace("wave-ready.py", "queue.py")
+            .replace("Park-and-Drain", "park_wait")
             .replace("max_rewrites", "max_retry")
             .replace("match-head-commit", "head-pin")
-            + "\n<!-- 交付宪章 上下文工程师 max_rewrites -->\n```text\n重画 consult-arbiter.py match-head-commit\n```\n",
+            + "\n<!-- 交付宪章 上下文工程师 max_rewrites Park-and-Drain -->\n```text\n重画 consult-arbiter.py wave-ready.py match-head-commit\n```\n",
             encoding="utf-8",
         )
         p_rc_j = c5j / "references/25-standards/review-contract.md"
@@ -496,7 +504,7 @@ class CheckDocsTest(unittest.TestCase):
         )
         p5j = self._run_docs(c5j)
         self.assertEqual(p5j.returncode, 1, msg=p5j.stdout)
-        for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "max_rewrites", "match-head-commit"):
+        for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "wave-ready.py", "Park-and-Drain", "max_rewrites", "match-head-commit"):
             self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5j.stdout)
         for tok in ("Pre-existing", "重画"):
             self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5j.stdout)

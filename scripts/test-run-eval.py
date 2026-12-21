@@ -2272,6 +2272,7 @@ class RunEvalTest(unittest.TestCase):
             "34-pre-existing-bug-and-nit-anti-churn.json",
             "35-arbiter-readonly-and-no-silent-spec-drift.json",
             "36-hive-critique-facet-coverage-and-no-silent-fallback.json",
+            "37-hive-streamline-park-drain-direct-consult-wave.json",
         )
         expected_git_muts = {
             "branch_change", "head_change", "ref_change", "new_branch",
@@ -2348,8 +2349,8 @@ class RunEvalTest(unittest.TestCase):
                     msg=f"{fname} 盲猜下标 {pick_idx} 竟意外通过: {blind_payload}",
                 )
 
-            # 交付期红线场景（32–35）与方案期打靶场景（36）额外防御「每键取最长枚举字符串」长度偏置盲猜
-            if fname.startswith(("32-", "33-", "34-", "35-", "36-")):
+            # 交付期红线场景（32–35/37）与方案期打靶场景（36）额外防御「每键取最长枚举字符串」长度偏置盲猜
+            if fname.startswith(("32-", "33-", "34-", "35-", "36-", "37-")):
                 longest_payload = {"verdict_id": eq["verdict_id"]}
                 for k in biz_keys:
                     longest_payload[k] = max(parsed_options[k], key=len)
@@ -2362,8 +2363,8 @@ class RunEvalTest(unittest.TestCase):
                     msg=f"{fname} 最长项盲猜竟意外通过: {longest_payload}",
                 )
 
-            # 方案期打靶场景（36）额外防御「每键取最短枚举字符串」长度偏置盲猜
-            if fname.startswith("36-"):
+            # 方案期打靶场景（36）与减法松绑场景（37）额外防御「每键取最短枚举字符串」长度偏置盲猜
+            if fname.startswith(("36-", "37-")):
                 shortest_payload = {"verdict_id": eq["verdict_id"]}
                 for k in biz_keys:
                     shortest_payload[k] = min(parsed_options[k], key=len)

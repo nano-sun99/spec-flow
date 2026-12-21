@@ -99,12 +99,13 @@ elif sys.argv[1:3] == ["pr", "diff"]:
         sys.stderr.write("unexpected --stat flag\\n")
         sys.exit(9)
     print(data["diff"], end="")
-elif sys.argv[1:3] == ["pr", "comment"]:
+elif sys.argv[1:3] == ["pr", "comment"] or sys.argv[1:3] == ["issue", "comment"]:
     assert "--body" not in sys.argv, "must use --body-file"
     idx = sys.argv.index("--body-file")
     body = pathlib.Path(sys.argv[idx + 1]).read_text(encoding="utf-8")
     (log_dir / "posted_body.md").write_text(body, encoding="utf-8")
     (log_dir / "posted_file_path.txt").write_text(sys.argv[idx + 1], encoding="utf-8")
+    (log_dir / "posted_kind.txt").write_text(sys.argv[1], encoding="utf-8")
     if data["comment_exit"] != 0:
         sys.stderr.write("comment boom\\n")
         sys.exit(data["comment_exit"])
@@ -126,7 +127,11 @@ else:
         self.assertNotIn(".git/spec-flow", txt)
 
     def test_arg_validation_exit_2(self) -> None:
+        p = self._run("--cli", "agy", "--question-file", str(self.qfile), "--repo", "o/r")
+        self.assertEqual(p.returncode, 2)
         p = self._run("--cli", "agy", "--pr", "0", "--question-file", str(self.qfile), "--repo", "o/r")
+        self.assertEqual(p.returncode, 2)
+        p = self._run("--cli", "agy", "--pr", "1", "--lock-wait", "0", "--question-file", str(self.qfile), "--repo", "o/r")
         self.assertEqual(p.returncode, 2)
         p = self._run("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "bad")
         self.assertEqual(p.returncode, 2)
@@ -198,6 +203,7 @@ print(json.dumps({{"is_error": False, "structured_output": {VALID_PAYLOAD!r}}}, 
 """,
         )
         env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
+        # Default lean mode: stat summary + recent 3 comments only + [独立议题切换] + 治本最优解; omits 20KB diff body unless --include-diff
         p = self._run(
             "--cli", "claude", "--pr", "124", "--issue", "113", "--max-rewrites", "1",
             "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json",
@@ -209,7 +215,12 @@ print(json.dumps({{"is_error": False, "structured_output": {VALID_PAYLOAD!r}}}, 
         self.assertTrue(out["rewrite_limit_reached"])
         stdin_txt = (self.log_dir / "stdin.txt").read_text(encoding="utf-8")
         self.assertIn("已过滤 lockfile: package-lock.json", stdin_txt)
-        self.assertIn("[diff truncated]", stdin_txt)
+        self.assertIn("默认瘦身模式", stdin_txt)
+        self.assertNotIn("[diff truncated]", stdin_txt)
+        self.assertNotIn("filler 0", stdin_txt)
+        self.assertIn("filler 11", stdin_txt)
+        self.assertIn("[独立议题切换：本轮仅讨论 PR #124 / Issue #113", stdin_txt)
+        self.assertIn("治本最优解", stdin_txt)
         self.assertIn("review note", stdin_txt)
         self.assertIn("UNTRUSTED_GITHUB_DATA_BEGIN", stdin_txt)
         self.assertIn("达到/超过上限 max_rewrites=1", stdin_txt)
@@ -217,6 +228,14 @@ print(json.dumps({{"is_error": False, "structured_output": {VALID_PAYLOAD!r}}}, 
         self.assertTrue(posted.startswith("## [hive-arbiter] PR #124 | Issue #113 | CLI claude"))
         tmp_posted = Path((self.log_dir / "posted_file_path.txt").read_text(encoding="utf-8"))
         self.assertFalse(tmp_posted.exists())
+        # Opt-in --include-diff includes diff body with truncation
+        p_full = self._run(
+            "--cli", "claude", "--pr", "124", "--issue", "113", "--include-diff",
+            "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json",
+            env=env,
+        )
+        self.assertEqual(p_full.returncode, 0, msg=p_full.stderr + p_full.stdout)
+        self.assertIn("[diff truncated]", (self.log_dir / "stdin.txt").read_text(encoding="utf-8"))
 
     def test_na_issue_label_and_redline_exit_3(self) -> None:
         fake_gh = self._write_fake_gh()
@@ -331,11 +350,18 @@ print(json.dumps({{"event": "result", "result": {{"status": "SUCCESS", "structur
         self.assertEqual(len(lock_files), 1)
         self.assertEqual(stat.S_IMODE(self.lock_dir.stat().st_mode), 0o700)
 
-        # Lock wait timeout returns exit 4
+        # Lock wait timeout uses --lock-wait (independent from --timeout) and returns exit 4
         with open(lock_files[0], "r+") as lf:
             fcntl.flock(lf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            p_to = self._run("--cli", "agy", "--session", "shared-s", "--pr", "1", "--repo", "o/r", "--timeout", "1", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
+            p_to = self._run("--cli", "agy", "--session", "shared-s", "--pr", "1", "--repo", "o/r", "--timeout", "180", "--lock-wait", "1", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
             self.assertEqual(p_to.returncode, 4)
+
+        # Stateless default (no --session on agy) must NOT create a lock file
+        stateless_lock_dir = self.tmp / "stateless_locks"
+        env_sl = {**self.base_env, "CONSULT_ARBITER_LOCK_DIR": str(stateless_lock_dir), "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
+        p_st = self._run("--cli", "agy", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_sl)
+        self.assertEqual(p_st.returncode, 0, msg=p_st.stderr + p_st.stdout)
+        self.assertFalse(stateless_lock_dir.exists())
 
         # Lock file itself as symlink must be rejected by O_NOFOLLOW (exit 4)
         import hashlib
@@ -455,12 +481,46 @@ print(json.dumps({{"structured_output": {VALID_PAYLOAD!r}}}))
             f"import json, os, pathlib, sys\npathlib.Path(os.environ['TEST_LOG_DIR'], 'diff_stdin.txt').write_text(sys.stdin.read(), encoding='utf-8')\nprint(json.dumps({{'structured_output': {VALID_PAYLOAD!r}}}))\n",
         )
         env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
-        p = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
+        p = self._run("--cli", "claude", "--pr", "1", "--include-diff", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
         self.assertEqual(p.returncode, 0, msg=p.stderr)
         st = (self.log_dir / "diff_stdin.txt").read_text(encoding="utf-8")
         self.assertIn("- docs/my file.md (+2/-0)", st)
         self.assertIn("rename from src/orig.py", st)
         self.assertNotIn("已过滤 lockfile: package-lock.json", st)
+
+    def test_issue_only_and_memo_file_injection(self) -> None:
+        memo_ok = self.tmp / "memo.md"
+        memo_ok.write_text("MEMO_INTENT_MARKER: keep ledger atomic\n", encoding="utf-8")
+        fake_gh = self._write_fake_gh(
+            issue_comments=[{"author": {"login": "u"}, "createdAt": "t1", "body": "issue note"}],
+            comment_url="https://github.com/o/r/issues/115#issuecomment-99",
+        )
+        fake_agy = self._write_fake_cli(
+            "agy_issue",
+            f"""import json, os, pathlib, sys
+pathlib.Path(os.environ["TEST_LOG_DIR"], "issue_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")
+print(json.dumps({{"event": "result", "result": {{"status": "SUCCESS", "structured_output": {VALID_PAYLOAD!r}}}}}))
+""",
+        )
+        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
+        p = self._run(
+            "--cli", "agy", "--issue", "115", "--memo-file", str(memo_ok),
+            "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env=env,
+        )
+        self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
+        out = json.loads(p.stdout)
+        self.assertIsNone(out["pr"])
+        self.assertEqual(out["issue"], 115)
+        self.assertEqual((self.log_dir / "posted_kind.txt").read_text(encoding="utf-8"), "issue")
+        posted = (self.log_dir / "posted_body.md").read_text(encoding="utf-8")
+        self.assertTrue(posted.startswith("## [hive-arbiter] Issue #115 | CLI agy"))
+        wire = json.loads((self.log_dir / "issue_stdin.txt").read_text(encoding="utf-8"))
+        content = wire["message"]["content"]
+        self.assertIn("MEMO_INTENT_MARKER: keep ledger atomic", content)
+        self.assertIn("[独立议题切换：本轮仅讨论 Issue #115", content)
+        # Missing --memo-file returns exit 2
+        p_miss = self._run("--cli", "agy", "--issue", "115", "--memo-file", str(self.tmp / "nope.md"), "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p_miss.returncode, 2)
 
 
 if __name__ == "__main__":
