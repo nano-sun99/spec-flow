@@ -35,6 +35,7 @@
 | [2026-12-16 读序条件死锁与 D1 不拆初判绕过 D2 体量复核及 Lane A 审核](2026-12-16-reading-order-deadlock-and-unreviewed-n1.md) | 开 spec 阶段把业务「一把做完」错译为单 PR、自认不拆跳过 `split-planning`，或 Lane A 遇写死不拆的大体量终稿却未核免拆举证时 | 读序死锁、开 spec 必读、D1 初态、D2 体量复核、N=1 免拆举证、已拍板不复审边界、单一正文减法 |
 | [2026-12-21 交付期 Hive Mind 缺乏宪章授权与极薄控制面引发绕钩、重画免审与算力放大](2026-12-21-hive-delivery-charter-and-control-plane.md) | 准备以 Hive Mind 推进多单交付、遇到 R3 后想重画免审、或非本 PR 存量缺陷与低危项拖入多轮返工时 | 交付宪章、L0-5、hive-delivery、控制面、绕钩、撤权锁、重画必重审、Pre-existing、上下文接力、算力放大 |
 | [2026-12-21 方案期蜂群盲审打靶遇上层规矩与本地钩子阻断，引发静默单人退化与架构/性能漏检](2026-12-21-hive-critique-blocked-by-global-rule-and-silent-fallback.md) | 方案期打靶遇上层规矩或钩子阻断、考虑退化单人自查、或审阅草案时担心无声漏掉架构/性能风险轴及退化说明埋在文末 | hive-critique、风险轴筛选、排除理由、静默退化、L0-7、钩子阻断、交稿亮账、N+1、全量加载、Lane A 底座 |
+| [2026-12-21 本地状态机膨胀与托管权责写偏引发主控内耗、误拉闸与 R3 扰人](2026-12-21-stateless-hive-delivery-postmortem.md) | 评估是否引入第二套本地状态机、遇裁决会话 ID 导入更新、或已启裁决官却在 R3 撞停弹窗打扰人类与全开双路重审时 | 无状态、consult-arbiter、双账本、会话锁、R3 内部闭环、动态降档、重画去重、38.7% 内耗、5 根骨头 |
 
 ## 选材口径
 

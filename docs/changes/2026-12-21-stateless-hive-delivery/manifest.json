@@ -1,0 +1,365 @@
+{
+  "schema": 2,
+  "change": "2026-12-21-stateless-hive-delivery",
+  "title": "无状态真托管交付期 Hive Mind 与 scripts/consult-arbiter.py（删除 scripts/hive.py 状态机）",
+  "base": "c54f8c6f74c1b6731b515425eebe22d6db6b8be8",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md"
+      ],
+      "summary": "重写 hive-delivery.md 至 <2,800 字，废除本地黑板/6 原语/带外恢复，唯一真相源回归 Git+GitHub，补轻量状态评论、点名恢复、单单停摆 vs 全局 L0-4、跨 PR [hive-rewrite] 去重、有界裁决官优先闭环、scripts/consult-arbiter.py 与合前只读 5 核",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/review-contract.md"
+      ],
+      "summary": "精准修订 :16,20,21：R2/R3 仅复核与局部重画默认 light，已启裁决官未超重画上限撞 R3 先交裁决官，消除重审歧义为按新全量 diff 重新独立审核",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "hive\\.py|test-hive\\.py|charter\\.json|ACTIVE_CHARTER|spec-flow/hive|charter (?:init|halt|resume|clear)|record-review|mark-rewrite|arbiter\\.lock|rewrite_pending_review|rewrite_excluded_shas|rewrite_epoch|oscillation_warn|introduced_by_rework|review_state|merge_ready_counts|max_unplanned_fix_prs|带外|out_of_band|out-of-band|独立重审|必重审",
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-18-hive-mind-and-role-context-isolation.md",
+          "match": "重画必重审升级",
+          "count": 1,
+          "reason": "ADR-20261218 顶部取代关系保留历史原词说明，正文零改写",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "1 必重审 /",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "1 必重审、R",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "` 带外恢复",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "arbiter.lock",
+          "count": 3,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "charter.json",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "hive.py",
+          "count": 8,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "mark-rewrite",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "record-review",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "rewrite_epoch",
+          "count": 2,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "rewrite_pending_review",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "spec-flow/hive",
+          "count": 2,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "test-hive.py",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "基线必重审」严",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "类侧带外证明",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "重画必重审」堵",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "重画必重审升级",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "锁、带外凭证",
+          "count": 1,
+          "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": " 与带外 n",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": " 中带外 n",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "ACTIVE_CHARTER",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "arbiter.lock",
+          "count": 2,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "charter.json",
+          "count": 4,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "hive.py",
+          "count": 11,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "max_unplanned_fix_prs",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "rewrite_excluded_shas",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "rewrite_pending_review",
+          "count": 2,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "test-hive.py",
+          "count": 2,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "取消带外 n",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "死卡带外 G",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "独立重审",
+          "count": 2,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "锁、带外恢复",
+          "count": 1,
+          "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/README.md",
+          "match": "hive.py",
+          "count": 2,
+          "reason": "ADR 索引表说明新旧 ADR 的取代边界",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        },
+        {
+          "file": "docs/decisions/README.md",
+          "match": "机、带外恢复",
+          "count": 1,
+          "reason": "ADR 索引表说明新旧 ADR 的取代边界",
+          "reviewer": "review-agent",
+          "review_ref": "PR #262"
+        }
+      ]
+    },
+    {
+      "query": "hive\\.py|test-hive\\.py|charter\\.json|ACTIVE_CHARTER|spec-flow/hive|charter (?:init|halt|resume|clear)|record-review|mark-rewrite|arbiter\\.lock|rewrite_pending_review|rewrite_excluded_shas|rewrite_epoch|oscillation_warn|introduced_by_rework|review_state|merge_ready_counts|max_unplanned_fix_prs|带外|out_of_band|out-of-band|独立重审|必重审",
+      "scope": [
+        "README.md",
+        "README.zh-CN.md",
+        "evals/README.md"
+      ],
+      "scope_reason": "补充扫描默认规则域之外的双语现状 README 与 evals/README.md；脚本 scripts/ 与 evals/scenarios/ 由 AC-6 互补 git grep 校验（因 check-change.py 仅扫 .md/.tsv/.txt）"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "scripts/hive.py 与 .git/spec-flow/ 本地黑板是否彻底移除且无转发垫片",
+      "conclusion": "changed",
+      "evidence": "git rm scripts/hive.py scripts/test-hive.py；scripts/consult-arbiter.py（442 行，硬上限 ≤450 行）零本地状态、零 HIVE_* 引用；scripts/ 与 evals/scenarios/ 互补 git grep 返回 EXIT=1 零匹配"
+    },
+    {
+      "item": "hive-delivery.md 与 review-contract.md 预算、锚点、OWNER_CHECKS 及托管权责是否一致",
+      "conclusion": "changed",
+      "evidence": "hive-delivery.md 2,699 字/37 行；review-contract.md 4,318 字/91 行且仅改 :16,20,21（:20 186 字 ≤205）；OWNER_CHECKS 更新为 6 项并过 test-check-docs.py；check-docs.sh 绿且零新 [黄]"
+    },
+    {
+      "item": "scripts/consult-arbiter.py 与 SH-4 契约及 3 CLI 真机烟测是否一致",
+      "conclusion": "changed",
+      "evidence": "test-consult-arbiter.py 8/8 OK；真机 claude/codex/agy 烟测均 rc=0 返回合法 5 字段 JSON；agy --settings 扩展 deny 别名实测 rc=0（file_exists=False）"
+    },
+    {
+      "item": "ADR 原子切换与旧 ADR 原正文零改写及规格归档",
+      "conclusion": "changed",
+      "evidence": "ADR-20261221-stateless-hive-delivery 切生效中并指归档规格；ADR-20261221 仅改顶部 :4 与 :9（:11-93 零 diff）；docs/decisions/README.md 同步；规格已 git mv 至 docs/specs/archive/ 并加历史快照横幅"
+    },
+    {
+      "item": "双语 README、evals/README.md、Eval 32–35、test-run-eval.py 与第 30 条案例同步",
+      "conclusion": "changed",
+      "evidence": "双语 README 12/12 节标记同步且注明旧 35/35 基线快照待刷新；evals 32–35 与 test-run-eval.py 同步并全过去泄题与 pick_longest 断言；新增第 30 条案例并登记 INDEX.md 与 references/README.md"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "按 ADR-20261221-stateless-hive-delivery 废除 scripts/hive.py 本地状态机与双账本，切换为 Git+GitHub 唯一真相源 + 唯一无状态 scripts/consult-arbiter.py（≤450 行）+ 有界真托管与动态降档规则",
+    "old_behaviors": [
+      "scripts/hive.py（3,338 行）与 scripts/test-hive.py（2,157 行）的 6 原语本地状态机",
+      ".git/spec-flow/ 本地黑板（charter.json / ACTIVE_CHARTER / tasks/*.json / events.jsonl）与带外 nonce/评论恢复仪式",
+      "共享目录快照锁与焊死旧设计会话 ID 逼出 /tmp 套壳 wrapper",
+      "hive-delivery.md 与 review-contract.md 将 R3 撞停/重画无条件写入停报人类清单并阻断已启裁决官内部闭环",
+      "「禁写死 R2 轻」与「重画后至少独立重审 1 轮」字面歧义导致全开双路 heavy",
+      "无载体 max_unplanned_fix_prs 及父/子单表格行正则强匹配拦截"
+    ]
+  }
+}

@@ -1,12 +1,12 @@
 # ADR-20261221 · 交付期 Hive Mind 灵活调度、L0-5 宪章例外与极薄确定性控制面
 
 - **ID**：`ADR-20261221-hive-delivery-and-thin-control-plane`
-- **状态**：生效中（2026-12-21 随实施单 `W1-1` 同组件 3 manifest 原子生效）
+- **状态**：生效中（部分取代；2026-12-21 随实施单 `W1-1` 生效，部分条款已由 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 取代）
 - **日期**：2026-12-21
 - **关联规格**：[2026-12-21-hive-delivery-and-control-plane.md](../specs/archive/2026-12-21-hive-delivery-and-control-plane.md)
 - **决策人**：用户（2026-12-21 承重选项拍板 Q1–Q4、D1 范围确认、D2 同卡 L0-8 终核方案 B 及 D3 改旧 L0-8 补「派工」2 字：`L0-1` 补互指 + 精简 `L0-5` 覆盖常规派工审合与变更记录，实测 `59` 行 / `2,790` 字）
 - **适用范围**：`spec-flow` 交付期 Hive Mind 自治调度、`00-constitution.md` 宪章例外条款、`references/25-standards/` 领域规范构成、`review-contract.md` 正式审核与重画门禁、极薄确定性控制面 `scripts/hive.py`、跨客户端标准租约契约及行为 Eval 套件
-- **取代关系**：部分取代 [ADR-20261218](2026-12-18-hive-mind-and-role-context-isolation.md) 中「`25-standards/` 固定 10 份具体构成」「`00-constitution.md` 零改动」及「`HM-2` 正式 D2/D4 审核（`review-contract.md` 保持不动，不含交付期显式宪章与严重度/老 Bug 分流/重画必重审升级）」条款（`HM-1` 停补丁跑步机与必读核 `< 14,000` 字预算、`HM-2` 方案期三拍打靶与 `hive-critique.md`、`HM-3` 三角色上下文隔离与 `SKILL.md` 短路守卫、`HM-4` 连续 4 节 `15-records` / 单写者黑板 / Wave 多选派工持续有效）。本 ADR 随方案 PR D3 合并为过渡态；待实施单 `W1-1` 同提交原子完成「本 ADR 切 `生效中` + `ADR-20261218` 顶部部分取代互链（不动 `HM-1`–`HM-4` 原正文）+ `docs/decisions/README.md` 索引登记 + 规则树切换 + 组件 3 `manifest.json`」，确保两端同提交生效；[ADR-20261217](2026-12-17-unified-full-standard-and-anti-rot.md)（`UF-1`–`UF-4`）与 [ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md)（`UH-1`–`UH-3`）继续沿用。
+- **取代关系**：部分取代 [ADR-20261218](2026-12-18-hive-mind-and-role-context-isolation.md) 中「`25-standards/` 固定 10 份具体构成」「`00-constitution.md` 零改动」及「`HM-2` 正式 D2/D4 审核（`review-contract.md` 保持不动，不含交付期显式宪章与严重度/老 Bug 分流/重画必重审升级）」条款（`HM-1` 停补丁跑步机与必读核 `< 14,000` 字预算、`HM-2` 方案期三拍打靶与 `hive-critique.md`、`HM-3` 三角色上下文隔离与 `SKILL.md` 短路守卫、`HM-4` 连续 4 节 `15-records` / 单写者黑板 / Wave 多选派工持续有效）。本 ADR 随方案 PR D3 合并为过渡态；待实施单 `W1-1` 同提交原子完成「本 ADR 切 `生效中` + `ADR-20261218` 顶部部分取代互链（不动 `HM-1`–`HM-4` 原正文）+ `docs/decisions/README.md` 索引登记 + 规则树切换 + 组件 3 `manifest.json`」，确保两端同提交生效；[ADR-20261217](2026-12-17-unified-full-standard-and-anti-rot.md)（`UF-1`–`UF-4`）与 [ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md)（`UH-1`–`UH-3`）继续沿用。后续已由 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 部分取代 `HD-2`（`scripts/hive.py` 状态机与本地黑板）、`HD-1` 带外恢复仪式、`HD-3` 控制面锁/旧 SHA 机械兜底及 `HD-4.3`/`HD-4.4` 中「不写死 R2 轻」与「R3 无条件叫人」条款（`L0-5` 例外、5 根骨头与裁决官三硬禁令继续有效，保留历史原正文零改写）。
 
 ---
 

@@ -14,7 +14,7 @@
 | L2 | [20-decisions.md](20-decisions.md) | D0–D7 硬闸、卡片契约与标签确认 | 统筹者每次先读；硬闸对照 |
 | 领域规范 | [25-standards/](25-standards/) | 11 份领域硬规范唯一正文（全量内置） | 开 spec/打靶/派审/交付/替换/多单/发版/UI/ADR |
 | 操作走法 | [30-playbooks/](30-playbooks/) | 4 份纯参考走法（示例非必须） | 开 spec/直接干/续 issue/建 worktree |
-| L4 | [40-cases/INDEX.md](40-cases/INDEX.md) | 29 条案例（只叙述提议，非授权） | 异常或无落点 |
+| L4 | [40-cases/INDEX.md](40-cases/INDEX.md) | 30 条案例（只叙述提议，非授权） | 异常或无落点 |
 | 接入 | [50-adapters/README.md](50-adapters/README.md) | 只指向式接入、单块 9 行档案与 `adopt.py` 用法 | 接入或升级 |
 
 ## 每层边界
