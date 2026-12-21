@@ -543,17 +543,122 @@ class HiveControlPlaneTest(unittest.TestCase):
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertFalse(self._read_charter()["halted"])
 
-        # revoke + 一次性 nonce 文件消费防重放
+        # revoke + 黑板内一次性 nonce 文件消费防重放
         self.assertEqual(self.run_hive("charter", "revoke", "--parent", "49", "--reason", "pause").returncode, 0)
-        nonce = self.tmp / "resume.nonce"
-        nonce.write_text("human-ok-nonce-123\n", encoding="utf-8")
-        r_ok = self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(nonce))
-        self.assertEqual(r_ok.returncode, 0, r_ok.stderr)
-        self.assertFalse(nonce.exists())
-        # 重放同一文件失败
-        self.assertEqual(self.run_hive("charter", "revoke", "--parent", "49", "--reason", "pause2").returncode, 0)
+        sf_dir = self.repo / ".git" / "spec-flow"
+        # 黑板目录外 nonce -> 拒 (exit 3) 且不删除
+        outside_nonce = self.tmp / "outside.nonce"
+        outside_nonce.write_text("outside-123\n", encoding="utf-8")
         self.assertEqual(
-            self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(nonce)).returncode, 3
+            self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(outside_nonce)).returncode, 3
+        )
+        self.assertTrue(outside_nonce.exists())
+
+        # 黑板内符号链接 / FIFO / 控制文件 -> 全部拒 (exit 3)
+        real_nonce = sf_dir / "real.nonce"
+        real_nonce.write_text("human-ok-nonce-123\n", encoding="utf-8")
+        sym_nonce = sf_dir / "link.nonce"
+        os.symlink(real_nonce, sym_nonce)
+        self.assertEqual(
+            self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(sym_nonce)).returncode, 3
+        )
+        sym_nonce.unlink()
+        fifo_nonce = sf_dir / "fifo.nonce"
+        os.mkfifo(fifo_nonce)
+        self.assertEqual(
+            self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(fifo_nonce)).returncode, 3
+        )
+        fifo_nonce.unlink()
+        self.assertEqual(
+            self.run_hive(
+                "charter", "resume", "--parent", "49", "--proof-nonce-file", str(self._hive_dir() / "charter.json")
+            ).returncode,
+            3,
+        )
+
+        # 合法黑板内普通 nonce -> exit 0 并删除
+        r_ok = self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(real_nonce))
+        self.assertEqual(r_ok.returncode, 0, r_ok.stderr)
+        self.assertFalse(real_nonce.exists())
+
+        # 新建文件填入相同 nonce 内容重放 -> exit 3
+        self.assertEqual(self.run_hive("charter", "revoke", "--parent", "49", "--reason", "pause2").returncode, 0)
+        replay_nonce = sf_dir / "replay.nonce"
+        replay_nonce.write_text("human-ok-nonce-123\n", encoding="utf-8")
+        self.assertEqual(
+            self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(replay_nonce)).returncode, 3
+        )
+        self.assertFalse(replay_nonce.exists())
+        # 文件已消费不存在 -> exit 3
+        self.assertEqual(
+            self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(real_nonce)).returncode, 3
+        )
+
+    def test_resume_comment_fail_closed_and_missing_charter_no_empty_dir(self) -> None:
+        # L-1/F-7: 无宪章调用 revoke/halt/resume/clear 不留空 hive-77 目录
+        for sub in (
+            ("charter", "revoke", "--parent", "77", "--reason", "x"),
+            ("charter", "halt", "--parent", "77", "--reason", "x"),
+            ("charter", "resume", "--parent", "77", "--proof-comment-url", "https://github.com/acme/demo/issues/77#issuecomment-1"),
+            ("charter", "clear", "--parent", "77"),
+        ):
+            self.assertEqual(self.run_hive(*sub).returncode, 3)
+            self.assertFalse((self.repo / ".git" / "spec-flow" / "hive-77").exists())
+
+        # H-2/F-9: 空 issue_url / 跨仓 issue_url / 非 User type / 缺失 halted_at 一律 exit 3
+        self.assertEqual(self.init_charter().returncode, 0)
+        self.assertEqual(self.run_hive("charter", "halt", "--parent", "49", "--reason", "h").returncode, 0)
+        ch = self._read_charter()
+        future_ts = (datetime.fromisoformat(ch["halted_at"].replace("Z", "+00:00")) + timedelta(seconds=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        st = self.get_gh_state()
+        st["api_comments"] = {
+            "20": {"issue_url": "", "created_at": future_ts, "user": {"login": "alice", "type": "User"}},
+            "21": {"issue_url": "https://api.github.com/repos/evil/demo/issues/49", "created_at": future_ts, "user": {"login": "alice", "type": "User"}},
+            "22": {"issue_url": "https://api.github.com/repos/acme/demo/issues/49", "created_at": future_ts, "user": {"login": "acme-org", "type": "Organization"}},
+            "23": {"issue_url": "https://api.github.com/repos/acme/demo/issues/49", "created_at": future_ts, "user": {"login": "alice", "type": "User"}},
+        }
+        self.set_gh_state(st)
+        for cid in ("20", "21", "22"):
+            r = self.run_hive(
+                "charter", "resume", "--parent", "49",
+                "--proof-comment-url", f"https://api.github.com/repos/acme/demo/issues/comments/{cid}",
+            )
+            self.assertEqual(r.returncode, 3, f"cid={cid}: {r.stderr}")
+
+        # 同时处于 revoked + halted 但缺失 halted_at -> exit 3 (不静默忽略)
+        ch["revoked"] = True
+        ch["revoked_at"] = ch["halted_at"]
+        ch["halted_at"] = ""
+        self._write_charter(ch)
+        r_missing_ts = self.run_hive(
+            "charter", "resume", "--parent", "49",
+            "--proof-comment-url", "https://api.github.com/repos/acme/demo/issues/comments/23",
+        )
+        self.assertEqual(r_missing_ts.returncode, 3)
+
+    def test_repo_slug_and_design_session_injection_blocked(self) -> None:
+        # L-5: 禁止 .. 段
+        for bad_slug in ("acme/..", "../demo", "a..b/demo", "acme/."):
+            r = self.run_hive(
+                "charter", "init", "--parent", "49", "--repo", bad_slug,
+                "--base-branches", "main", "--issues", "50", "--quote", "ok",
+            )
+            self.assertEqual(r.returncode, 2, f"bad_slug={bad_slug}")
+        # H-6: init 拒绝前导 '-' 或非法字符 design_session_id
+        for bad_sid in ("--danger", "-p", "abc;rm -rf /", "a b"):
+            r = self.init_charter("--arbiter-cli", "claude", "--design-session", bad_sid)
+            self.assertEqual(r.returncode, 2, f"bad_sid={bad_sid}")
+        # 若宪章 JSON 被篡改注入前导 '-'，consult 仍 exit 3
+        self.assertEqual(self.init_charter("--arbiter-cli", "agy", "--design-session", "conv-safe").returncode, 0)
+        # L-5: agy 默认 fork_session=False
+        self.assertFalse(self._read_charter()["arbiter"]["fork_session"])
+        ch = self._read_charter()
+        ch["arbiter"]["design_session_id"] = "--print-timeout=0"
+        self._write_charter(ch)
+        qf = self.write_question()
+        self.assertEqual(
+            self.run_hive("consult", "--parent", "49", "--issue", "50", "--pr", "54", "--question-file", str(qf), "--dry-run").returncode,
+            3,
         )
 
     def test_charter_clear_and_abandon(self) -> None:
@@ -727,7 +832,10 @@ class HiveControlPlaneTest(unittest.TestCase):
             0,
         )
 
-        # 缺 evidence_path -> 2 且零副作用
+        # 缺 evidence_path -> 2 且零副作用（立即校验 task、events、gh_log 均未变更）
+        task_before = (self._hive_dir() / "tasks" / "issue-50.json").read_text(encoding="utf-8")
+        events_before = len(self._read_events())
+        gh_log_before = len(self.get_gh_log())
         rp_no_ev = self.write_report_json(
             "no_ev.json",
             findings=[{"id": "F1", "severity": "blocking", "file": "a.py", "line": 1, "summary": "x", "evidence_path": "  ", "pre_existing": False, "introduced_by_rework": False}],
@@ -739,6 +847,9 @@ class HiveControlPlaneTest(unittest.TestCase):
             ).returncode,
             2,
         )
+        self.assertEqual((self._hive_dir() / "tasks" / "issue-50.json").read_text(encoding="utf-8"), task_before)
+        self.assertEqual(len(self._read_events()), events_before)
+        self.assertEqual(len(self.get_gh_log()), gh_log_before)
         # CLI 与 JSON 参数失配 -> 2
         rp_mismatch = self.write_report_json("mm.json", lane="B")
         self.assertEqual(
@@ -804,23 +915,135 @@ class HiveControlPlaneTest(unittest.TestCase):
         self.assertIn("[hive-review] PR #54 | Issue #50 | Epoch 0 | Round 1 | Tier heavy | Lane A", pr_comments[0]["body"])
         self.assertIn("正文原样保留。", pr_comments[0]["body"])
 
-        # R2 本轮引入 2 条 rework 高危 -> oscillation_warning=True
-        rp_r2 = self.write_report_json(
-            "r2.json",
+        # H-1/F-2: 同桶重复覆写 Lane A / 降档 light / 同 SHA 有阻断推 R2 -> 全部 exit 3 且不增贴评
+        comments_before = len(self.get_gh_state()["posted_comments"])
+        rp_a_dup = self.write_report_json("lane_a_dup.json", lane="A", findings=[])
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "A", "--tier", "heavy", "--round", "1", "--head-sha", self.sha50, "--report-json", str(rp_a_dup),
+            ).returncode,
+            3,
+        )
+        rp_downgrade = self.write_report_json("downgrade.json", lane="single", tier="light", round_num=1, head_sha=self.sha50)
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "single", "--tier", "light", "--round", "1", "--head-sha", self.sha50, "--report-json", str(rp_downgrade),
+            ).returncode,
+            3,
+        )
+        rp_r2_same_sha = self.write_report_json("r2_same_sha.json", lane="A", round_num=2, head_sha=self.sha50)
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "A", "--tier", "heavy", "--round", "2", "--head-sha", self.sha50, "--report-json", str(rp_r2_same_sha),
+            ).returncode,
+            3,
+        )
+        self.assertEqual(len(self.get_gh_state()["posted_comments"]), comments_before)
+
+        # 推新返修提交 sha50_r2 后，R2 跨 lane 1+1 引入 2 条不同 rework 高危 -> oscillation_warning=True 且仅记 1 次
+        (self.wt50 / "app.py").write_text("print('rework r2')\n", encoding="utf-8")
+        _git(self.wt50, "add", "app.py")
+        _git(self.wt50, "commit", "-m", "rework r2")
+        sha50_r2 = _git(self.wt50, "rev-parse", "HEAD")
+        st = self.get_gh_state()
+        st["prs"]["54"]["headRefOid"] = sha50_r2
+        self.set_gh_state(st)
+
+        rp_r2_a = self.write_report_json(
+            "r2_a.json",
             lane="A",
             round_num=2,
+            head_sha=sha50_r2,
             findings=[
                 {"id": "W1", "severity": "high", "file": "app.py", "line": 1, "summary": "r1", "evidence_path": "a->b->c", "pre_existing": False, "introduced_by_rework": True},
+            ],
+        )
+        r_r2_a = self.run_hive(
+            "--json", "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--lane", "A", "--tier", "heavy", "--round", "2", "--head-sha", sha50_r2, "--report-json", str(rp_r2_a),
+        )
+        self.assertEqual(r_r2_a.returncode, 0, r_r2_a.stderr)
+        self.assertFalse(json.loads(r_r2_a.stdout)["oscillation_warning"])
+
+        rp_r2_b = self.write_report_json(
+            "r2_b.json",
+            lane="B",
+            round_num=2,
+            head_sha=sha50_r2,
+            findings=[
                 {"id": "W2", "severity": "blocking", "file": "app.py", "line": 2, "summary": "r2", "evidence_path": "d->e->f", "pre_existing": False, "introduced_by_rework": True},
             ],
         )
-        r_r2 = self.run_hive(
+        r_r2_b = self.run_hive(
             "--json", "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
-            "--lane", "A", "--tier", "heavy", "--round", "2", "--head-sha", self.sha50, "--report-json", str(rp_r2),
+            "--lane", "B", "--tier", "heavy", "--round", "2", "--head-sha", sha50_r2, "--report-json", str(rp_r2_b),
         )
-        self.assertEqual(r_r2.returncode, 0, r_r2.stderr)
-        self.assertTrue(json.loads(r_r2.stdout)["oscillation_warning"])
-        self.assertTrue(any(ev["event"] == "oscillation_warn" for ev in self._read_events()))
+        self.assertEqual(r_r2_b.returncode, 0, r_r2_b.stderr)
+        self.assertTrue(json.loads(r_r2_b.stdout)["oscillation_warning"])
+        self.assertEqual(sum(1 for ev in self._read_events() if ev["event"] == "oscillation_warn"), 1)
+
+        # F-2: 同 SHA 轮次倒退 (R1 < R2) -> exit 3
+        rp_regress = self.write_report_json("regress.json", lane="A", round_num=1, head_sha=sha50_r2)
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "A", "--tier", "heavy", "--round", "1", "--head-sha", sha50_r2, "--report-json", str(rp_regress),
+            ).returncode,
+            3,
+        )
+
+    def test_allowed_actions_and_max_review_rounds_and_corrupted_guards(self) -> None:
+        # B-2/F-1: 缺 dispatch_review / consult_arbiter 一律 exit 3（含 consult --dry-run）
+        self.assertEqual(
+            self.init_charter("--allowed-actions", "dispatch_issue,merge_pr", "--arbiter-cli", "claude").returncode,
+            0,
+        )
+        self.assertEqual(
+            self.run_hive("task", "upsert", "--parent", "49", "--issue", "50", "--pr", "54", "--stage", "in_progress").returncode,
+            0,
+        )
+        rp = self.write_report_json("no_disp_rev.json", lane="single", tier="light")
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "single", "--tier", "light", "--round", "1", "--head-sha", self.sha50, "--report-json", str(rp),
+            ).returncode,
+            3,
+        )
+        qf = self.write_question()
+        self.assertEqual(
+            self.run_hive("consult", "--parent", "49", "--issue", "50", "--pr", "54", "--question-file", str(qf), "--dry-run").returncode,
+            3,
+        )
+
+        # M-6: 超 max_review_rounds -> exit 3
+        ch = self._read_charter()
+        ch["allowed_actions"] = ["dispatch_issue", "dispatch_review", "consult_arbiter", "merge_pr"]
+        ch["budget"]["max_review_rounds"] = 1
+        self._write_charter(ch)
+        rp2 = self.write_report_json("r2_over.json", lane="single", tier="light", round_num=2)
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "single", "--tier", "light", "--round", "2", "--head-sha", self.sha50, "--report-json", str(rp2),
+            ).returncode,
+            3,
+        )
+
+        # M-6: 兄弟宪章损坏 scope_issues -> fail-closed exit 3
+        bad_dir = self.repo / ".git" / "spec-flow" / "hive-888"
+        bad_dir.mkdir(parents=True)
+        (bad_dir / "charter.json").write_text(
+            json.dumps({"schema": 1, "scope_issues": "not-a-list", "unplanned_fix_prs": [], "halted": True}),
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            self.run_hive("task", "upsert", "--parent", "49", "--issue", "50", "--stage", "in_review").returncode,
+            3,
+        )
 
     # ------------------------------------------------------------------
     # 6. consult 三大 CLI --dry-run / 正常 / 红线留评 / 改仓 halt / 超时 killpg
@@ -832,10 +1055,13 @@ class HiveControlPlaneTest(unittest.TestCase):
             self.init_charter("--arbiter-cli", "claude", "--design-session", "sess-c", "--project-cwd", str(self.repo)).returncode,
             0,
         )
+        gh_before_dry = len(self.get_gh_log())
         rc = self.run_hive(
             "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54", "--question-file", str(qf), "--dry-run"
         )
         self.assertEqual(rc.returncode, 0, rc.stderr)
+        # M-3: --dry-run 绝不调用 gh pr view / gh pr diff
+        self.assertEqual(len(self.get_gh_log()), gh_before_dry)
         dc = json.loads(rc.stdout)
         argv_c = dc["argv"]
         for tok in ("--resume", "sess-c", "--fork-session", "--permission-mode", "plan", "--permission-prompts", "none", "--no-session-persistence", "--disallowedTools", "Edit,Write,NotebookEdit,Bash", "--json-schema", "-p"):
@@ -1137,6 +1363,170 @@ class HiveControlPlaneTest(unittest.TestCase):
         r3 = self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54", "--reconcile", "--cleanup-worktree")
         self.assertEqual(r3.returncode, 0, r3.stderr)
         self.assertEqual(len(self.get_gh_state().get("edited_issues", [])), len(edits_after))
+
+        # B-1/M-4: --reconcile 传错 pr -> exit 3；revoked / halted -> exit 3
+        self.assertEqual(
+            self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "99", "--reconcile").returncode,
+            3,
+        )
+        self.assertEqual(self.run_hive("charter", "revoke", "--parent", "49", "--reason", "stop").returncode, 0)
+        self.assertEqual(
+            self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54", "--reconcile").returncode,
+            3,
+        )
+
+    def test_cross_pr_binding_autoclose_multiline_and_reconcile_backfill(self) -> None:
+        self._prepare_mergeable_issue50()
+        # B-1: 篡改 review_state.pr 为旧 PR #53 -> 拒合 (exit 3)
+        task = self._read_task("issue-50")
+        task["review_state"]["pr"] = 53
+        (self._hive_dir() / "tasks" / "issue-50.json").write_text(json.dumps(task, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 3)
+
+        # L-5/F-8: 篡改 lanes.single 缺 findings 数组 -> fail-closed exit 3
+        task["review_state"]["pr"] = 54
+        del task["review_state"]["lanes"]["single"]["findings"]
+        (self._hive_dir() / "tasks" / "issue-50.json").write_text(json.dumps(task, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 3)
+
+        # 恢复正常 task
+        task["review_state"]["lanes"]["single"]["findings"] = []
+        (self._hive_dir() / "tasks" / "issue-50.json").write_text(json.dumps(task, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        # H-5/F-9: 各类自动关单词变体 + 自动关父单 #49 -> 全部 exit 3
+        orig = self.get_gh_state()
+        for bad_body in (
+            "关联 issue：#50\nClose #50\n",
+            "关联 issue：#50\nFixed acme/demo#50\n",
+            "关联 issue：#50\nresolved: #50\n",
+            "关联 issue：#50\nFixes #49\n",
+        ):
+            s = json.loads(json.dumps(orig))
+            s["prs"]["54"]["body"] = bad_body
+            self.set_gh_state(s)
+            self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 3, bad_body)
+
+        # M-5: 父单分拣表命中 2 行 #54 -> 合入前预检即拦截 exit 3（不调用 gh pr merge）
+        s_multi = json.loads(json.dumps(orig))
+        s_multi["issues"]["49"]["body"] = "- [ ] #54 子单 #50\n- [ ] #54 重复行\n"
+        self.set_gh_state(s_multi)
+        merges_before = len([c for c in self.get_gh_log() if c[:2] == ["pr", "merge"]])
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 3)
+        self.assertEqual(len([c for c in self.get_gh_log() if c[:2] == ["pr", "merge"]]), merges_before)
+
+        # L-3: --reconcile 补录缺失的 merge_commit_sha 与白名单 fix/* unplanned_fix_prs
+        self.set_gh_state(orig)
+        st = self.get_gh_state()
+        st["prs"]["60"] = {
+            "number": 60, "state": "MERGED", "isDraft": False, "baseRefName": "main",
+            "headRefName": "fix/hot", "headRefOid": self.sha50, "body": "关联 issue：#49\n源自：#49\n",
+            "files": [], "mergeCommit": {"oid": "1111222233334444555566667777888899990000"},
+        }
+        self.set_gh_state(st)
+        self.assertEqual(
+            self.run_hive("task", "upsert", "--parent", "49", "--whitelist-pr", "60", "--branch", "fix/hot", "--stage", "merged").returncode,
+            0,
+        )
+        r_rec = self.run_hive("--json", "merge", "--parent", "49", "--whitelist-pr", "60", "--pr", "60", "--reconcile")
+        self.assertEqual(r_rec.returncode, 0, r_rec.stderr)
+        self.assertEqual(self._read_task("pr-60")["merge_checkpoint"]["merge_commit_sha"], "1111222233334444555566667777888899990000")
+        self.assertIn(60, self._read_charter()["unplanned_fix_prs"])
+
+    def test_binary_gate_non_ascii_late_nul_rename_type_and_prefix_declare(self) -> None:
+        self._prepare_mergeable_issue50()
+        # 1) 非 ASCII 中文名 + 8KB 文本前缀后出现 NUL 字节 + allow-binary 前缀碰撞 (big.bin2 不放行 big.bin)
+        cn_name = "资源文件.bin"
+        payload = b"a" * 16384 + b"\x00" + b"b" * (1024 * 1024)
+        (self.wt50 / cn_name).write_bytes(payload)
+        _git(self.wt50, "add", cn_name)
+        _git(self.wt50, "commit", "-m", "add non-ascii late nul bin")
+        sha1 = _git(self.wt50, "rev-parse", "HEAD")
+        st = self.get_gh_state()
+        st["prs"]["54"]["headRefOid"] = sha1
+        st["prs"]["54"]["body"] = f"关联 issue：#50\nallow-binary: {cn_name}2\n"
+        self.set_gh_state(st)
+        rp1 = self.write_report_json("bin_cn.json", lane="single", tier="light", head_sha=sha1)
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "single", "--tier", "light", "--round", "1", "--head-sha", sha1, "--report-json", str(rp1),
+            ).returncode,
+            0,
+        )
+        # allow-binary 前缀碰撞不应放行
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 3)
+
+        # 2) 重命名 (R) 仍被拦截
+        renamed = "重命名资产.bin"
+        _git(self.wt50, "mv", cn_name, renamed)
+        _git(self.wt50, "commit", "-m", "rename bin")
+        sha2 = _git(self.wt50, "rev-parse", "HEAD")
+        st["prs"]["54"]["headRefOid"] = sha2
+        st["prs"]["54"]["body"] = f"关联 issue：#50\nallow-binary: {cn_name}\n"
+        self.set_gh_state(st)
+        rp2 = self.write_report_json("bin_ren.json", lane="single", tier="light", head_sha=sha2)
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--lane", "single", "--tier", "light", "--round", "1", "--head-sha", sha2, "--report-json", str(rp2),
+            ).returncode,
+            0,
+        )
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 3)
+
+        # 3) 缺失 baseRefName -> fail-closed exit 3
+        st["prs"]["54"]["body"] = f"关联 issue：#50\nallow-binary: `{renamed}`\n"
+        ch = self._read_charter()
+        ch["allowed_base_branches"] = ["main", "nonexistent-base"]
+        self._write_charter(ch)
+        st["prs"]["54"]["baseRefName"] = "nonexistent-base"
+        self.set_gh_state(st)
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 3)
+
+        # 4) 正确全名反引号声明 + 存在 baseRefName -> 放行
+        st["prs"]["54"]["baseRefName"] = "main"
+        self.set_gh_state(st)
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "50", "--pr", "54").returncode, 0)
+
+    def test_binary_gate_type_replace_symlink_to_large_binary(self) -> None:
+        # 基准分支 main 先有软链，PR 分支将其类型替换 (T) 为 > 1MB 二进制文件
+        os.symlink("README.md", self.repo / "link_obj")
+        _git(self.repo, "add", "link_obj")
+        _git(self.repo, "commit", "-m", "add symlink")
+        wt_t = self.tmp / "wt-type"
+        _git(self.repo, "worktree", "add", "-b", "issue/51", str(wt_t), "main")
+        (wt_t / "link_obj").unlink()
+        (wt_t / "link_obj").write_bytes(b"\x00" * (1024 * 1024 + 128))
+        _git(wt_t, "add", "link_obj")
+        _git(wt_t, "commit", "-m", "replace symlink with big binary")
+        t_sha = _git(wt_t, "rev-parse", "HEAD")
+
+        self.assertEqual(self.init_charter().returncode, 0)
+        st = self.get_gh_state()
+        st["issues"]["49"]["body"] = "- [ ] #55 子单 #51\n"
+        st["issues"]["51"]["body"] = "子单 #51 关联 PR #55\n"
+        st["prs"]["55"] = {
+            "number": 55, "state": "OPEN", "isDraft": False, "baseRefName": "main",
+            "headRefName": "issue/51", "headRefOid": t_sha, "body": "关联 issue：#51\n",
+            "files": [{"path": "link_obj"}], "mergeCommit": None,
+        }
+        self.set_gh_state(st)
+        self.assertEqual(
+            self.run_hive(
+                "task", "upsert", "--parent", "49", "--issue", "51",
+                "--pr", "55", "--branch", "issue/51", "--worktree", str(wt_t), "--stage", "in_progress",
+            ).returncode,
+            0,
+        )
+        rp = self.write_report_json("type_rep.json", issue=51, pr=55, lane="single", tier="light", head_sha=t_sha)
+        self.assertEqual(
+            self.run_hive(
+                "record-review", "--parent", "49", "--issue", "51", "--pr", "55",
+                "--lane", "single", "--tier", "light", "--round", "1", "--head-sha", t_sha, "--report-json", str(rp),
+            ).returncode,
+            0,
+        )
+        self.assertEqual(self.run_hive("merge", "--parent", "49", "--issue", "51", "--pr", "55").returncode, 3)
 
     def test_merge_optimistic_updated_at_conflict_aborts_overwrite(self) -> None:
         self._prepare_mergeable_issue50()

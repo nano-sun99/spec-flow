@@ -23,6 +23,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -75,6 +76,10 @@ DIFF_PREVIEW_LIMIT = 20000
 STDIN_PREVIEW_LIMIT = 1200
 
 REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+DESIGN_SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+BLACKBOARD_CONTROL_FILES: frozenset[str] = frozenset(
+    {"charter.json", "ACTIVE_CHARTER", "events.jsonl", ".lock", ".init.lock"}
+)
 COMMENT_HTML_URL_RE = re.compile(
     r"^https://github\.com/([^/]+/[^/]+)/issues/(\d+)#issuecomment-(\d+)$"
 )
@@ -152,12 +157,20 @@ def _env_bin(env_name: str, default: str) -> str:
     return val if val else default
 
 
+def _validate_repo_slug(slug: str) -> bool:
+    if not REPO_SLUG_RE.match(slug):
+        return False
+    parts = slug.split("/")
+    return len(parts) == 2 and all(p not in ("", ".", "..") and ".." not in p for p in parts)
+
+
 def _run_proc(
     cmd: list[str],
     *,
     cwd: Path | None = None,
     stdin_text: str | None = None,
     timeout: int | None = None,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(
@@ -169,6 +182,7 @@ def _run_proc(
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
+            env=env,
             check=False,
         )
     except FileNotFoundError as exc:
@@ -449,13 +463,11 @@ def _derive_merge_ready_counts(lanes: dict[str, Any]) -> dict[str, int]:
     total = _empty_counts()
     for lane_entry in lanes.values():
         if not isinstance(lane_entry, dict):
-            continue
+            raise HiveError(EXIT_GATE, "review_state.lanes 条目非对象（fail-closed）")
         lane_findings = lane_entry.get("findings")
-        if isinstance(lane_findings, list):
-            c = _recompute_counts_from_findings(lane_findings)
-        else:
-            raw_c = lane_entry.get("counts", {})
-            c = {k: int(raw_c.get(k, 0)) for k in total}
+        if not isinstance(lane_findings, list):
+            raise HiveError(EXIT_GATE, "review_state.lanes 缺少有效 findings 数组（fail-closed）")
+        c = _recompute_counts_from_findings(lane_findings)
         for k in total:
             total[k] += int(c.get(k, 0))
     return total
@@ -475,6 +487,7 @@ def _default_task(task_key: str, kind: str, issue: int | None, pr: int | None) -
         "rewrite_pending_review": False,
         "rewrite_excluded_shas": [],
         "review_state": {
+            "pr": pr,
             "head_sha": "",
             "rewrite_epoch": 0,
             "round": 0,
@@ -502,7 +515,10 @@ def _issue_ref_regex(num: int) -> re.Pattern[str]:
 
 
 def _auto_close_regex(issue_num: int) -> re.Pattern[str]:
-    return re.compile(rf"\b(?:closes|fixes|resolves)\s*:?\s*#{issue_num}(?![0-9])", re.IGNORECASE)
+    return re.compile(
+        rf"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*(?:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#{issue_num}(?![0-9])",
+        re.IGNORECASE,
+    )
 
 
 def _link_issue_regex(issue_num: int) -> re.Pattern[str]:
@@ -553,10 +569,14 @@ def _scan_covering_locks(
         other = read_json_file(cp, error_code=EXIT_GATE)
         if not isinstance(other, dict):
             raise HiveError(EXIT_GATE, f"检测到损坏的宪章文件（fail-closed）：{cp}")
+        scope_issues = other.get("scope_issues", [])
+        unplanned_fix_prs = other.get("unplanned_fix_prs", [])
+        if not isinstance(scope_issues, list) or not isinstance(unplanned_fix_prs, list):
+            raise HiveError(EXIT_GATE, f"检测到损坏的宪章列表字段（fail-closed）：{cp}")
         covers = False
-        if issue is not None and issue in other.get("scope_issues", []):
+        if issue is not None and issue in scope_issues:
             covers = True
-        if pr is not None and pr in other.get("unplanned_fix_prs", []):
+        if pr is not None and pr in unplanned_fix_prs:
             covers = True
         if covers and (other.get("revoked") is True or other.get("halted") is True):
             raise HiveError(
@@ -660,10 +680,10 @@ def cmd_charter_init(args: argparse.Namespace) -> dict[str, Any]:
     parent = _require_parent(args.parent)
 
     gh_repo = (args.gh_repo or "").strip()
-    if not REPO_SLUG_RE.match(gh_repo):
+    if not _validate_repo_slug(gh_repo):
         raise HiveError(
             EXIT_ARG_SCHEMA,
-            f"charter init 的 --repo 必须为 owner/repo 格式（收到：{gh_repo}）；"
+            f"charter init 的 --repo 必须为合法 owner/repo 格式（收到：{gh_repo}）；"
             "本地仓路径请放在子命令前的全局 --repo <path>",
         )
     base_branches = _parse_csv_list(args.base_branches, "--base-branches")
@@ -686,6 +706,9 @@ def cmd_charter_init(args: argparse.Namespace) -> dict[str, Any]:
     arbiter_cli = (args.arbiter_cli or "").strip()
     if arbiter_cli and arbiter_cli not in ARBITER_CLIS:
         raise HiveError(EXIT_ARG_SCHEMA, f"非法 --arbiter-cli：{arbiter_cli}")
+    design_session_id = (args.design_session or "").strip()
+    if design_session_id and not DESIGN_SESSION_RE.match(design_session_id):
+        raise HiveError(EXIT_ARG_SCHEMA, f"非法 --design-session（禁止前导 '-' 或非法字符）：{design_session_id}")
     project_cwd = (args.project_cwd or "").strip()
     if project_cwd:
         pc_path = Path(project_cwd)
@@ -738,9 +761,9 @@ def cmd_charter_init(args: argparse.Namespace) -> dict[str, Any]:
                     "arbiter": {
                         "enabled": bool(arbiter_cli),
                         "cli": arbiter_cli,
-                        "design_session_id": (args.design_session or "").strip(),
+                        "design_session_id": design_session_id,
                         "readonly": True,
-                        "fork_session": (not args.no_fork_session) if arbiter_cli else False,
+                        "fork_session": (False if arbiter_cli == "agy" else (not args.no_fork_session)) if arbiter_cli else False,
                         "project_cwd": project_cwd,
                     },
                     "budget": {
@@ -853,8 +876,10 @@ def cmd_charter_revoke(args: argparse.Namespace) -> dict[str, Any]:
     reason = (args.reason or "").strip()
     if not reason:
         raise HiveError(EXIT_ARG_SCHEMA, "--reason 不能为空")
+    cp = charter_path_for(common_git_dir, parent)
+    if not cp.exists():
+        raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
     with file_lock(hive_dir_for(common_git_dir, parent) / ".lock"):
-        cp = charter_path_for(common_git_dir, parent)
         if not cp.exists():
             raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
         charter = read_json_file(cp, error_code=EXIT_GATE)
@@ -884,8 +909,10 @@ def cmd_charter_halt(args: argparse.Namespace) -> dict[str, Any]:
     reason = (args.reason or "").strip()
     if not reason:
         raise HiveError(EXIT_ARG_SCHEMA, "--reason 不能为空")
+    cp = charter_path_for(common_git_dir, parent)
+    if not cp.exists():
+        raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
     with file_lock(hive_dir_for(common_git_dir, parent) / ".lock"):
-        cp = charter_path_for(common_git_dir, parent)
         if not cp.exists():
             raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
         charter = read_json_file(cp, error_code=EXIT_GATE)
@@ -914,8 +941,11 @@ def cmd_charter_resume(args: argparse.Namespace) -> dict[str, Any]:
         raise HiveError(EXIT_ARG_SCHEMA, "必须二选一指定 --proof-comment-url 或 --proof-nonce-file")
     parsed_url = _parse_comment_url(url) if url else None
 
+    cp = charter_path_for(common_git_dir, parent)
+    if not cp.exists():
+        raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
+
     with file_lock(hive_dir_for(common_git_dir, parent) / ".lock"):
-        cp = charter_path_for(common_git_dir, parent)
         if not cp.exists():
             raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
         charter = read_json_file(cp, error_code=EXIT_GATE)
@@ -925,12 +955,14 @@ def cmd_charter_resume(args: argparse.Namespace) -> dict[str, Any]:
         lock_times: list[datetime] = []
         if charter.get("revoked"):
             dt = parse_iso_utc(str(charter.get("revoked_at", "")))
-            if dt is not None:
-                lock_times.append(dt)
+            if dt is None:
+                raise HiveError(EXIT_GATE, "宪章 revoked_at 缺失或格式非法（fail-closed）")
+            lock_times.append(dt)
         if charter.get("halted"):
             dt = parse_iso_utc(str(charter.get("halted_at", "")))
-            if dt is not None:
-                lock_times.append(dt)
+            if dt is None:
+                raise HiveError(EXIT_GATE, "宪章 halted_at 缺失或格式非法（fail-closed）")
+            lock_times.append(dt)
         if not lock_times:
             raise HiveError(EXIT_GATE, "宪章停机/撤权时间戳缺失（fail-closed）")
         lock_since = max(lock_times)
@@ -949,9 +981,13 @@ def cmd_charter_resume(args: argparse.Namespace) -> dict[str, Any]:
             )
             if not isinstance(comment, dict):
                 raise HiveError(EXIT_EXTERNAL, "gh api 返回的评论对象非 JSON dict")
-            issue_url = str(comment.get("issue_url", ""))
-            if issue_url and not re.search(rf"/issues/{parent}$", issue_url):
-                raise HiveError(EXIT_GATE, f"凭证评论不属于父单 #{parent}：{issue_url}")
+            issue_url = str(comment.get("issue_url", "")).strip().rstrip("/")
+            expected_issue_url = f"https://api.github.com/repos/{slug}/issues/{parent}"
+            if not issue_url or issue_url.lower() != expected_issue_url.lower():
+                raise HiveError(
+                    EXIT_GATE,
+                    f"凭证评论 issue_url 不匹配（期望 {expected_issue_url}，收到 {issue_url or '<空>'}）",
+                )
             created_at = parse_iso_utc(str(comment.get("created_at", "")))
             if created_at is None or created_at <= lock_since:
                 raise HiveError(
@@ -959,10 +995,13 @@ def cmd_charter_resume(args: argparse.Namespace) -> dict[str, Any]:
                     f"凭证评论时间（{comment.get('created_at', '')}）必须严格晚于锁定时间（{lock_since.isoformat()}）",
                 )
             user = comment.get("user") if isinstance(comment.get("user"), dict) else {}
-            user_type = str(user.get("type", "")).lower()
-            user_login = str(user.get("login", ""))
-            if user_type == "bot" or user_login.lower().endswith("[bot]") or not user_login:
-                raise HiveError(EXIT_GATE, f"凭证评论作者非法或为机器人：{user_login}（type={user_type}）")
+            user_type = str(user.get("type", "")).strip().lower()
+            user_login = str(user.get("login", "")).strip()
+            if user_type != "user" or not user_login or user_login.lower().endswith("[bot]"):
+                raise HiveError(
+                    EXIT_GATE,
+                    f"凭证评论作者非法或非人类 User：{user_login or '<空>'}（type={user_type or '<空>'}）",
+                )
             proof_detail = {
                 "proof_type": "comment_url",
                 "comment_id": comment_id,
@@ -970,20 +1009,69 @@ def cmd_charter_resume(args: argparse.Namespace) -> dict[str, Any]:
                 "created_at": str(comment.get("created_at", "")),
             }
         else:
-            nf = Path(nonce_file)
-            if not nf.exists() or not nf.is_file():
-                raise HiveError(EXIT_GATE, f"一次性人工 nonce 文件不存在或不可读：{nonce_file}")
-            raw_nonce = nf.read_text(encoding="utf-8").strip()
+            sf_root = spec_flow_dir(common_git_dir).resolve()
+            nf_raw = Path(nonce_file)
+            nf_abs = nf_raw if nf_raw.is_absolute() else (Path.cwd() / nf_raw)
+            if nf_raw.name in ("", ".", "..") or nf_raw.name in BLACKBOARD_CONTROL_FILES:
+                raise HiveError(EXIT_GATE, f"非法 nonce 文件名（禁止控制文件或空路径）：{nonce_file}")
+            nf_parent = nf_abs.parent.resolve()
+            nf_candidate = nf_parent / nf_raw.name
+            if sf_root not in nf_candidate.parents:
+                raise HiveError(EXIT_GATE, f"nonce 文件必须位于黑板目录 {sf_root} 内：{nonce_file}")
+
+            # 拒绝符号链接与非普通文件（不先 resolve 叶子节点以免绕过 O_NOFOLLOW，加 O_NONBLOCK 防 FIFO 挂起）
+            try:
+                chk_fd = os.open(str(nf_candidate), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except OSError as exc:
+                raise HiveError(EXIT_GATE, f"nonce 文件不可读或为符号链接（拒绝恢复）：{nonce_file}（{exc}）") from exc
+            try:
+                st_info = os.fstat(chk_fd)
+                if not stat.S_ISREG(st_info.st_mode):
+                    raise HiveError(EXIT_GATE, f"nonce 路径非普通文件（拒绝恢复）：{nonce_file}")
+            finally:
+                os.close(chk_fd)
+
+            consumed_tmp = nf_parent / f".consumed-{os.getpid()}-{int(datetime.now(timezone.utc).timestamp() * 1_000_000)}.tmp"
+            try:
+                os.replace(nf_candidate, consumed_tmp)
+            except OSError as exc:
+                raise HiveError(EXIT_GATE, f"原子消费 nonce 文件失败：{exc}") from exc
+
+            try:
+                r_fd = os.open(str(consumed_tmp), os.O_RDONLY | os.O_NOFOLLOW)
+                try:
+                    if not stat.S_ISREG(os.fstat(r_fd).st_mode):
+                        raise HiveError(EXIT_GATE, "消费后 nonce 非普通文件")
+                    with os.fdopen(r_fd, "r", encoding="utf-8") as rf:
+                        r_fd = -1
+                        raw_nonce = rf.read().strip()
+                finally:
+                    if r_fd >= 0:
+                        os.close(r_fd)
+            finally:
+                try:
+                    os.unlink(consumed_tmp)
+                except OSError:
+                    pass
+
             if not raw_nonce:
                 raise HiveError(EXIT_GATE, f"一次性人工 nonce 文件为空：{nonce_file}")
-            # 读取即消费，严禁重放
-            try:
-                nf.unlink()
-            except OSError as exc:
-                raise HiveError(EXIT_GATE, f"消费一次性 nonce 文件失败（拒绝恢复）：{exc}") from exc
+            digest = hashlib.sha256(raw_nonce.encode("utf-8")).hexdigest()
+            consumed = set(str(x) for x in charter.get("consumed_nonces", []) if isinstance(x, str))
+            for ev in read_events(common_git_dir, parent):
+                if ev.get("event") == "charter_resumed" and isinstance(ev.get("detail"), dict):
+                    prev_h = ev["detail"].get("nonce_sha256")
+                    if isinstance(prev_h, str) and prev_h:
+                        consumed.add(prev_h)
+            if digest in consumed:
+                raise HiveError(EXIT_GATE, "该 nonce 已被消费，拒绝重放")
+            consumed_list = list(charter.get("consumed_nonces", [])) if isinstance(charter.get("consumed_nonces"), list) else []
+            consumed_list.append(digest)
+            charter["consumed_nonces"] = consumed_list
             proof_detail = {
                 "proof_type": "nonce_file",
-                "nonce_sha256_prefix": hashlib.sha256(raw_nonce.encode("utf-8")).hexdigest()[:12],
+                "nonce_sha256": digest,
+                "nonce_sha256_prefix": digest[:12],
             }
 
         charter["revoked"] = False
@@ -1021,13 +1109,17 @@ def cmd_charter_clear(args: argparse.Namespace) -> dict[str, Any]:
         raise HiveError(EXIT_ARG_SCHEMA, "--abandon 必须提供非空 --reason")
 
     sf = spec_flow_dir(common_git_dir)
+    hd = hive_dir_for(common_git_dir, parent)
+    cp = charter_path_for(common_git_dir, parent)
+    if not cp.exists():
+        raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
     with file_lock(sf / ".init.lock"):
-        hd = hive_dir_for(common_git_dir, parent)
-        cp = charter_path_for(common_git_dir, parent)
         if not cp.exists():
             raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
         if abandon:
             with file_lock(hd / ".lock"):
+                if not cp.exists():
+                    raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
                 append_event(
                     common_git_dir,
                     parent,
@@ -1038,16 +1130,16 @@ def cmd_charter_clear(args: argparse.Namespace) -> dict[str, Any]:
                     "user",
                     {"reason": reason},
                 )
-            archived_root = sf / "archived"
-            archived_root.mkdir(parents=True, exist_ok=True)
-            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-            dest = archived_root / f"hive-{parent}-{stamp}"
-            idx = 1
-            while dest.exists():
-                idx += 1
-                dest = archived_root / f"hive-{parent}-{stamp}-{idx}"
-            _remove_active_pointer_if_matches(common_git_dir, parent)
-            shutil.move(str(hd), str(dest))
+                archived_root = sf / "archived"
+                archived_root.mkdir(parents=True, exist_ok=True)
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                dest = archived_root / f"hive-{parent}-{stamp}"
+                idx = 1
+                while dest.exists():
+                    idx += 1
+                    dest = archived_root / f"hive-{parent}-{stamp}-{idx}"
+                _remove_active_pointer_if_matches(common_git_dir, parent)
+                shutil.move(str(hd), str(dest))
             return {
                 "ok": True,
                 "command": "charter clear",
@@ -1057,6 +1149,8 @@ def cmd_charter_clear(args: argparse.Namespace) -> dict[str, Any]:
             }
 
         with file_lock(hd / ".lock"):
+            if not cp.exists():
+                raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章：{cp}")
             charter = read_json_file(cp, error_code=EXIT_GATE)
             scope_issues = charter.get("scope_issues", [])
             unfinished: list[str] = []
@@ -1084,8 +1178,8 @@ def cmd_charter_clear(args: argparse.Namespace) -> dict[str, Any]:
                 "orchestrator",
                 {"scope_issues": scope_issues},
             )
-        _remove_active_pointer_if_matches(common_git_dir, parent)
-        shutil.rmtree(hd)
+            _remove_active_pointer_if_matches(common_git_dir, parent)
+            shutil.rmtree(hd)
     return {
         "ok": True,
         "command": "charter clear",
@@ -1215,6 +1309,7 @@ def cmd_task_mark_rewrite(args: argparse.Namespace) -> dict[str, Any]:
             excluded.append(base_sha)
         task["rewrite_excluded_shas"] = excluded
         task["review_state"] = {
+            "pr": task.get("pr"),
             "head_sha": "",
             "rewrite_epoch": new_epoch,
             "round": 0,
@@ -1368,14 +1463,62 @@ def cmd_record_review(args: argparse.Namespace) -> dict[str, Any]:
 
     with file_lock(hd / ".lock"):
         charter = _load_and_verify_lease_locked(
-            common_git_dir, parent, issue=issue, pr=pr, check_wall=True
+            common_git_dir,
+            parent,
+            required_action="dispatch_review",
+            issue=issue,
+            pr=pr,
+            check_wall=True,
         )
         if kind == "child_issue" and issue not in charter.get("scope_issues", []):
             raise HiveError(EXIT_GATE, f"子单 #{issue} 越出宪章 scope_issues")
+        max_rounds = int(charter.get("budget", {}).get("max_review_rounds", 3))
+        if round_num > max_rounds:
+            raise HiveError(
+                EXIT_GATE,
+                f"审核轮次超出宪章预算（round={round_num} > max_review_rounds={max_rounds}）",
+            )
         task = _load_task_or_fail(common_git_dir, parent, task_key)
+        if task.get("pr") is not None and int(task["pr"]) != pr:
+            raise HiveError(EXIT_GATE, f"任务 {task_key} 已绑定 PR #{task['pr']}，与 --pr #{pr} 不一致")
         excluded = task.get("rewrite_excluded_shas", [])
         if _sha_matches_any(head_sha, excluded):
             raise HiveError(EXIT_GATE, f"head_sha {head_sha} 位于 rewrite_excluded_shas，拒绝重放旧报告")
+
+        epoch = int(task.get("rewrite_epoch", 0))
+        cur_rs = task.get("review_state", {}) if isinstance(task.get("review_state"), dict) else {}
+        cur_pr = cur_rs.get("pr")
+        cur_sha = str(cur_rs.get("head_sha", "")).strip()
+        cur_epoch = cur_rs.get("rewrite_epoch", -1)
+        cur_round = cur_rs.get("round", 0)
+        cur_req = cur_rs.get("required_lanes", []) if isinstance(cur_rs.get("required_lanes"), list) else []
+        cur_lanes = cur_rs.get("lanes", {}) if isinstance(cur_rs.get("lanes"), dict) else {}
+        same_sha_epoch_pr = (
+            bool(cur_sha)
+            and _is_strict_int(cur_pr)
+            and cur_pr == pr
+            and cur_sha.lower() == head_sha.lower()
+            and _is_strict_int(cur_epoch)
+            and cur_epoch == epoch
+        )
+        same_bucket = same_sha_epoch_pr and _is_strict_int(cur_round) and cur_round == round_num
+        if same_bucket and lane in cur_lanes:
+            raise HiveError(
+                EXIT_GATE,
+                f"同桶（PR #{pr}/SHA {head_sha}/Epoch {epoch}/Round {round_num}）已存在 Lane {lane}，拒绝静默覆写",
+            )
+        if same_sha_epoch_pr:
+            if _is_strict_int(cur_round) and round_num < cur_round:
+                raise HiveError(EXIT_GATE, f"同 SHA 轮次倒退（{round_num} < {cur_round}），拒绝覆写")
+            if set(cur_req) == {"A", "B"} and (tier == "light" or lane == "single"):
+                raise HiveError(EXIT_GATE, "同 SHA 已开启 heavy 双路审核，禁止降档为 light/single")
+            if _is_strict_int(cur_round) and round_num > cur_round and cur_lanes:
+                cur_counts = _derive_merge_ready_counts(cur_lanes)
+                if cur_counts["blocking"] > 0 or cur_counts["high"] > 0:
+                    raise HiveError(
+                        EXIT_GATE,
+                        "同 SHA 仍存在未清零阻断/高危发现，禁止推进轮次洗白桶；请推新提交 SHA 或执行 task mark-rewrite",
+                    )
 
         pr_info = _require_gh_json(
             ["pr", "view", str(pr), "--repo", charter["repo"], "--json", "number,headRefOid"],
@@ -1391,7 +1534,6 @@ def cmd_record_review(args: argparse.Namespace) -> dict[str, Any]:
                 f"--head-sha ({head_sha}) 与 PR #{pr} 当前 headRefOid ({remote_head_oid}) 不匹配",
             )
 
-        epoch = int(task.get("rewrite_epoch", 0))
         issue_label = f"#{issue}" if issue is not None else "N/A"
         header = (
             f"## [hive-review] PR #{pr} | Issue {issue_label} | Epoch {epoch} "
@@ -1408,15 +1550,9 @@ def cmd_record_review(args: argparse.Namespace) -> dict[str, Any]:
             action="gh pr comment（贴评审报告）",
         ).strip()
 
-        cur_rs = task.get("review_state", {}) if isinstance(task.get("review_state"), dict) else {}
-        same_bucket = (
-            str(cur_rs.get("head_sha", "")).lower() == head_sha.lower()
-            and int(cur_rs.get("rewrite_epoch", -1)) == epoch
-            and int(cur_rs.get("round", -1)) == round_num
-        )
         if same_bucket:
-            lanes_map = dict(cur_rs.get("lanes", {}))
-            req_lanes = list(cur_rs.get("required_lanes", []))
+            lanes_map = dict(cur_lanes)
+            req_lanes = list(cur_req)
             if tier == "heavy" or set(req_lanes) == {"A", "B"}:
                 req_lanes = ["A", "B"]
             elif not req_lanes:
@@ -1432,6 +1568,7 @@ def cmd_record_review(args: argparse.Namespace) -> dict[str, Any]:
             "recorded_at": iso_now_z(),
         }
         new_rs = {
+            "pr": pr,
             "head_sha": head_sha,
             "rewrite_epoch": epoch,
             "round": round_num,
@@ -1472,16 +1609,28 @@ def cmd_record_review(args: argparse.Namespace) -> dict[str, Any]:
         rework_high_blocking = 0
         oscillation_triggered = False
         if round_num >= 2:
-            rework_high_blocking = sum(
-                1
-                for f in findings
-                if f.get("pre_existing") is False
-                and f.get("introduced_by_rework") is True
-                and f.get("severity") in ("blocking", "high")
-            )
+            dedup_rework: set[tuple[str, int, str, str]] = set()
+            for lv in lanes_map.values():
+                for f in lv.get("findings", []):
+                    if (
+                        f.get("pre_existing") is False
+                        and f.get("introduced_by_rework") is True
+                        and f.get("severity") in ("blocking", "high")
+                    ):
+                        dedup_rework.add(
+                            (
+                                str(f.get("file", "")),
+                                int(f.get("line", 0)),
+                                str(f.get("severity", "")),
+                                str(f.get("summary", "")).strip(),
+                            )
+                        )
+            rework_high_blocking = len(dedup_rework)
             if rework_high_blocking >= 2:
+                prev_osc = bool(task.get("oscillation_warning", False))
                 task["oscillation_warning"] = True
-                oscillation_triggered = True
+                if not prev_osc:
+                    oscillation_triggered = True
 
         task["pr"] = pr
         task["updated_at"] = iso_now_z()
@@ -1576,6 +1725,8 @@ def _build_arbiter_command(
     schema_json_str: str,
     schema_file_path: str,
 ) -> list[str]:
+    if design_session_id and not DESIGN_SESSION_RE.match(design_session_id):
+        raise HiveError(EXIT_GATE, f"非法 design_session_id（禁止前导 '-' 或非法字符）：{design_session_id}")
     if cli == "claude":
         cmd = [_env_bin("HIVE_CLAUDE_BIN", "claude")]
         if design_session_id and not no_resume:
@@ -1646,10 +1797,10 @@ def _build_consult_stdin(
         for sp in sorted(specs_dir.glob("*.md"))[:20]:
             spec_refs.append(str(sp.relative_to(repo_root)))
 
-    pr_summary = "(dry-run: 未获取远端 PR 详情)"
-    comments_text = "(无评论)"
-    diff_text = "(无 diff)"
-    try:
+    pr_summary = "(dry-run: 跳过远端 gh pr view)"
+    comments_text = "(dry-run: 跳过远端评论链)"
+    diff_text = "(dry-run: 跳过远端 gh pr diff)"
+    if not dry_run:
         pr_view = _require_gh_json(
             ["pr", "view", str(pr), "--repo", gh_repo, "--json", "title,body,baseRefName,headRefOid,comments"],
             cwd=repo_root,
@@ -1671,12 +1822,7 @@ def _build_consult_stdin(
                         login = author.get("login", "") if isinstance(author, dict) else ""
                         parts.append(f"--- [{login} @ {c.get('createdAt', '')}] ---\n{c.get('body', '')}")
                 comments_text = "\n".join(parts)
-    except HiveError as exc:
-        if not dry_run:
-            raise
-        pr_summary = f"(dry-run: gh pr view 不可用：{exc.message})"
 
-    try:
         raw_diff = _require_gh_ok(
             ["pr", "diff", str(pr), "--repo", gh_repo],
             cwd=repo_root,
@@ -1686,10 +1832,6 @@ def _build_consult_stdin(
             diff_text = raw_diff[:DIFF_PREVIEW_LIMIT] + "\n... [diff truncated]"
         else:
             diff_text = raw_diff
-    except HiveError as exc:
-        if not dry_run:
-            raise
-        diff_text = f"(dry-run: gh pr diff 不可用：{exc.message})"
 
     return "\n\n".join(
         [
@@ -1769,7 +1911,16 @@ def _run_arbiter_subprocess(
             os.killpg(proc.pid, signal.SIGKILL)
         except OSError:
             pass
-        out, err = proc.communicate()
+        try:
+            out, err = proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            for pipe in (proc.stdin, proc.stdout, proc.stderr):
+                if pipe is not None:
+                    try:
+                        pipe.close()
+                    except OSError:
+                        pass
+            out, err = "", ""
     return proc.returncode if proc.returncode is not None else -1, out, err, timed_out
 
 
@@ -1801,7 +1952,12 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
     schema_json_str = json.dumps(ARBITER_OUTPUT_SCHEMA, ensure_ascii=False, separators=(",", ":"))
     with file_lock(hd / ".lock"):
         charter = _load_and_verify_lease_locked(
-            common_git_dir, parent, issue=issue, pr=pr, check_wall=True
+            common_git_dir,
+            parent,
+            required_action="consult_arbiter",
+            issue=issue,
+            pr=pr,
+            check_wall=True,
         )
         if kind == "child_issue" and issue not in charter.get("scope_issues", []):
             raise HiveError(EXIT_GATE, f"子单 #{issue} 越出宪章 scope_issues")
@@ -1986,46 +2142,69 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def _is_binary_declared(pr_body: str, rel_path: str) -> bool:
-    escaped = re.escape(rel_path)
-    return bool(
-        re.search(rf"(?:allow-binary|binary-allow|声明二进制)\s*[：:]\s*`?{escaped}`?", pr_body, re.IGNORECASE)
-    )
+    for line in pr_body.splitlines():
+        m = re.match(
+            r"^\s*(?:[-*]\s+)?(?:allow-binary|binary-allow|声明二进制)\s*[：:]\s*(.+?)\s*$",
+            line,
+            re.IGNORECASE,
+        )
+        if not m:
+            continue
+        val = m.group(1).strip()
+        if val.startswith("`") and val.endswith("`") and len(val) >= 2:
+            val = val[1:-1]
+        if val == rel_path:
+            return True
+    return False
 
 
 def _check_blob_large_binary(wt: Path, rev: str, rel_path: str, numstat_is_binary: bool) -> tuple[bool, int]:
     size_proc = _run_proc(["git", "-C", str(wt), "cat-file", "-s", f"{rev}:{rel_path}"])
     if size_proc.returncode != 0:
-        return False, 0
+        err = (size_proc.stderr or size_proc.stdout or "").strip()
+        raise HiveError(EXIT_GATE, f"无法读取 PR 变更文件大小（fail-closed）：{rel_path} {err}")
     try:
         size = int(size_proc.stdout.strip())
-    except ValueError:
-        return False, 0
+    except ValueError as exc:
+        raise HiveError(EXIT_GATE, f"文件大小返回值非法（fail-closed）：{rel_path}") from exc
     if size <= MAX_BINARY_BYTES:
         return False, size
     if numstat_is_binary:
         return True, size
     try:
         p = subprocess.Popen(
-            ["git", "-C", str(wt), "show", f"{rev}:{rel_path}"],
+            ["git", "-C", str(wt), "cat-file", "blob", f"{rev}:{rel_path}"],
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
         )
+        found_nul = False
         try:
             assert p.stdout is not None
-            sample = p.stdout.read(8192)
+            while True:
+                chunk = p.stdout.read(65536)
+                if not chunk:
+                    break
+                if b"\x00" in chunk:
+                    found_nul = True
+                    break
         finally:
             if p.stdout is not None:
                 p.stdout.close()
-            if p.poll() is None:
+            if found_nul and p.poll() is None:
                 p.terminate()
             try:
-                p.wait(timeout=5)
+                _, stderr_bytes = p.communicate(timeout=10)
             except subprocess.TimeoutExpired:
                 p.kill()
-                p.wait(timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return False, size
-    return (b"\x00" in sample), size
+                _, stderr_bytes = p.communicate(timeout=5)
+        if not found_nul and p.returncode != 0:
+            err = (stderr_bytes or b"").decode("utf-8", errors="replace").strip()
+            raise HiveError(EXIT_GATE, f"流式读取 blob 检查二进制失败（fail-closed）：{rel_path} {err}")
+        return found_nul, size
+    except HiveError:
+        raise
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise HiveError(EXIT_GATE, f"检查二进制 blob 异常（fail-closed）：{rel_path}（{exc}）") from exc
 
 
 def _find_base_ref(wt: Path, base_branch: str) -> str | None:
@@ -2044,23 +2223,59 @@ def _check_no_large_undeclared_binary(
     pr_files: list[dict[str, Any]],
 ) -> None:
     base_ref = _find_base_ref(wt, base_branch)
-    candidates: dict[str, bool] = {}
-    if base_ref is not None:
-        proc = _run_proc(
-            ["git", "-C", str(wt), "diff", "--numstat", "--diff-filter=AM", f"{base_ref}...{reviewed_sha}"]
+    if base_ref is None:
+        raise HiveError(
+            EXIT_GATE,
+            f"找不到目标基准分支 {base_branch}，无法校验 PR 变更树 > 1MB 二进制（fail-closed）",
         )
-        if proc.returncode == 0:
-            for line in proc.stdout.splitlines():
-                parts = line.split("\t", 2)
-                if len(parts) != 3:
-                    continue
-                add_s, del_s, rel_path = parts
-                candidates[rel_path] = (add_s == "-" and del_s == "-")
+    candidates: dict[str, bool] = {}
+    proc = _run_proc(
+        [
+            "git",
+            "-C",
+            str(wt),
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "-z",
+            "--numstat",
+            "--diff-filter=AMCRT",
+            "-C",
+            f"{base_ref}...{reviewed_sha}",
+        ]
+    )
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or "").strip()
+        raise HiveError(EXIT_GATE, f"git diff 校验 PR 变更树失败（fail-closed）：{err}")
+    tokens = proc.stdout.split("\0")
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if not tok:
+            i += 1
+            continue
+        parts = tok.split("\t", 2)
+        if len(parts) != 3:
+            raise HiveError(EXIT_GATE, f"git diff -z --numstat 输出异常（fail-closed）：{tok!r}")
+        add_s, del_s, path_field = parts
+        if path_field == "":
+            if i + 2 >= len(tokens):
+                raise HiveError(EXIT_GATE, "git diff -z --numstat 重命名条目截断（fail-closed）")
+            rel_path = tokens[i + 2]
+            i += 3
+        else:
+            rel_path = path_field
+            i += 1
+        if rel_path:
+            candidates[rel_path] = (add_s == "-" and del_s == "-")
+
     for fobj in pr_files:
         if isinstance(fobj, dict):
             fpath = str(fobj.get("path", "")).strip()
             if fpath and fpath not in candidates:
-                candidates[fpath] = bool(fobj.get("isBinary", False))
+                exists_proc = _run_proc(["git", "-C", str(wt), "cat-file", "-e", f"{reviewed_sha}:{fpath}"])
+                if exists_proc.returncode == 0:
+                    candidates[fpath] = bool(fobj.get("isBinary", False))
     for rel_path, numstat_bin in candidates.items():
         if _is_binary_declared(pr_body, rel_path):
             continue
@@ -2070,6 +2285,11 @@ def _check_no_large_undeclared_binary(
                 EXIT_GATE,
                 f"PR 变更树含 > 1MB 新增未声明二进制：{rel_path}（{size} bytes）",
             )
+
+
+def _count_issue_ref_lines(body: str, num: int) -> int:
+    pat = _issue_ref_regex(num)
+    return sum(1 for line in body.splitlines() if pat.search(line))
 
 
 def _update_single_line_for_pr(body: str, pr: int, short_sha: str) -> str:
@@ -2194,7 +2414,12 @@ def _run_merge_post_sync(
         if branch:
             chk = _run_proc(["git", "-C", str(main_repo), "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"])
             if chk.returncode == 0:
-                bd_proc = _run_proc(["git", "-C", str(main_repo), "branch", "-d", branch])
+                git_c_env = os.environ.copy()
+                git_c_env["LC_ALL"] = "C"
+                bd_proc = _run_proc(
+                    ["git", "-C", str(main_repo), "branch", "-d", branch],
+                    env=git_c_env,
+                )
                 if bd_proc.returncode == 0:
                     cleanup_info["branch_deleted"] = True
                 else:
@@ -2234,10 +2459,45 @@ def cmd_merge(args: argparse.Namespace) -> dict[str, Any]:
 
     with file_lock(hd / ".lock"):
         if args.reconcile:
-            charter = read_json_file(cp_path, error_code=EXIT_GATE)
+            charter = _load_and_verify_lease_locked(
+                common_git_dir,
+                parent,
+                issue=issue,
+                pr=pr,
+                check_wall=False,
+            )
             task = _load_task_or_fail(common_git_dir, parent, task_key)
+            if task.get("pr") is not None and int(task["pr"]) != pr:
+                raise HiveError(EXIT_GATE, f"任务 {task_key} 绑定 PR #{task['pr']}，与 --pr #{pr} 不一致")
             if task.get("stage") != "merged":
                 raise HiveError(EXIT_GATE, f"任务 {task_key} 尚未合入（stage={task.get('stage')}），无法 --reconcile")
+
+            # 按需幂等补录缺失的 merge_commit_sha 与白名单 unplanned_fix_prs
+            mcp = task.setdefault(
+                "merge_checkpoint",
+                {"merge_commit_sha": "", "child_synced": False, "parent_synced": False, "worktree_cleaned": False},
+            )
+            if not mcp.get("merge_commit_sha"):
+                try:
+                    after_pr = _require_gh_json(
+                        ["pr", "view", str(pr), "--repo", charter["repo"], "--json", "mergeCommit"],
+                        cwd=repo_path,
+                        action="gh pr view（reconcile 补录 mergeCommit）",
+                    )
+                    mc = after_pr.get("mergeCommit") if isinstance(after_pr, dict) else None
+                    if isinstance(mc, dict) and mc.get("oid"):
+                        mcp["merge_commit_sha"] = str(mc["oid"]).strip()
+                        task["updated_at"] = iso_now_z()
+                        atomic_write_json(task_path_for(common_git_dir, parent, task_key), task)
+                except HiveError:
+                    pass
+            if kind == "whitelist_pr" and str(task.get("branch", "")).startswith(UNPLANNED_FIX_PREFIX):
+                fixes = list(charter.get("unplanned_fix_prs", []))
+                if pr not in fixes:
+                    fixes.append(pr)
+                    charter["unplanned_fix_prs"] = fixes
+                    atomic_write_json(cp_path, charter)
+
             cleanup_info = _run_merge_post_sync(
                 common_git_dir=common_git_dir,
                 repo_path=repo_path,
@@ -2280,6 +2540,8 @@ def cmd_merge(args: argparse.Namespace) -> dict[str, Any]:
             check_wall=True,
         )
         task = _load_task_or_fail(common_git_dir, parent, task_key)
+        if task.get("pr") is not None and int(task["pr"]) != pr:
+            raise HiveError(EXIT_GATE, f"任务 {task_key} 绑定 PR #{task['pr']}，与 --pr #{pr} 不一致")
         if task.get("stage") == "merged":
             raise HiveError(EXIT_GATE, f"任务 {task_key} 已处于 merged 状态（如需续做后半程同步请传 --reconcile）")
         if kind == "child_issue" and issue not in charter.get("scope_issues", []):
@@ -2323,8 +2585,11 @@ def cmd_merge(args: argparse.Namespace) -> dict[str, Any]:
                 f"PR #{pr} 目标分支 {base_branch} 不在 allowed_base_branches {charter.get('allowed_base_branches', [])}",
             )
 
-        # ③ 审核 SHA、required_lanes、重画门禁
+        # ③ 审核 PR 绑定、SHA、required_lanes、重画门禁
         rs = task.get("review_state", {}) if isinstance(task.get("review_state"), dict) else {}
+        rs_pr = rs.get("pr")
+        if not _is_strict_int(rs_pr) or rs_pr != pr:
+            raise HiveError(EXIT_GATE, f"review_state.pr ({rs_pr}) 与 --pr ({pr}) 不一致，拒绝跨 PR 串合")
         reviewed_sha = str(rs.get("head_sha", "")).strip()
         remote_head_oid = str(pr_data.get("headRefOid", "")).strip()
         if not reviewed_sha or reviewed_sha.lower() != remote_head_oid.lower():
@@ -2372,8 +2637,15 @@ def cmd_merge(args: argparse.Namespace) -> dict[str, Any]:
         pre_parent_updated_at = str(parent_info.get("updatedAt", ""))
         pre_child_updated_at: str | None = None
 
-        if not _issue_ref_regex(pr).search(parent_body):
-            raise HiveError(EXIT_GATE, f"父单 #{parent} 正文未挂载 #{pr}")
+        if _auto_close_regex(parent).search(pr_body):
+            raise HiveError(EXIT_GATE, f"PR #{pr} 正文含禁用的自动关父单词（#{parent}）")
+
+        parent_lines = _count_issue_ref_lines(parent_body, pr)
+        if parent_lines != 1:
+            raise HiveError(
+                EXIT_GATE,
+                f"父单 #{parent} 分拣表须恰好命中 1 行 #{pr}（当前命中 {parent_lines} 行），拒绝合入",
+            )
 
         if kind == "child_issue":
             assert issue is not None
@@ -2390,8 +2662,12 @@ def cmd_merge(args: argparse.Namespace) -> dict[str, Any]:
                 raise HiveError(EXIT_EXTERNAL, "子单 gh issue view 返回非 JSON 对象")
             child_body = str(child_info.get("body", ""))
             pre_child_updated_at = str(child_info.get("updatedAt", ""))
-            if not _issue_ref_regex(pr).search(child_body):
-                raise HiveError(EXIT_GATE, f"子单 #{issue} 正文未挂载 #{pr}")
+            child_lines = _count_issue_ref_lines(child_body, pr)
+            if child_lines != 1:
+                raise HiveError(
+                    EXIT_GATE,
+                    f"子单 #{issue} 正文须恰好命中 1 行 #{pr}（当前命中 {child_lines} 行），拒绝合入",
+                )
         else:
             if not head_branch.startswith(WHITELIST_BRANCH_PREFIXES):
                 raise HiveError(EXIT_GATE, f"白名单 PR #{pr} 分支 {head_branch} 须以 fix/ 或 task/ 开头")
