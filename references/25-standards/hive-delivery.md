@@ -43,7 +43,7 @@
     - `claude`：`--resume --fork-session --permission-mode plan --permission-prompts none --no-session-persistence --disallowedTools Edit,Write,MultiEdit,NotebookEdit,Bash --output-format json --json-schema -p`；
     - `codex`：`exec -s read-only --skip-git-repo-check --output-schema <file>`（续接 `resume --all --ephemeral <id> -`，新开 `--ephemeral -`）；
     - `agy`：`[--resume <id>] --mode plan --sandbox --settings` deny `write_file(*)`/`command(*)`；
-      - 续接 `--print-timeout <sec>s --input-format stream-json --output-format stream-json --json-schema`（`stdin` 单行 NDJSON，禁 `--disable-slash-commands`）。
+      - 均传 `--print-timeout <sec>s --input-format stream-json --output-format stream-json --json-schema`（`stdin` 单行 NDJSON，禁 `--disable-slash-commands`）。
   - **`merge`**：`--pr [--method merge|squash] [--cleanup-worktree] [--reconcile]`（两段屏障+7 核：租约/范围、`OPEN&&!isDraft`/分支、SHA 齐 lane/`!rewrite_pending_review`/0 阻断高）；
     - 另核挂载禁关单词、无 `>1MB` 新二进制、worktree 干净 `HEAD==reviewed`；调 `gh pr merge --match-head-commit`（禁 `--admin/--auto/--delete-branch`），支持 `--reconcile`。
   - **`report`**：`--parent N [--relay-task KEY]`（体检单或接力包并递增 `relay_count`）。

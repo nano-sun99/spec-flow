@@ -23,6 +23,11 @@
     },
     {
       "query": "裁决官改仓|快照变.*halt|前后.*快照.*防写"
+    },
+    {
+      "query": "裁决官改仓|前后.*快照.*防写|快照物理防写|arbiter repo mutations|pre/post.*(?:git status|snapshots)",
+      "scope": ["README.md", "README.zh-CN.md", "scripts/hive.py"],
+      "scope_reason": "补充扫描默认规则域之外的双语现状 README 与控制面脚本，避免放宽默认域误扫历史归档"
     }
   ],
   "semantic_checks": [

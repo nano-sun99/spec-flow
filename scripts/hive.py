@@ -7,7 +7,7 @@
 - 退出码：
   - 0：成功
   - 2：参数 / Schema / evidence_path 缺失 / 非法 --allowed-actions / 定位校验失败（零副作用）
-  - 3：安全红线 / 锁 / 未过审 / 预算超限 / 越界 scope_issues / 缺 dispatch_issue / 脏二进制 / 裁决官改仓 / 越权阻断
+  - 3：安全红线 / 锁 / 未过审 / 预算超限 / 越界 scope_issues / 缺 dispatch_issue / 脏二进制 / 越权阻断
   - 4：外部命令（gh / 裁决官 CLI）执行失败或远端并发冲突
 """
 from __future__ import annotations
@@ -358,8 +358,9 @@ def read_events(common_git_dir: Path, parent: int) -> list[dict[str, Any]]:
 
 
 @contextmanager
-def file_lock(lock_path: Path, *, shared: bool = False) -> Iterator[None]:
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
+def file_lock(lock_path: Path, *, shared: bool = False, create_parent: bool = True) -> Iterator[None]:
+    if create_parent:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
     try:
         mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
@@ -1882,8 +1883,6 @@ def _extract_arbiter_structured_output(stdout: str, *, cli: str = "") -> dict[st
         if last_result is None:
             raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 输出非合法 JSON 或缺少 result 事件：{orig_exc}") from orig_exc
         obj = last_result
-        if isinstance(obj.get("status"), str) and obj["status"] != "SUCCESS":
-            raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 返回失败状态 {obj['status']}：{obj.get('error', '')}")
     else:
         if not isinstance(parsed_single, dict):
             raise HiveError(EXIT_EXTERNAL, "裁决官 CLI 输出顶层非 JSON 对象")
@@ -1895,8 +1894,14 @@ def _extract_arbiter_structured_output(stdout: str, *, cli: str = "") -> dict[st
             )
         if obj.get("event") == "result" and isinstance(obj.get("result"), dict):
             obj = obj["result"]
-        if isinstance(obj.get("status"), str) and obj["status"] != "SUCCESS" and "recommends_waive_review" not in obj:
-            raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 返回失败状态 {obj['status']}：{obj.get('error', '')}")
+
+    if obj.get("is_error") is True:
+        raise HiveError(
+            EXIT_EXTERNAL,
+            f"裁决官 CLI 返回错误：{obj.get('result') or obj.get('error') or 'is_error=true'}",
+        )
+    if isinstance(obj.get("status"), str) and obj["status"] != "SUCCESS":
+        raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 返回失败状态 {obj['status']}：{obj.get('error', '')}")
 
     if isinstance(obj.get("structured_output"), dict):
         obj = obj["structured_output"]
@@ -2029,6 +2034,10 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
         else:
             cwd_path = repo_root
         gh_repo = str(charter["repo"])
+        hd_stat = hd.stat()
+        hd_id = (hd_stat.st_dev, hd_stat.st_ino)
+        charter_approved_at = str(charter.get("approved_at", ""))
+        charter_repo = str(charter.get("repo", ""))
 
     if args.dry_run:
         stdin_payload = _build_consult_stdin(
@@ -2063,8 +2072,22 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
             "stdin_summary": stdin_payload[:STDIN_PREVIEW_LIMIT],
         }
 
+    if not cp.exists():
+        raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被清理或归档，拒绝继续调用裁决官")
+
     # Phase 2：仅持独立 .arbiter.lock 串行无 fork 裁决会话，不阻塞 hd/.lock；不设共享目录快照拉闸
-    with file_lock(hd / ".arbiter.lock"):
+    try:
+        arbiter_lock_ctx = file_lock(hd / ".arbiter.lock", create_parent=False)
+        arbiter_lock_ctx.__enter__()
+    except FileNotFoundError as exc:
+        raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被清理或归档，拒绝继续调用裁决官") from exc
+    try:
+        try:
+            cur_hd = hd.stat()
+        except FileNotFoundError as exc:
+            raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被替换或归档，拒绝继续调用裁决官") from exc
+        if (cur_hd.st_dev, cur_hd.st_ino) != hd_id or not cp.exists():
+            raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被替换或归档，拒绝继续调用裁决官")
         stdin_payload = _build_consult_stdin(
             repo_root,
             gh_repo,
@@ -2108,16 +2131,43 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
                     os.unlink(schema_tmp)
                 except OSError:
                     pass
+    finally:
+        arbiter_lock_ctx.__exit__(None, None, None)
 
-    # Phase 3：短持 hd/.lock 复核期间未被清理/撤权/停机，然后留评记事件
+    # Phase 3：短持 hd/.lock 复核期间未被清理/替换/撤权/停机，然后留评记事件
     if not cp.exists():
         raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被清理或归档，拒绝继续回评")
-    with file_lock(hd / ".lock"):
-        if not cp.exists():
-            raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被清理或归档，拒绝继续回评")
-        charter = read_json_file(cp, error_code=EXIT_GATE)
-        if charter.get("revoked") or charter.get("halted"):
-            raise HiveError(EXIT_GATE, "裁决期间宪章已被撤权或停机，拒绝继续回评")
+    try:
+        lock_ctx = file_lock(hd / ".lock", create_parent=False)
+        lock_ctx.__enter__()
+    except FileNotFoundError as exc:
+        raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被清理或归档，拒绝继续回评") from exc
+    try:
+        try:
+            cur_hd = hd.stat()
+        except FileNotFoundError as exc:
+            raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被替换或重建，拒绝继续回评") from exc
+        if (cur_hd.st_dev, cur_hd.st_ino) != hd_id:
+            raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被替换或重建，拒绝继续回评")
+        charter = _load_and_verify_lease_locked(
+            common_git_dir,
+            parent,
+            required_action="consult_arbiter",
+            issue=issue,
+            pr=pr,
+            check_wall=True,
+        )
+        if str(charter.get("approved_at", "")) != charter_approved_at or str(charter.get("repo", "")) != charter_repo:
+            raise HiveError(EXIT_GATE, "裁决期间宪章身份或仓库已变更，拒绝继续回评")
+        if kind == "child_issue" and issue not in charter.get("scope_issues", []):
+            raise HiveError(EXIT_GATE, f"裁决期间子单 #{issue} 已越出宪章 scope_issues")
+        arbiter_after = charter.get("arbiter", {})
+        if (
+            not isinstance(arbiter_after, dict)
+            or arbiter_after.get("enabled") is not True
+            or str(arbiter_after.get("cli", "")).strip() != cli
+        ):
+            raise HiveError(EXIT_GATE, "裁决期间宪章 arbiter 配置已停用或变更，拒绝继续回评")
 
         if timed_out:
             raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI（{cli}）超时（{timeout}s），已强杀进程组")
@@ -2193,6 +2243,8 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
             "arbiter",
             {"cli": cli, "verdict": parsed["verdict"], "comment_url": comment_url},
         )
+    finally:
+        lock_ctx.__exit__(None, None, None)
     return {
         "ok": True,
         "command": "consult",
