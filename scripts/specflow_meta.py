@@ -183,7 +183,7 @@ OWNER_CHECKS: dict[str, list[str]] = {
         "观察式例外",
     ],
     "references/20-decisions.md": [f"## D{i} " for i in range(0, 8)] + ["## 交互卡片契约", "阻塞式", "Wave"],
-    "references/25-standards/hive-critique.md": ["三拍节奏", "Critic Brief", "暂不做", "不冒充"],
+    "references/25-standards/hive-critique.md": ["三拍节奏", "Critic Brief", "暂不做", "不冒充", "排除理由"],
     "references/25-standards/hive-delivery.md": ["交付宪章", "上下文工程师", "重画", "hive.py"],
     "references/25-standards/parent-issue.md": ["单写者", "Wave"],
     "references/25-standards/spec-governance.md": ["唯一权威顺序", "决定 owner 对账", "并行切分表四项阻断", "免拆举证"],
