@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """spec-flow 交付期极薄确定性控制面（6 条原子原语 + 跨 worktree 临时黑板）。
 
-遵循 docs/specs/2026-12-21-hive-delivery-and-control-plane.md §4.2–§4.4 冻结契约：
+遵循 docs/specs/archive/2026-12-21-hive-delivery-and-control-plane.md §4.2–§4.4 冻结契约：
 - 零外部依赖（仅 Python 3 标准库）、零常驻后台守护进程或自动调度循环；
 - 黑板位于 `<common_git_dir>/spec-flow/`（绝不写入工作树或提交进 Git）；
 - 退出码：
   - 0：成功
   - 2：参数 / Schema / evidence_path 缺失 / 非法 --allowed-actions / 定位校验失败（零副作用）
-  - 3：安全红线 / 锁 / 未过审 / 预算超限 / 越界 scope_issues / 缺 dispatch_issue / 脏二进制 / 裁决官改仓 / 越权阻断
+  - 3：安全红线 / 锁 / 未过审 / 预算超限 / 越界 scope_issues / 缺 dispatch_issue / 脏二进制 / 越权阻断
   - 4：外部命令（gh / 裁决官 CLI）执行失败或远端并发冲突
 """
 from __future__ import annotations
@@ -78,7 +78,7 @@ STDIN_PREVIEW_LIMIT = 1200
 REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 DESIGN_SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 BLACKBOARD_CONTROL_FILES: frozenset[str] = frozenset(
-    {"charter.json", "ACTIVE_CHARTER", "events.jsonl", ".lock", ".init.lock"}
+    {"charter.json", "ACTIVE_CHARTER", "events.jsonl", ".lock", ".init.lock", ".arbiter.lock"}
 )
 COMMENT_HTML_URL_RE = re.compile(
     r"^https://github\.com/([^/]+/[^/]+)/issues/(\d+)#issuecomment-(\d+)$"
@@ -358,8 +358,9 @@ def read_events(common_git_dir: Path, parent: int) -> list[dict[str, Any]]:
 
 
 @contextmanager
-def file_lock(lock_path: Path, *, shared: bool = False) -> Iterator[None]:
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
+def file_lock(lock_path: Path, *, shared: bool = False, create_parent: bool = True) -> Iterator[None]:
+    if create_parent:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
     try:
         mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
@@ -1694,7 +1695,7 @@ def cmd_record_review(args: argparse.Namespace) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 子命令 4：consult（3 大 CLI 只读适配器 + 快照防改仓 + 红线留评）
+# 子命令 4：consult（3 大 CLI 只读适配器 + 非阻塞 .arbiter.lock + 红线留评）
 # ---------------------------------------------------------------------------
 
 def _collect_worktree_paths(repo_root: Path, extra_cwd: Path | None = None) -> list[Path]:
@@ -1719,20 +1720,6 @@ def _collect_worktree_paths(repo_root: Path, extra_cwd: Path | None = None) -> l
     return paths
 
 
-def _collect_repo_snapshots(repo_root: Path, extra_cwd: Path | None = None) -> dict[str, dict[str, str]]:
-    snaps: dict[str, dict[str, str]] = {}
-    for wt in _collect_worktree_paths(repo_root, extra_cwd=extra_cwd):
-        if not wt.exists():
-            snaps[str(wt)] = {"exists": "false", "head": "", "status": ""}
-            continue
-        head_proc = _run_proc(["git", "-C", str(wt), "rev-parse", "HEAD"])
-        head = head_proc.stdout.strip() if head_proc.returncode == 0 else "<unborn>"
-        st_proc = _run_proc(["git", "-C", str(wt), "status", "--porcelain=v1", "-uall"])
-        status = st_proc.stdout if st_proc.returncode == 0 else f"<error:{st_proc.returncode}>"
-        snaps[str(wt)] = {"exists": "true", "head": head, "status": status}
-    return snaps
-
-
 def _build_arbiter_command(
     cli: str,
     design_session_id: str,
@@ -1755,7 +1742,9 @@ def _build_arbiter_command(
                 "none",
                 "--no-session-persistence",
                 "--disallowedTools",
-                "Edit,Write,NotebookEdit,Bash",
+                "Edit,Write,MultiEdit,NotebookEdit,Bash",
+                "--output-format",
+                "json",
                 "--json-schema",
                 schema_json_str,
                 "-p",
@@ -1776,7 +1765,7 @@ def _build_arbiter_command(
         if design_session_id and not no_resume:
             cmd.extend(["resume", "--all", "--ephemeral", design_session_id, "-"])
         else:
-            cmd.append("-")
+            cmd.extend(["--ephemeral", "-"])
         return cmd
     if cli == "agy":
         cmd = [_env_bin("HIVE_AGY_BIN", "agy")]
@@ -1787,15 +1776,26 @@ def _build_arbiter_command(
                 "--mode",
                 "plan",
                 "--sandbox",
+                "--settings",
+                '{"permissions":{"deny":["write_file(*)","command(*)"]}}',
                 "--print-timeout",
                 f"{timeout}s",
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
                 "--json-schema",
                 schema_json_str,
-                "-p",
             ]
         )
         return cmd
     raise HiveError(EXIT_GATE, f"不支持的裁决官 CLI：{cli}")
+
+
+def _format_arbiter_stdin(cli: str, payload: str) -> str:
+    if cli == "agy":
+        return json.dumps({"event": "user", "message": {"content": payload}}, ensure_ascii=False) + "\n"
+    return payload
 
 
 def _build_consult_stdin(
@@ -1862,16 +1862,47 @@ def _build_consult_stdin(
     )
 
 
-def _extract_arbiter_structured_output(stdout: str) -> dict[str, Any]:
+def _extract_arbiter_structured_output(stdout: str, *, cli: str = "") -> dict[str, Any]:
     raw = stdout.strip()
     if not raw:
         raise HiveError(EXIT_EXTERNAL, "裁决官 CLI 输出为空")
     try:
-        obj = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 输出非合法 JSON：{exc}") from exc
-    if not isinstance(obj, dict):
-        raise HiveError(EXIT_EXTERNAL, "裁决官 CLI 输出顶层非 JSON 对象")
+        parsed_single = json.loads(raw)
+    except json.JSONDecodeError as orig_exc:
+        last_result: dict[str, Any] | None = None
+        for line in raw.splitlines():
+            s = line.strip()
+            if not s:
+                continue
+            try:
+                ev = json.loads(s)
+            except json.JSONDecodeError as line_exc:
+                raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 输出非合法 JSON：{orig_exc}（行解析失败：{line_exc}）") from line_exc
+            if isinstance(ev, dict) and ev.get("event") == "result" and isinstance(ev.get("result"), dict):
+                last_result = ev["result"]
+        if last_result is None:
+            raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 输出非合法 JSON 或缺少 result 事件：{orig_exc}") from orig_exc
+        obj = last_result
+    else:
+        if not isinstance(parsed_single, dict):
+            raise HiveError(EXIT_EXTERNAL, "裁决官 CLI 输出顶层非 JSON 对象")
+        obj = parsed_single
+        if obj.get("is_error") is True:
+            raise HiveError(
+                EXIT_EXTERNAL,
+                f"裁决官 CLI 返回错误：{obj.get('result') or obj.get('error') or 'is_error=true'}",
+            )
+        if obj.get("event") == "result" and isinstance(obj.get("result"), dict):
+            obj = obj["result"]
+
+    if obj.get("is_error") is True:
+        raise HiveError(
+            EXIT_EXTERNAL,
+            f"裁决官 CLI 返回错误：{obj.get('result') or obj.get('error') or 'is_error=true'}",
+        )
+    if isinstance(obj.get("status"), str) and obj["status"] != "SUCCESS":
+        raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 返回失败状态 {obj['status']}：{obj.get('error', '')}")
+
     if isinstance(obj.get("structured_output"), dict):
         obj = obj["structured_output"]
     elif isinstance(obj.get("result"), str) and "recommends_waive_review" not in obj:
@@ -1881,10 +1912,18 @@ def _extract_arbiter_structured_output(stdout: str) -> dict[str, Any]:
                 obj = inner
         except json.JSONDecodeError:
             pass
+    elif isinstance(obj.get("response"), str) and "recommends_waive_review" not in obj:
+        try:
+            inner = json.loads(obj["response"])
+            if isinstance(inner, dict):
+                obj = inner
+        except json.JSONDecodeError:
+            pass
     required = ARBITER_OUTPUT_SCHEMA["required"]
     missing = [k for k in required if k not in obj]
     if missing:
-        raise HiveError(EXIT_EXTERNAL, f"裁决官输出缺少必填字段：{', '.join(missing)}")
+        hint = f"（cli={cli}）" if cli else ""
+        raise HiveError(EXIT_EXTERNAL, f"裁决官输出缺少必填字段{hint}：{', '.join(missing)}")
     if not isinstance(obj["recommends_waive_review"], bool):
         raise HiveError(EXIT_EXTERNAL, "裁决官输出 recommends_waive_review 必须是布尔值")
     if not isinstance(obj["requires_spec_change_or_adr"], bool):
@@ -1962,10 +2001,12 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
         raise HiveError(EXIT_ARG_SCHEMA, "--question-file 内容为空")
 
     hd = hive_dir_for(common_git_dir, parent)
-    if not charter_path_for(common_git_dir, parent).exists():
+    cp = charter_path_for(common_git_dir, parent)
+    if not cp.exists():
         raise HiveError(EXIT_GATE, f"未找到父单 #{parent} 的宪章（拒绝无宪章操作）")
 
     schema_json_str = json.dumps(ARBITER_OUTPUT_SCHEMA, ensure_ascii=False, separators=(",", ":"))
+    # Phase 1：短持 hd/.lock 验租约并读取配置，随即释放，避免阻塞并行子单
     with file_lock(hd / ".lock"):
         charter = _load_and_verify_lease_locked(
             common_git_dir,
@@ -1992,39 +2033,71 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
             cwd_path = cwd_path.resolve()
         else:
             cwd_path = repo_root
+        gh_repo = str(charter["repo"])
+        hd_stat = hd.stat()
+        hd_id = (hd_stat.st_dev, hd_stat.st_ino)
+        charter_approved_at = str(charter.get("approved_at", ""))
+        charter_repo = str(charter.get("repo", ""))
 
+    if args.dry_run:
         stdin_payload = _build_consult_stdin(
             repo_root,
-            charter["repo"],
+            gh_repo,
             parent,
             issue,
             pr,
             question_text,
-            dry_run=bool(args.dry_run),
+            dry_run=True,
         )
+        wire_stdin = _format_arbiter_stdin(cli, stdin_payload)
+        dry_schema_path = str(hd / ".arbiter-output-schema.json")
+        cmd = _build_arbiter_command(
+            cli,
+            design_session_id,
+            bool(args.no_resume),
+            timeout,
+            schema_json_str,
+            dry_schema_path,
+        )
+        return {
+            "ok": True,
+            "command": "consult",
+            "dry_run": True,
+            "cli": cli,
+            "argv": cmd,
+            "cwd": str(cwd_path),
+            "schema": ARBITER_OUTPUT_SCHEMA,
+            "stdin_format": "stream-json" if cli == "agy" else "text",
+            "stdin_bytes": len(wire_stdin.encode("utf-8")),
+            "stdin_summary": stdin_payload[:STDIN_PREVIEW_LIMIT],
+        }
 
-        if args.dry_run:
-            dry_schema_path = str(hd / ".arbiter-output-schema.json")
-            cmd = _build_arbiter_command(
-                cli,
-                design_session_id,
-                bool(args.no_resume),
-                timeout,
-                schema_json_str,
-                dry_schema_path,
-            )
-            return {
-                "ok": True,
-                "command": "consult",
-                "dry_run": True,
-                "cli": cli,
-                "argv": cmd,
-                "cwd": str(cwd_path),
-                "schema": ARBITER_OUTPUT_SCHEMA,
-                "stdin_bytes": len(stdin_payload.encode("utf-8")),
-                "stdin_summary": stdin_payload[:STDIN_PREVIEW_LIMIT],
-            }
+    if not cp.exists():
+        raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被清理或归档，拒绝继续调用裁决官")
 
+    # Phase 2：仅持独立 .arbiter.lock 串行无 fork 裁决会话，不阻塞 hd/.lock；不设共享目录快照拉闸
+    try:
+        arbiter_lock_ctx = file_lock(hd / ".arbiter.lock", create_parent=False)
+        arbiter_lock_ctx.__enter__()
+    except FileNotFoundError as exc:
+        raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被清理或归档，拒绝继续调用裁决官") from exc
+    try:
+        try:
+            cur_hd = hd.stat()
+        except FileNotFoundError as exc:
+            raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被替换或归档，拒绝继续调用裁决官") from exc
+        if (cur_hd.st_dev, cur_hd.st_ino) != hd_id or not cp.exists():
+            raise HiveError(EXIT_GATE, f"裁决前父单 #{parent} 宪章已被替换或归档，拒绝继续调用裁决官")
+        stdin_payload = _build_consult_stdin(
+            repo_root,
+            gh_repo,
+            parent,
+            issue,
+            pr,
+            question_text,
+            dry_run=False,
+        )
+        wire_stdin = _format_arbiter_stdin(cli, stdin_payload)
         schema_tmp: str | None = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -2046,36 +2119,62 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
                 schema_json_str,
                 schema_tmp,
             )
-            before_snap = _collect_repo_snapshots(repo_root, extra_cwd=cwd_path)
             rc, out, err, timed_out = _run_arbiter_subprocess(
                 cmd,
                 cwd=cwd_path,
-                stdin_payload=stdin_payload,
+                stdin_payload=wire_stdin,
                 timeout=timeout,
             )
-            after_snap = _collect_repo_snapshots(repo_root, extra_cwd=cwd_path)
         finally:
             if schema_tmp is not None:
                 try:
                     os.unlink(schema_tmp)
                 except OSError:
                     pass
+    finally:
+        arbiter_lock_ctx.__exit__(None, None, None)
 
-        if before_snap != after_snap:
-            changed = sorted(
-                set(before_snap.keys()) ^ set(after_snap.keys())
-                | {k for k in before_snap if k in after_snap and before_snap[k] != after_snap[k]}
-            )
-            reason = f"裁决官修改了仓库或 worktree：{', '.join(changed)}"
-            _halt_charter_locked(common_git_dir, parent, charter, reason, actor="arbiter")
-            raise HiveError(EXIT_GATE, f"红线熔断并自动 charter halt：{reason}")
+    # Phase 3：短持 hd/.lock 复核期间未被清理/替换/撤权/停机，然后留评记事件
+    if not cp.exists():
+        raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被清理或归档，拒绝继续回评")
+    try:
+        lock_ctx = file_lock(hd / ".lock", create_parent=False)
+        lock_ctx.__enter__()
+    except FileNotFoundError as exc:
+        raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被清理或归档，拒绝继续回评") from exc
+    try:
+        try:
+            cur_hd = hd.stat()
+        except FileNotFoundError as exc:
+            raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被替换或重建，拒绝继续回评") from exc
+        if (cur_hd.st_dev, cur_hd.st_ino) != hd_id:
+            raise HiveError(EXIT_GATE, f"裁决期间父单 #{parent} 宪章已被替换或重建，拒绝继续回评")
+        charter = _load_and_verify_lease_locked(
+            common_git_dir,
+            parent,
+            required_action="consult_arbiter",
+            issue=issue,
+            pr=pr,
+            check_wall=True,
+        )
+        if str(charter.get("approved_at", "")) != charter_approved_at or str(charter.get("repo", "")) != charter_repo:
+            raise HiveError(EXIT_GATE, "裁决期间宪章身份或仓库已变更，拒绝继续回评")
+        if kind == "child_issue" and issue not in charter.get("scope_issues", []):
+            raise HiveError(EXIT_GATE, f"裁决期间子单 #{issue} 已越出宪章 scope_issues")
+        arbiter_after = charter.get("arbiter", {})
+        if (
+            not isinstance(arbiter_after, dict)
+            or arbiter_after.get("enabled") is not True
+            or str(arbiter_after.get("cli", "")).strip() != cli
+        ):
+            raise HiveError(EXIT_GATE, "裁决期间宪章 arbiter 配置已停用或变更，拒绝继续回评")
 
         if timed_out:
             raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI（{cli}）超时（{timeout}s），已强杀进程组")
         if rc != 0:
             raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI（{cli}）执行失败（exit {rc}）：{(err or out).strip()}")
 
-        parsed = _extract_arbiter_structured_output(out)
+        parsed = _extract_arbiter_structured_output(out, cli=cli)
         waive = parsed["recommends_waive_review"]
         spec_drift = parsed["requires_spec_change_or_adr"]
         blocked = waive or spec_drift
@@ -2095,7 +2194,7 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
                 ]
             )
             comment_url = _require_gh_ok(
-                ["pr", "comment", str(pr), "--repo", charter["repo"], "--body", comment_body],
+                ["pr", "comment", str(pr), "--repo", gh_repo, "--body", comment_body],
                 cwd=repo_root,
                 action="gh pr comment（裁决红线拦截留证）",
             ).strip()
@@ -2130,7 +2229,7 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
             ]
         )
         comment_url = _require_gh_ok(
-            ["pr", "comment", str(pr), "--repo", charter["repo"], "--body", comment_body],
+            ["pr", "comment", str(pr), "--repo", gh_repo, "--body", comment_body],
             cwd=repo_root,
             action="gh pr comment（回写裁决结果）",
         ).strip()
@@ -2144,6 +2243,8 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
             "arbiter",
             {"cli": cli, "verdict": parsed["verdict"], "comment_url": comment_url},
         )
+    finally:
+        lock_ctx.__exit__(None, None, None)
     return {
         "ok": True,
         "command": "consult",

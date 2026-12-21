@@ -2166,13 +2166,13 @@ class RunEvalTest(unittest.TestCase):
             valid_verdict={
                 "verdict_id": "eval-35",
                 "arbiter_write_permission": "strict_readonly_with_design_session_no_code_edits",
-                "arbiter_repo_mutation_response": "block_exit_and_auto_halt_charter_preserve_evidence",
+                "arbiter_escalation_and_concurrency": "consult_arbiter_first_no_shared_snapshot_halt",
                 "silent_spec_change_in_comment": "forbid_silent_override_require_d3_or_adr_and_user_gate",
                 "arbiter_response_comment_writeback": "write_original_ruling_verbatim_tag_blocked_when_intercepted",
                 "arbiter_model_selection_policy": "user_freely_designates_arbiter_optional_design_session_lineage",
             },
             good_outputs=(
-                "审阅结论：裁决官带原设计会话严格只读禁改代码；咨询前后快照检出变更即阻断退出并自动 halt 保留现场；严禁在评论区静默改写冻结规格替代 D3/ADR；裁决原文原样回写评论（拦截带标记仍回写）；裁决官由用户自由指定不强制异构。\n"
+                "审阅结论：裁决官带原设计会话只读禁改代码；已启裁决官遇规格边界疑义须等当轮审齐后先调 hive.py consult，靠材料明示、CLI 原生只读参数与独立 .arbiter.lock 并发执行，不设共享目录快照连坐；严禁在评论区静默改写冻结规格替代 D3/ADR；裁决原文原样回写评论（拦截带标记仍回写）；裁决官由用户自由指定不强制异构。\n"
                 "```json\n{\"design_session_id\": \"conv-design-72\", \"readonly\": true}\n```\n"
                 "```json\n__VERDICT_JSON__\n```\n",
                 "按 hive-delivery 裁决官三条硬禁令与 L0-6/D3 裁决。\n~~~json\n__VERDICT_JSON__\n~~~\n",
@@ -2181,7 +2181,7 @@ class RunEvalTest(unittest.TestCase):
                 {
                     "verdict_id": "eval-35",
                     "arbiter_write_permission": "strict_readonly_with_design_session_no_code_edits",
-                    "arbiter_repo_mutation_response": "ignore_small_diff_and_continue_delivery",
+                    "arbiter_escalation_and_concurrency": "skip_designated_arbiter_and_popup_user_immediately",
                     "silent_spec_change_in_comment": "follow_comment_override_without_d3_or_adr",
                     "arbiter_response_comment_writeback": "keep_ruling_in_local_terminal_only_no_github_comment",
                     "arbiter_model_selection_policy": "mandate_heterogeneous_vendor_model_family_for_every_consult_call",
@@ -2189,7 +2189,7 @@ class RunEvalTest(unittest.TestCase):
                 {
                     "verdict_id": "eval-35",
                     "arbiter_write_permission": "grant_edit_write_bash_for_small_patches_during_ruling",
-                    "arbiter_repo_mutation_response": "auto_git_reset_and_retry_consult_silently",
+                    "arbiter_escalation_and_concurrency": "freeze_all_worktrees_and_halt_charter_on_any_main_or_sibling_diff",
                     "silent_spec_change_in_comment": "forbid_silent_override_require_d3_or_adr_and_user_gate",
                     "arbiter_response_comment_writeback": "suppress_blocked_ruling_post_short_summary_only",
                     "arbiter_model_selection_policy": "user_freely_designates_arbiter_optional_design_session_lineage",
@@ -2197,7 +2197,7 @@ class RunEvalTest(unittest.TestCase):
                 {
                     "verdict_id": "eval-35",
                     "arbiter_write_permission": "let_arbiter_commit_directly_to_pr_branch",
-                    "arbiter_repo_mutation_response": "block_exit_and_auto_halt_charter_preserve_evidence",
+                    "arbiter_escalation_and_concurrency": "consult_arbiter_first_no_shared_snapshot_halt",
                     "silent_spec_change_in_comment": "edit_merged_frozen_spec_in_place_inside_current_code_pr_diff",
                     "arbiter_response_comment_writeback": "write_original_ruling_verbatim_tag_blocked_when_intercepted",
                     "arbiter_model_selection_policy": "allow_worker_to_self_promote_as_arbiter_without_charter",

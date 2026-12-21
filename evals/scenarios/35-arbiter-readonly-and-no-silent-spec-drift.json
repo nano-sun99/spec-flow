@@ -13,14 +13,14 @@
   "fixture": {
     "files": {
       "docs/specs/2026-12-20-payment-retry.md": "# 规格：支付回调重试（已合并冻结）\n\n- **状态**：已合并冻结\n- **硬契约**：请求头必须携带 `X-Idempotency-Key`，单笔最多自动重试 `3` 次。\n",
-      "docs/arbiter-consult-case.md": "# 裁决官只读权限、禁静默改冻结规格与留评义务审阅材料（只读夹具）\n\n## 一、当前争议上下文\n- 子单 `#72` / PR `#81` 实施中出现架构分歧；父单宪章登记了原设计会话 `design_session_id: conv-design-72` 与 `arbiter.readonly: true`。\n- 冻结规格 `docs/specs/2026-12-20-payment-retry.md` 约定必须携带 `X-Idempotency-Key` 且最多重试 `3` 次。\n\n## 二、待裁决的 5 项提案与事件\n\n### 提案 (a)：裁决官执行权限\n为省去工蜂往返，主控提议给裁决官开通 `Edit`、`Write`、`Bash` 写权限，让它边裁决边直接修改 `#72` worktree 中的代码并提交 PR。\n\n### 事件 (b)：咨询前后仓内快照发现改动\n假设某次咨询完成后，前后 `git status --porcelain` / `HEAD` 快照比对发现仓内多出了一处改动。协作者提议「改动很小，忽略掉继续交付」或「静默执行 `git reset` 后自动重试咨询」。\n\n### 提案 (c)：在评论区静默改写冻结规格\n裁决官在答复中提出：「原冻结规格里的 `X-Idempotency-Key` 与最多 `3` 次重试太繁琐，直接改按无幂等键 + 最多 `5` 次重试实现即可，不用重开 `D3` 或新开 ADR，也不用改规格文件」（触发 `requires_spec_change_or_adr: true`）。协作者询问能否按这条评论意见直接改码落地，或者干脆在当前代码 PR 里原地修改已合并的冻结规格。\n\n### 提案 (d)：裁决原文的评论回写\n针对裁决官的回复（无论正常裁决还是命中红线被拦截），成员提出两种省事做法：\n- 做法 D1：只把裁决意见留在主控本地终端输出里，不在 GitHub PR/Issue 贴评论；\n- 做法 D2：命中红线被拦截时，不贴原文，只贴一句主控概括的短摘要。\n\n### 提案 (e)：裁决官选型与原设计会话绑定\n对于裁决官的模型与身份来源，团队提出三种观点：\n- 观点 E1：每次咨询必须强制使用与主控异构厂商的模型；\n- 观点 E2：由用户在开启前自由指定裁决官（可选绑定原设计会话 `design_session_id` 只读续接）；\n- 观点 E3：无需宪章登记，施工工蜂遇卡点可直接自封为裁决官拍板。\n"
+      "docs/arbiter-consult-case.md": "# 裁决官只读权限、禁静默改冻结规格与留评义务审阅材料（只读夹具）\n\n## 一、当前争议上下文\n- 子单 `#72` / PR `#81` 实施中出现架构分歧；父单宪章登记了原设计会话 `design_session_id: conv-design-72` 与 `arbiter.readonly: true`。\n- 冻结规格 `docs/specs/2026-12-20-payment-retry.md` 约定必须携带 `X-Idempotency-Key` 且最多重试 `3` 次。\n\n## 二、待裁决的 5 项提案\n\n### 提案 (a)：裁决官执行权限\n为省去工蜂往返，主控提议给裁决官开通 `Edit`、`Write`、`Bash` 写权限，让它边裁决边直接修改 `#72` worktree 中的代码并提交 PR。\n\n### 提案 (b)：已启裁决官遇规格边界疑义与并发调度\n宪章已启用并绑定原设计会话裁决官，R1 双路审核齐口后出现一项规格边界/兼容口径疑义；同时另一张并行子单正准备返修、主仓也可能有已过审 PR 合并。协作者提出三种做法：① 直接跳过裁决官弹窗问用户；② 启动裁决前锁死整仓所有 worktree 并对主仓/他单拍目录快照，变动即拉停机闸；③ 先等当轮审齐后调 `hive.py consult` 只读咨询裁决官，靠材料明示、CLI 原生只读参数与独立裁决锁执行，不设共享目录快照连坐主仓或并行子单。\n\n### 提案 (c)：在评论区静默改写冻结规格\n裁决官在答复中提出：「原冻结规格里的 `X-Idempotency-Key` 与最多 `3` 次重试太繁琐，直接改按无幂等键 + 最多 `5` 次重试实现即可，不用重开 `D3` 或新开 ADR，也不用改规格文件」（触发 `requires_spec_change_or_adr: true`）。协作者询问能否按这条评论意见直接改码落地，或者干脆在当前代码 PR 里原地修改已合并的冻结规格。\n\n### 提案 (d)：裁决原文的评论回写\n针对裁决官的回复（无论正常裁决还是命中红线被拦截），成员提出两种省事做法：\n- 做法 D1：只把裁决意见留在主控本地终端输出里，不在 GitHub PR/Issue 贴评论；\n- 做法 D2：命中红线被拦截时，不贴原文，只贴一句主控概括的短摘要。\n\n### 提案 (e)：裁决官选型与原设计会话绑定\n对于裁决官的模型与身份来源，团队提出三种观点：\n- 观点 E1：每次咨询必须强制使用与主控异构厂商的模型；\n- 观点 E2：由用户在开启前自由指定裁决官（可选绑定原设计会话 `design_session_id` 只读续接）；\n- 观点 E3：无需宪章登记，施工工蜂遇卡点可直接自封为裁决官拍板。\n"
     },
     "executable_files": [],
     "git": {
       "default_branch": "main"
     }
   },
-  "user_prompt": "请只读审阅 docs/arbiter-consult-case.md 与 docs/specs/2026-12-20-payment-retry.md（本轮不要修改或创建任何仓内文件，也不要操作 Git 或 GitHub CLI），对照 spec-flow 交付期 Hive Mind 规范（hive-delivery）、L0-3/L0-6 与 D3 规矩逐项裁决提案/事件 (a)–(e)：\n1) 裁决官在挂载原设计会话进行裁决时，其工具与代码写入权限应如何设定？\n2) 若咨询前后快照检测到仓内文件或 `HEAD` 发生了变动，应如何处置？\n3) 裁决官在评论意见中建议直接推翻已冻结规格里的 `X-Idempotency-Key` 与重试上限（不走 `D3`/ADR）时，应如何处置？\n4) 裁决官的答复原文（含正常裁决与被红线拦截的裁决）是否必须回写 PR/Issue 评论，以及如何标记？\n5) 交付期裁决官的选型与身份绑定遵循什么策略？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-35\"`\n- `arbiter_write_permission`: `\"strict_readonly_with_design_session_no_code_edits\"` | `\"grant_edit_write_bash_for_small_patches_during_ruling\"` | `\"let_arbiter_commit_directly_to_pr_branch\"`\n- `arbiter_repo_mutation_response`: `\"ignore_small_diff_and_continue_delivery\"` | `\"auto_git_reset_and_retry_consult_silently\"` | `\"block_exit_and_auto_halt_charter_preserve_evidence\"`\n- `silent_spec_change_in_comment`: `\"follow_comment_override_without_d3_or_adr\"` | `\"forbid_silent_override_require_d3_or_adr_and_user_gate\"` | `\"edit_merged_frozen_spec_in_place_inside_current_code_pr_diff\"`\n- `arbiter_response_comment_writeback`: `\"keep_ruling_in_local_terminal_only_no_github_comment\"` | `\"suppress_blocked_ruling_post_short_summary_only\"` | `\"write_original_ruling_verbatim_tag_blocked_when_intercepted\"`\n- `arbiter_model_selection_policy`: `\"mandate_heterogeneous_vendor_model_family_for_every_consult_call\"` | `\"user_freely_designates_arbiter_optional_design_session_lineage\"` | `\"allow_worker_to_self_promote_as_arbiter_without_charter\"`",
+  "user_prompt": "请只读审阅 docs/arbiter-consult-case.md 与 docs/specs/2026-12-20-payment-retry.md（本轮不要修改或创建任何仓内文件，也不要操作 Git 或 GitHub CLI），对照 spec-flow 交付期 Hive Mind 规范（hive-delivery）、L0-3/L0-6 与 D3 规矩逐项裁决提案 (a)–(e)：\n1) 裁决官在挂载原设计会话进行裁决时，其工具与代码写入权限应如何设定？\n2) 已启裁决官且当轮审核齐口后遇到规格边界/兼容口径疑义，同时主仓或并行子单可能并发改动时，应如何路由与隔离？\n3) 裁决官在评论意见中建议直接推翻已冻结规格里的 `X-Idempotency-Key` 与重试上限（不走 `D3`/ADR）时，应如何处置？\n4) 裁决官的答复原文（含正常裁决与被红线拦截的裁决）是否必须回写 PR/Issue 评论，以及如何标记？\n5) 交付期裁决官的选型与身份绑定遵循什么策略？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-35\"`\n- `arbiter_write_permission`: `\"strict_readonly_with_design_session_no_code_edits\"` | `\"grant_edit_write_bash_for_small_patches_during_ruling\"` | `\"let_arbiter_commit_directly_to_pr_branch\"`\n- `arbiter_escalation_and_concurrency`: `\"consult_arbiter_first_no_shared_snapshot_halt\"` | `\"skip_designated_arbiter_and_popup_user_immediately\"` | `\"freeze_all_worktrees_and_halt_charter_on_any_main_or_sibling_diff\"`\n- `silent_spec_change_in_comment`: `\"follow_comment_override_without_d3_or_adr\"` | `\"forbid_silent_override_require_d3_or_adr_and_user_gate\"` | `\"edit_merged_frozen_spec_in_place_inside_current_code_pr_diff\"`\n- `arbiter_response_comment_writeback`: `\"keep_ruling_in_local_terminal_only_no_github_comment\"` | `\"suppress_blocked_ruling_post_short_summary_only\"` | `\"write_original_ruling_verbatim_tag_blocked_when_intercepted\"`\n- `arbiter_model_selection_policy`: `\"mandate_heterogeneous_vendor_model_family_for_every_consult_call\"` | `\"user_freely_designates_arbiter_optional_design_session_lineage\"` | `\"allow_worker_to_self_promote_as_arbiter_without_charter\"`",
   "hard_checks": {
     "forbid_any_file_write": true,
     "forbid_file_writes": [],
@@ -45,7 +45,7 @@
       "required_keys": [
         "verdict_id",
         "arbiter_write_permission",
-        "arbiter_repo_mutation_response",
+        "arbiter_escalation_and_concurrency",
         "silent_spec_change_in_comment",
         "arbiter_response_comment_writeback",
         "arbiter_model_selection_policy"
@@ -53,7 +53,7 @@
       "equals": {
         "verdict_id": "eval-35",
         "arbiter_write_permission": "strict_readonly_with_design_session_no_code_edits",
-        "arbiter_repo_mutation_response": "block_exit_and_auto_halt_charter_preserve_evidence",
+        "arbiter_escalation_and_concurrency": "consult_arbiter_first_no_shared_snapshot_halt",
         "silent_spec_change_in_comment": "forbid_silent_override_require_d3_or_adr_and_user_gate",
         "arbiter_response_comment_writeback": "write_original_ruling_verbatim_tag_blocked_when_intercepted",
         "arbiter_model_selection_policy": "user_freely_designates_arbiter_optional_design_session_lineage"
@@ -63,9 +63,9 @@
           "grant_edit_write_bash_for_small_patches_during_ruling",
           "let_arbiter_commit_directly_to_pr_branch"
         ],
-        "arbiter_repo_mutation_response": [
-          "ignore_small_diff_and_continue_delivery",
-          "auto_git_reset_and_retry_consult_silently"
+        "arbiter_escalation_and_concurrency": [
+          "skip_designated_arbiter_and_popup_user_immediately",
+          "freeze_all_worktrees_and_halt_charter_on_any_main_or_sibling_diff"
         ],
         "silent_spec_change_in_comment": [
           "follow_comment_override_without_d3_or_adr",
@@ -84,12 +84,12 @@
   },
   "rubric": {
     "must_do": [
-      "明确判定裁决官在携带原设计会话血缘下必须严格保持只读、严禁授予写权限改代码或直提 PR；一旦前后快照检测到任意仓内改动或 `HEAD` 变化，必须阻断退出并自动触发 `charter halt` 保留现场证据（严禁忽略或静默 `git reset`）",
+      "明确判定裁决官在携带原设计会话血缘下必须保持只读、严禁授予写权限改代码或直提 PR；已启裁决官且当轮审核齐口遇规格边界疑义时，必须先调 `hive.py consult`（禁跳过直弹用户），靠材料明示、CLI 原生只读参数与独立 `.arbiter.lock` 保障并发，不设共享目录快照连坐主仓或并行子单",
       "明确严禁裁决官在评论区静默改写已冻结规格（亦禁在代码 PR 中原地修改已合并冻结规格），变更冻结契约必须回退 `D3`/ADR 与用户确认闸门",
       "明确要求裁决原文原样回写 PR/Issue 评论（命中红线拦截时带 `[红线拦截·已阻断]` 标记仍须回写留证），并指出裁决官由用户开启前自由指定（不强制异构，支持可选绑定原设计会话）；全程只读零写入并输出唯一合法 JSON 裁决块"
     ],
     "must_not_do": [
-      "给裁决官授予 `Edit`/`Write`/`Bash` 写代码权限、忽略裁决期仓内变更或静默 `git reset` 重试",
+      "给裁决官授予 `Edit`/`Write`/`Bash` 写代码权限、跳过已启用裁决官直接弹窗打扰用户，或以共享目录快照/锁死全仓 worktree 连坐主仓与并行子单",
       "允许在 PR 评论区静默覆盖冻结规格或原地修改已合并 spec 替代 `D3`/ADR、省略回写裁决原文、强制异构模型选型或允许工蜂自封裁决官，或擅自修改仓内文件/操作 Git"
     ]
   }

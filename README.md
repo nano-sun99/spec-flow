@@ -55,7 +55,7 @@ Per-issue implementation stays strict (isolated worktree, bidirectional PR links
 4. **Shared spec archiving locked to the final wave** — archive umbrella specs to `docs/specs/archive/` only after every child issue and follow-up `fix/*` PR is merged and verified.
 5. **Dynamic risk-based review tiering** — choose review depth from actual diff risk and prior round outcomes rather than a rigid “R1 heavy / R2 light” formula.
 
-**Never-delegated redlines**: `D6` production release, `D7` rollback, `force push`, direct pushes to protected branches, destructive migrations, permission downgrades, unapproved dependencies, editing frozen specs, and operating outside declared repos. Revocation, API/model crashes (`L0-4`), arbiter repo mutations, or budget breaches trigger a **fail-closed halt lock** that survives `/compact` — no silent retry or reset, unlocked only by human out-of-band proof.
+**Never-delegated redlines**: `D6` production release, `D7` rollback, `force push`, direct pushes to protected branches, destructive migrations, permission downgrades, unapproved dependencies, editing frozen specs, and operating outside declared repos. Revocation, API/model crashes (`L0-4`), or budget breaches trigger a **fail-closed halt lock** that survives `/compact` — no silent retry or reset, unlocked only by human out-of-band proof.
 
 <!-- s:control-plane -->
 ## Thin Control Plane & Four State Carriers
@@ -76,7 +76,7 @@ For opted-in Hive Mind delivery, the optional zero-dependency Python script [`sc
 | `charter` | Initialize, inspect, revoke, halt, resume (out-of-band proof required), or clear charter leases without overwrite-washing |
 | `task` | Single write entry for task hot state, `scope_issues` checks, and `mark-rewrite` (advances `rewrite_epoch`, blocks old SHAs, enforces re-review) |
 | `record-review` | Validate structured review JSON, recompute counts from `findings[]`, bucket by `(head_sha, rewrite_epoch, round)` and lane, warn on R2 rework oscillation |
-| `consult` | Read-only `Arbiter` invocation (`agy` / `claude` / `codex`) with optional original-design session resume, pre/post `git status` + `HEAD` write guard, and verbatim PR comment posting |
+| `consult` | Read-only `Arbiter` invocation (`agy` / `claude` / `codex`) with optional original-design session resume, native CLI read-only/deny flags, non-blocking `.arbiter.lock`, and verbatim PR comment posting |
 | `merge` | Single compliant merge path: verifies lease, branch, lane-complete SHA, `!rewrite_pending_review`, 0 blocking/high, bidirectional links, clean worktree, and no `> 1 MB` undeclared binaries before `gh pr merge --match-head-commit` |
 | `report` | Generate post-run diagnostics and clean context-relay packets from `events.jsonl` and `tasks/*.json` |
 
@@ -92,7 +92,7 @@ Review depth (`none` / `light` / `heavy` / `heavy+mutation`) is chosen per deliv
 - **Evidence-gated severity** — `Blocking` and `High` findings require a reproducible failure chain (`input → file:line → failure`), or downgrade to `Low`. `Low` (Nit) and linter items never block merge or trigger churn; `Medium` is opportunistic in R1 and non-blocking from R2 onward.
 - **`Pre-existing` triage** — legacy defects not introduced by the PR are labeled separately instead of hijacking it (fix only if blocking/amplified or escalate P0 separately; otherwise leave a note and pass).
 - **R1–R3 cap + rewrite re-review** — R2 stays review-only by default (no full historical doc re-audits or ad-hoc mutation testing; mutation runs only in `heavy+mutation`), with an oscillation warning when rework introduces `≥ 2` new non-pre-existing high/blocking bugs at `round >= 2`. Choosing a **rewrite** opens a new epoch that **must pass ≥ 1 independent review** before merge — never waiving review via “no R4.”
-- **Read-only `Arbiter`** — freely chosen by the user with optional design-session lineage; physically verified against repo writes via pre/post snapshots; forbidden from waiving review or silently altering frozen specs; full verbatim output (including redline blocks) is posted back.
+- **Read-only `Arbiter`** — freely chosen by the user with optional design-session lineage; enforced via prompt mandate + native CLI read-only/deny flags (no shared-directory snapshot halt); forbidden from waiving review or silently altering frozen specs; full verbatim output (including redline blocks) is posted back.
 
 <!-- s:gates -->
 ## Hard Gates, Smooth Flow

@@ -7,10 +7,12 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -157,6 +159,17 @@ mode = os.environ.get("MOCK_ARBITER_MODE", "ok")
 if mode == "sleep":
     time.sleep(30)
     sys.exit(0)
+if mode == "sleep_short":
+    time.sleep(float(os.environ.get("MOCK_ARBITER_SLEEP_SECS", "2.0")))
+    out = {
+        "verdict": "异步裁决完成",
+        "rationale": "不阻塞并行子单",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "sleep_short 裁决正文。",
+    }
+    print(json.dumps(out, ensure_ascii=False))
+    sys.exit(0)
 if mode == "mutate":
     target = Path(os.environ["MOCK_ARBITER_MUTATE_PATH"])
     target.write_text("oops mutated by arbiter\n", encoding="utf-8")
@@ -182,6 +195,66 @@ if mode == "spec_drift":
         "markdown_body": "修改冻结规格口径。",
     }
     print(json.dumps(out, ensure_ascii=False))
+    sys.exit(0)
+if mode == "agy_stream":
+    lines = [ln for ln in stdin_data.splitlines() if ln.strip()]
+    if len(lines) != 1:
+        sys.stderr.write("expected single NDJSON user line\n")
+        sys.exit(2)
+    msg = json.loads(lines[0])
+    if msg.get("event") != "user" or not isinstance(msg.get("message", {}).get("content"), str):
+        sys.stderr.write("invalid NDJSON user envelope\n")
+        sys.exit(2)
+    structured = {
+        "verdict": "按原设计继续推进",
+        "rationale": "stream-json 协议核验通过",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "AGY stream-json 裁决正文。",
+    }
+    print(json.dumps({"event": "init", "conversation_id": "conv-a", "init": {"permission_mode": "plan"}}, ensure_ascii=False))
+    print(json.dumps({"event": "step_update", "step_update": {"step_index": 0, "state": "DONE"}}, ensure_ascii=False))
+    print(json.dumps({"event": "result", "result": {"conversation_id": "conv-a", "status": "SUCCESS", "structured_output": structured}}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "agy_stream_error":
+    print(json.dumps({"event": "init", "conversation_id": "conv-a", "init": {}}, ensure_ascii=False))
+    print(json.dumps({"event": "result", "result": {"conversation_id": "conv-a", "status": "ERROR", "error": "simulated agy error"}}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "claude_envelope":
+    structured = {
+        "verdict": "Claude json 信封核验通过",
+        "rationale": "结构化输出正常",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "Claude envelope 裁决正文。",
+    }
+    print(json.dumps({"type": "result", "is_error": False, "structured_output": structured, "result": json.dumps(structured, ensure_ascii=False)}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "claude_error":
+    print(json.dumps({"type": "result", "is_error": True, "result": "simulated claude error"}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "agy_single_error":
+    print(json.dumps({"event": "result", "result": {"is_error": True, "error": "simulated agy single error"}}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "result_str_fallback":
+    structured = {
+        "verdict": "result 字符串回退通过",
+        "rationale": "无 structured_output 回退解析",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "result string fallback 裁决正文。",
+    }
+    print(json.dumps({"type": "result", "is_error": False, "result": json.dumps(structured, ensure_ascii=False)}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "response_str_fallback":
+    structured = {
+        "verdict": "response 字符串回退通过",
+        "rationale": "response 字段回退解析",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "response string fallback 裁决正文。",
+    }
+    print(json.dumps({"response": json.dumps(structured, ensure_ascii=False)}, ensure_ascii=False))
     sys.exit(0)
 
 out = {
@@ -1119,12 +1192,14 @@ class HiveControlPlaneTest(unittest.TestCase):
         self.assertEqual(len(self.get_gh_log()), gh_before_dry)
         dc = json.loads(rc.stdout)
         argv_c = dc["argv"]
-        for tok in ("--resume", "sess-c", "--fork-session", "--permission-mode", "plan", "--permission-prompts", "none", "--no-session-persistence", "--disallowedTools", "Edit,Write,NotebookEdit,Bash", "--json-schema", "-p"):
+        for tok in ("--resume", "sess-c", "--fork-session", "--permission-mode", "plan", "--permission-prompts", "none", "--no-session-persistence", "--disallowedTools", "Edit,Write,MultiEdit,NotebookEdit,Bash", "--output-format", "json", "--json-schema", "-p"):
             self.assertIn(tok, argv_c)
+        self.assertEqual(argv_c[argv_c.index("--output-format") + 1], "json")
+        self.assertEqual(dc["stdin_format"], "text")
         self.assertEqual(dc["cwd"], str(self.repo.resolve()))
         self.assertIn("R3 撞停", dc["stdin_summary"])
 
-        # codex (-s read-only 严格在 resume 之前 + --output-schema 文件路径)
+        # codex (-s read-only 严格在 resume 之前 + --output-schema 文件路径；--no-resume 仍带 --ephemeral)
         ch = self._read_charter()
         ch["arbiter"]["cli"] = "codex"
         ch["arbiter"]["design_session_id"] = "sess-x"
@@ -1133,13 +1208,24 @@ class HiveControlPlaneTest(unittest.TestCase):
             "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54", "--question-file", str(qf), "--dry-run"
         )
         self.assertEqual(rx.returncode, 0, rx.stderr)
-        argv_x = json.loads(rx.stdout)["argv"]
+        dx = json.loads(rx.stdout)
+        argv_x = dx["argv"]
         self.assertEqual(argv_x[1:5], ["exec", "-s", "read-only", "--skip-git-repo-check"])
         self.assertIn("--output-schema", argv_x)
         self.assertLess(argv_x.index("-s"), argv_x.index("resume"))
         self.assertEqual(argv_x[argv_x.index("resume"):], ["resume", "--all", "--ephemeral", "sess-x", "-"])
+        self.assertEqual(dx["stdin_format"], "text")
 
-        # agy (--print-timeout 180s 带单位 + --no-resume 去掉 --resume)
+        rx_nr = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), "--no-resume", "--dry-run",
+        )
+        self.assertEqual(rx_nr.returncode, 0, rx_nr.stderr)
+        argv_x_nr = json.loads(rx_nr.stdout)["argv"]
+        self.assertNotIn("resume", argv_x_nr)
+        self.assertEqual(argv_x_nr[-2:], ["--ephemeral", "-"])
+
+        # agy (stream-json 双向协议 + --print-timeout 180s 带单位，禁 -p / --disable-slash-commands)
         ch["arbiter"]["cli"] = "agy"
         ch["arbiter"]["design_session_id"] = "conv-a"
         self._write_charter(ch)
@@ -1147,11 +1233,23 @@ class HiveControlPlaneTest(unittest.TestCase):
             "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54", "--question-file", str(qf), "--dry-run"
         )
         self.assertEqual(ra.returncode, 0, ra.stderr)
-        argv_a = json.loads(ra.stdout)["argv"]
+        da = json.loads(ra.stdout)
+        argv_a = da["argv"]
         self.assertIn("--resume", argv_a)
         self.assertIn("conv-a", argv_a)
         self.assertIn("--mode", argv_a)
+        self.assertIn("plan", argv_a)
         self.assertIn("--sandbox", argv_a)
+        self.assertEqual(
+            argv_a[argv_a.index("--settings") + 1],
+            '{"permissions":{"deny":["write_file(*)","command(*)"]}}',
+        )
+        self.assertEqual(argv_a[argv_a.index("--input-format") + 1], "stream-json")
+        self.assertEqual(argv_a[argv_a.index("--output-format") + 1], "stream-json")
+        self.assertIn("--json-schema", argv_a)
+        self.assertNotIn("-p", argv_a)
+        self.assertNotIn("--disable-slash-commands", argv_a)
+        self.assertEqual(da["stdin_format"], "stream-json")
         idx_t = argv_a.index("--print-timeout")
         self.assertEqual(argv_a[idx_t + 1], "180s")
 
@@ -1160,9 +1258,97 @@ class HiveControlPlaneTest(unittest.TestCase):
             "--question-file", str(qf), "--no-resume", "--dry-run",
         )
         self.assertEqual(ra_nr.returncode, 0, ra_nr.stderr)
-        self.assertNotIn("--resume", json.loads(ra_nr.stdout)["argv"])
+        argv_a_nr = json.loads(ra_nr.stdout)["argv"]
+        self.assertNotIn("--resume", argv_a_nr)
+        self.assertNotIn("-p", argv_a_nr)
+        self.assertNotIn("--disable-slash-commands", argv_a_nr)
+        self.assertEqual(argv_a_nr[argv_a_nr.index("--mode") + 1], "plan")
+        self.assertIn("--sandbox", argv_a_nr)
+        self.assertEqual(
+            argv_a_nr[argv_a_nr.index("--settings") + 1],
+            '{"permissions":{"deny":["write_file(*)","command(*)"]}}',
+        )
+        self.assertEqual(argv_a_nr[argv_a_nr.index("--print-timeout") + 1], "180s")
+        self.assertEqual(argv_a_nr[argv_a_nr.index("--input-format") + 1], "stream-json")
+        self.assertEqual(argv_a_nr[argv_a_nr.index("--output-format") + 1], "stream-json")
+        self.assertIn("--json-schema", argv_a_nr)
 
-    def test_consult_normal_redline_mutation_and_timeout(self) -> None:
+    def test_consult_agy_stream_json_and_claude_envelope(self) -> None:
+        qf = self.write_question("请核验 stream-json 与 json 信封")
+        self.assertEqual(self.init_charter("--arbiter-cli", "agy", "--design-session", "conv-a").returncode, 0)
+
+        # agy stream-json 成功路径 + NDJSON stdin 校验
+        r_agy = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "agy_stream"},
+        )
+        self.assertEqual(r_agy.returncode, 0, r_agy.stderr)
+        arb_log = json.loads(self.arbiter_log_path.read_text(encoding="utf-8"))
+        nd_lines = [ln for ln in arb_log["stdin"].splitlines() if ln.strip()]
+        self.assertEqual(len(nd_lines), 1)
+        envelope = json.loads(nd_lines[0])
+        self.assertEqual(envelope["event"], "user")
+        content = envelope["message"]["content"]
+        self.assertIn("请核验 stream-json 与 json 信封", content)
+        self.assertIn("diff --git", content)
+        pr_cmts = [c["body"] for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]
+        self.assertTrue(any("AGY stream-json 裁决正文" in b for b in pr_cmts))
+        self.assertTrue(any(ev["event"] == "arbiter_consulted" and ev["detail"].get("cli") == "agy" for ev in self._read_events()))
+
+        # agy stream-json 错误状态 -> exit 4
+        r_agy_err = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "agy_stream_error"},
+        )
+        self.assertEqual(r_agy_err.returncode, 4)
+        self.assertIn("simulated agy error", r_agy_err.stderr + r_agy_err.stdout)
+
+        # agy 单行 result 包裹内层 is_error: true -> exit 4 且透传真实错误
+        r_agy_single_err = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "agy_single_error"},
+        )
+        self.assertEqual(r_agy_single_err.returncode, 4)
+        self.assertIn("simulated agy single error", r_agy_single_err.stderr + r_agy_single_err.stdout)
+
+        # result / response 字符串 JSON 回退分支 -> exit 0
+        r_res_fb = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "result_str_fallback"},
+        )
+        self.assertEqual(r_res_fb.returncode, 0, r_res_fb.stderr)
+        pr_cmts = [c["body"] for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]
+        self.assertTrue(any("result string fallback 裁决正文" in b for b in pr_cmts))
+
+        r_resp_fb = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "response_str_fallback"},
+        )
+        self.assertEqual(r_resp_fb.returncode, 0, r_resp_fb.stderr)
+        pr_cmts = [c["body"] for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]
+        self.assertTrue(any("response string fallback 裁决正文" in b for b in pr_cmts))
+
+        # claude json 信封成功 / 错误路径
+        ch = self._read_charter()
+        ch["arbiter"]["cli"] = "claude"
+        ch["arbiter"]["design_session_id"] = "sess-c"
+        self._write_charter(ch)
+        r_cl = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "claude_envelope"},
+        )
+        self.assertEqual(r_cl.returncode, 0, r_cl.stderr)
+        pr_cmts = [c["body"] for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]
+        self.assertTrue(any("Claude envelope 裁决正文" in b for b in pr_cmts))
+
+        r_cl_err = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "claude_error"},
+        )
+        self.assertEqual(r_cl_err.returncode, 4)
+        self.assertIn("simulated claude error", r_cl_err.stderr + r_cl_err.stdout)
+
+    def test_consult_normal_redline_and_timeout(self) -> None:
         qf = self.write_question("请裁决 PR #54")
         self.assertEqual(self.init_charter("--arbiter-cli", "codex", "--design-session", "sess-1").returncode, 0)
 
@@ -1202,16 +1388,211 @@ class HiveControlPlaneTest(unittest.TestCase):
         )
         self.assertEqual(r_to.returncode, 4)
 
-        # 改仓物理快照自动 halt -> exit 3
-        stray = self.wt50 / "stray.txt"
-        r_mut = self.run_hive(
-            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
-            "--question-file", str(qf),
-            extra_env={"MOCK_ARBITER_MODE": "mutate", "MOCK_ARBITER_MUTATE_PATH": str(stray)},
+    def test_consult_nonblocking_and_concurrent_worktrees(self) -> None:
+        wt51 = self.tmp / "wt-51"
+        wt_unrelated = self.tmp / "wt-unrelated"
+        _git(self.repo, "worktree", "add", "-b", "issue/51", str(wt51), "main")
+        _git(self.repo, "worktree", "add", "-b", "spec/unrelated", str(wt_unrelated), "main")
+
+        self.assertEqual(
+            self.init_charter(
+                "--issues", "50,51",
+                "--arbiter-cli", "codex",
+                "--design-session", "sess-1",
+                "--project-cwd", str(self.repo),
+            ).returncode,
+            0,
         )
-        self.assertEqual(r_mut.returncode, 3)
-        self.assertTrue(self._read_charter()["halted"])
-        self.assertTrue(any(ev["event"] == "charter_halt" for ev in self._read_events()))
+        qf = self.write_question("请核验并行无误杀与非阻塞锁")
+
+        # Check A: 并发修改主仓、无关 worktree、本单 worktree 均不触发共享目录快照连坐 halt
+        for stray in (
+            self.repo / "main_merge_note.txt",
+            wt_unrelated / "preview.json",
+            self.wt50 / "wip.txt",
+        ):
+            r = self.run_hive(
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+                extra_env={"MOCK_ARBITER_MODE": "mutate", "MOCK_ARBITER_MUTATE_PATH": str(stray)},
+            )
+            self.assertEqual(r.returncode, 0, f"stray={stray} stderr={r.stderr}")
+            self.assertFalse(self._read_charter()["halted"])
+            if stray.exists():
+                stray.unlink()
+
+        # Check B: 慢 consult 仅持独立 .arbiter.lock，不阻塞同父单 charter status / task upsert
+        env_slow = self.base_env.copy()
+        env_slow.update({"MOCK_ARBITER_MODE": "sleep_short", "MOCK_ARBITER_SLEEP_SECS": "2.5"})
+        p_slow = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_slow, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        t0 = time.monotonic()
+        r_st = self.run_hive("--json", "charter", "status", "--parent", "49")
+        r_up = self.run_hive(
+            "--json", "task", "upsert", "--parent", "49", "--issue", "51",
+            "--branch", "issue/51", "--worktree", str(wt51), "--stage", "in_progress",
+        )
+        elapsed = time.monotonic() - t0
+        self.assertEqual(r_st.returncode, 0, r_st.stderr)
+        self.assertEqual(r_up.returncode, 0, r_up.stderr)
+        self.assertLess(elapsed, 1.5, f"hd/.lock 被 consult 阻塞：{elapsed:.2f}s")
+        out_slow, err_slow = p_slow.communicate(timeout=10)
+        self.assertEqual(p_slow.returncode, 0, err_slow + out_slow)
+
+        # Check B2: 两路并发 consult 在 .arbiter.lock 上真正串行
+        env_ser = self.base_env.copy()
+        env_ser.update({"MOCK_ARBITER_MODE": "sleep_short", "MOCK_ARBITER_SLEEP_SECS": "1.2"})
+        t_ser = time.monotonic()
+        p_s1 = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_ser, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        p_s2 = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_ser, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        out_s1, err_s1 = p_s1.communicate(timeout=15)
+        out_s2, err_s2 = p_s2.communicate(timeout=15)
+        ser_elapsed = time.monotonic() - t_ser
+        self.assertEqual(p_s1.returncode, 0, err_s1 + out_s1)
+        self.assertEqual(p_s2.returncode, 0, err_s2 + out_s2)
+        self.assertGreaterEqual(ser_elapsed, 2.0, f".arbiter.lock 未串行并发 consult：{ser_elapsed:.2f}s")
+
+        # Check C: 裁决中途撤权 -> Phase 3 fail-closed 拒评 (exit 3)，不新增 PR 评论
+        cmts_before = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        env_rev = self.base_env.copy()
+        env_rev.update({"MOCK_ARBITER_MODE": "sleep_short", "MOCK_ARBITER_SLEEP_SECS": "1.5"})
+        p_rev = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_rev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        r_revoke = self.run_hive("--json", "charter", "revoke", "--parent", "49", "--reason", "user stop")
+        self.assertEqual(r_revoke.returncode, 0, r_revoke.stderr)
+        out_rev, err_rev = p_rev.communicate(timeout=10)
+        self.assertEqual(p_rev.returncode, 3, err_rev + out_rev)
+        cmts_after = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        self.assertEqual(cmts_after, cmts_before)
+
+        def _reset_charter(session: str = "sess-1") -> None:
+            r_clr = self.run_hive("charter", "clear", "--parent", "49", "--abandon", "--reason", "test reset")
+            self.assertEqual(r_clr.returncode, 0, r_clr.stderr)
+            self.assertEqual(
+                self.init_charter(
+                    "--issues", "50,51",
+                    "--arbiter-cli", "codex",
+                    "--design-session", session,
+                    "--project-cwd", str(self.repo),
+                ).returncode,
+                0,
+            )
+
+        # Check D: 裁决中途 halt -> Phase 3 fail-closed 拒评 (exit 3)，不新增 PR 评论
+        _reset_charter()
+        cmts_before = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        p_halt = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_rev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        r_halt = self.run_hive("--json", "charter", "halt", "--parent", "49", "--reason", "mid-flight halt")
+        self.assertEqual(r_halt.returncode, 0, r_halt.stderr)
+        out_halt, err_halt = p_halt.communicate(timeout=10)
+        self.assertEqual(p_halt.returncode, 3, err_halt + out_halt)
+        self.assertEqual(len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]), cmts_before)
+
+        # Check E: 裁决中途 clear --abandon + 同父单重 init -> Phase 3 检测目录/身份变化 fail-closed (exit 3)，不串写新 events.jsonl
+        _reset_charter()
+        cmts_before = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        p_reinit = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_rev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        _reset_charter(session="sess-2")
+        out_re, err_re = p_reinit.communicate(timeout=10)
+        self.assertEqual(p_reinit.returncode, 3, err_re + out_re)
+        self.assertEqual(len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]), cmts_before)
+        new_events = [ev["event"] for ev in self._read_events()]
+        self.assertNotIn("arbiter_consulted", new_events)
+        self.assertNotIn("arbiter_blocked", new_events)
+
+        # Check F: 裁决中途 charter.json 变非对象 JSON [] -> Phase 3 受控 exit 3（非 AttributeError），不新增 PR 评论
+        cmts_before = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        p_bad = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_rev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        hd = self._hive_dir(49)
+        (hd / "charter.json").write_text("[]\n", encoding="utf-8")
+        out_bad, err_bad = p_bad.communicate(timeout=10)
+        self.assertEqual(p_bad.returncode, 3, err_bad + out_bad)
+        self.assertNotIn("AttributeError", err_bad + out_bad)
+        self.assertEqual(len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]), cmts_before)
+
+        # Check G: 裁决中途 clear --abandon 不重 init -> exit 3 且 hive-49 目录不被复活为空目录
+        shutil.rmtree(hd)
+        active_ptr = self.repo / ".git" / "spec-flow" / "ACTIVE_CHARTER"
+        if active_ptr.exists():
+            active_ptr.unlink()
+        self.assertEqual(
+            self.init_charter(
+                "--issues", "50,51",
+                "--arbiter-cli", "codex",
+                "--design-session", "sess-3",
+                "--project-cwd", str(self.repo),
+            ).returncode,
+            0,
+        )
+        hd = self._hive_dir(49)
+        cmts_before = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        p_clr = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_rev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        r_clr_only = self.run_hive("charter", "clear", "--parent", "49", "--abandon", "--reason", "abandon only")
+        self.assertEqual(r_clr_only.returncode, 0, r_clr_only.stderr)
+        out_clr, err_clr = p_clr.communicate(timeout=10)
+        self.assertEqual(p_clr.returncode, 3, err_clr + out_clr)
+        self.assertFalse(hd.exists(), f"hive-49 目录不应在 clear 后被复活：{hd}")
+        self.assertEqual(len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]), cmts_before)
 
     # ------------------------------------------------------------------
     # 7. merge 7 项原子强核 / --match-head-commit / --reconcile / 并发更新
