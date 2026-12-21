@@ -576,10 +576,64 @@ class HiveControlPlaneTest(unittest.TestCase):
             3,
         )
 
-        # 合法黑板内普通 nonce -> exit 0 并删除
+        # R2-H-1: 严禁消费 hive-*/tasks/*.json、archived/*.nonce、非 .nonce 后缀或路径软链穿越
+        self.assertEqual(
+            self.run_hive("task", "upsert", "--parent", "49", "--issue", "50", "--stage", "queued").returncode,
+            3,
+        )
+        # 构造活任务文件与 archived/.nonce，确认撤销锁下均被 exit 3 拒绝且原文件完好
+        task_file = self._hive_dir() / "tasks" / "issue-50.json"
+        task_file.parent.mkdir(parents=True, exist_ok=True)
+        task_orig = json.dumps({"schema": 1, "task_key": "issue-50", "stage": "in_progress"})
+        task_file.write_text(task_orig, encoding="utf-8")
+        r_task_nonce = self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(task_file))
+        self.assertEqual(r_task_nonce.returncode, 3)
+        self.assertTrue(task_file.exists())
+        self.assertEqual(task_file.read_text(encoding="utf-8"), task_orig)
+        self.assertTrue(self._read_charter()["revoked"])
+
+        arch_nonce = sf_dir / "archived" / "old.nonce"
+        arch_nonce.parent.mkdir(parents=True, exist_ok=True)
+        arch_nonce.write_text("archived-nonce-999\n", encoding="utf-8")
+        r_arch_nonce = self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(arch_nonce))
+        self.assertEqual(r_arch_nonce.returncode, 3)
+        self.assertTrue(arch_nonce.exists())
+        self.assertTrue(self._read_charter()["revoked"])
+
+        bad_ext_nonce = sf_dir / "resume.txt"
+        bad_ext_nonce.write_text("bad-ext-999\n", encoding="utf-8")
+        self.assertEqual(
+            self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(bad_ext_nonce)).returncode,
+            3,
+        )
+        self.assertTrue(bad_ext_nonce.exists())
+
+        # 白名单子目录 nonces/ 下符号链接父目录穿透 -> exit 3
+        real_nonces = sf_dir / "nonces"
+        real_nonces.mkdir(parents=True, exist_ok=True)
+        sym_dir = sf_dir / "nonces_link"
+        os.symlink(real_nonces, sym_dir)
+        sub_nonce = real_nonces / "sub.nonce"
+        sub_nonce.write_text("sub-nonce-ok\n", encoding="utf-8")
+        self.assertEqual(
+            self.run_hive(
+                "charter", "resume", "--parent", "49", "--proof-nonce-file", str(sym_dir / "sub.nonce")
+            ).returncode,
+            3,
+        )
+        self.assertTrue(sub_nonce.exists())
+        sym_dir.unlink()
+
+        # 合法白名单路径（sf_root/real.nonce）-> exit 0 并删除
         r_ok = self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(real_nonce))
         self.assertEqual(r_ok.returncode, 0, r_ok.stderr)
         self.assertFalse(real_nonce.exists())
+
+        # 合法白名单路径（sf_root/nonces/sub.nonce）-> exit 0 并删除
+        self.assertEqual(self.run_hive("charter", "revoke", "--parent", "49", "--reason", "pause-sub").returncode, 0)
+        r_sub_ok = self.run_hive("charter", "resume", "--parent", "49", "--proof-nonce-file", str(sub_nonce))
+        self.assertEqual(r_sub_ok.returncode, 0, r_sub_ok.stderr)
+        self.assertFalse(sub_nonce.exists())
 
         # 新建文件填入相同 nonce 内容重放 -> exit 3
         self.assertEqual(self.run_hive("charter", "revoke", "--parent", "49", "--reason", "pause2").returncode, 0)

@@ -1010,14 +1010,30 @@ def cmd_charter_resume(args: argparse.Namespace) -> dict[str, Any]:
             }
         else:
             sf_root = spec_flow_dir(common_git_dir).resolve()
+            nonces_dir = sf_root / "nonces"
             nf_raw = Path(nonce_file)
             nf_abs = nf_raw if nf_raw.is_absolute() else (Path.cwd() / nf_raw)
-            if nf_raw.name in ("", ".", "..") or nf_raw.name in BLACKBOARD_CONTROL_FILES:
-                raise HiveError(EXIT_GATE, f"非法 nonce 文件名（禁止控制文件或空路径）：{nonce_file}")
+            if (
+                nf_raw.name in ("", ".", "..")
+                or nf_raw.name in BLACKBOARD_CONTROL_FILES
+                or nf_raw.suffix != ".nonce"
+                or ".." in nf_raw.parts
+            ):
+                raise HiveError(
+                    EXIT_GATE,
+                    f"非法 nonce 文件（须为白名单目录下 .nonce 后缀且禁止 '..' 与控制文件）：{nonce_file}",
+                )
+            if nf_abs.parent.is_symlink():
+                raise HiveError(EXIT_GATE, f"nonce 父目录不得为符号链接（拒绝路径穿越）：{nonce_file}")
             nf_parent = nf_abs.parent.resolve()
+            if nf_parent == nonces_dir and nonces_dir.is_symlink():
+                raise HiveError(EXIT_GATE, f"nonces 目录不得为符号链接：{nonce_file}")
+            if nf_parent not in (sf_root, nonces_dir):
+                raise HiveError(
+                    EXIT_GATE,
+                    f"nonce 文件必须直放于 {sf_root} 或 {nonces_dir} 下（禁止 hive-*/archived/子目录）：{nonce_file}",
+                )
             nf_candidate = nf_parent / nf_raw.name
-            if sf_root not in nf_candidate.parents:
-                raise HiveError(EXIT_GATE, f"nonce 文件必须位于黑板目录 {sf_root} 内：{nonce_file}")
 
             # 拒绝符号链接与非普通文件（不先 resolve 叶子节点以免绕过 O_NOFOLLOW，加 O_NONBLOCK 防 FIFO 挂起）
             try:
