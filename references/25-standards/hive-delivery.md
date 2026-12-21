@@ -11,7 +11,7 @@
   - 签署后，统筹者在宪章内自主按动态风险**选定审档**、推进返修并核验合入，**免弹常规 D4 ①a/①b/② 卡**（每 PR 仍独立审留评）；子单写 8 字段 D0 评，注 `wave-dispatch（依《交付宪章》，不新增 D0 枚举）` 并链宪章 URL。
   - 仅永不代理红线、超预算/墙钟、L0-4 熔断、R3 撞停/`重画`、或（未启裁决官/`consult` 命中红线 exit `3`/需拍新决定或线上事实）时停报。
 - **永不代理红线**：D6/D7、force push、保护分支直推、删库/不可逆迁移、权限降级、未批依赖、改冻结 spec、越界他仓；触及按 L0-1/L0-7 停报。
-- **撤权、崩溃 L0-4 熔断与停报**：遇撤权、`502`/`ECONNRESET`/模型错、裁决官改仓、超限、R3 撞停/`重画`、或未闭环缺口即停报给 2–3 选项（前四类落 `charter halt`；已启裁决官见 §三 先咨询）。
+- **撤权、崩溃 L0-4 熔断与停报**：遇撤权、`502`/`ECONNRESET`/模型错、超限、R3 撞停/`重画`、或未闭环缺口即停报给 2–3 选项（前三类落 `charter halt`；已启裁决官见 §三 先咨询）。
   - 跨 `/compact` 仍锁，**禁自动重试/静默续跑/`charter init` 洗白**；仅人类带外证明 `charter resume` 解锁。
 
 ## 二、灵活调度、上下文工程与测试收口（规范性）
@@ -29,9 +29,9 @@
 
 ## 三、裁决官绑定与极薄控制面原语（规范性）
 
-- **自由指定与血缘**：自选 `agy`/`claude`/`codex` 或关（不强求异构）；宪章可绑 `<client>:<session_id>` 只读续接（无 fork 持 `.lock` 串行或 `--no-resume`）。
+- **自由指定与血缘**：自选 `agy`/`claude`/`codex` 或关（不强求异构）；宪章可绑 `<client>:<session_id>` 只读续接（无 fork 持 `.arbiter.lock` 串行或 `--no-resume`）。
 - **两级升级顺序**：已启裁决官时，遇审核分歧、规格/兼容口径疑义或 R2 震荡，**须等当轮审齐后先调 `hive.py consult`**（禁跳过直弹用户）；不改冻结 spec 即按裁决推进，仅触发红线（exit `3`）或仍需拍新决定/线上事实时带原文停报人类。
-- **三条硬禁令**：① 只读禁写仓（前后 `git status`+`HEAD` 拦）；② 禁免审（含 `重画` 后重审）；③ 禁评论区静默改冻结 spec（须 D3/ADR+人批）。**全原文（含 `[红线拦截·已阻断]`）必回评**。
+- **三条硬禁令**：① 只读不改仓（材料明示+CLI 原生只读参数，不设目录快照连坐）；② 禁免审（含 `重画` 后重审）；③ 禁评论区静默改冻结 spec（须 D3/ADR+人批）。**全原文（含 `[红线拦截·已阻断]`）必回评**。
 - **控制面 `scripts/hive.py`**：零依赖无守护；黑板落绝对 `--git-common-dir/spec-flow/hive-<parent>/`（单活动 `ACTIVE_CHARTER`，`flock`+原子写）；GitHub 为真相源，关父单即清。
 - **全局与退出码**：`--repo`/`--parent`/`--json`；`0` 成功 / `2` 参数·Schema / `3` 红线·锁·未审·超限·越权 / `4` `gh`·CLI 错·冲突。
 - **6 原语边界**：
@@ -39,11 +39,11 @@
     - 禁洗白；余项 `status`/`revoke`/`halt`/`resume`（`--proof-comment-url`/`--proof-nonce-file`）/`clear [--abandon]`。
   - **`task`**：`upsert`（`--issue`/`--whitelist-pr`；核范围/`dispatch_issue`/超时 `halt`）；`mark-rewrite --base-sha --reason`（递增 epoch、拉黑旧 SHA、置 `rewrite_pending_review=true`）。
   - **`record-review`**：`--pr --lane A|B|single --tier light|heavy --round 1|2|3 --head-sha --report-json`（按 `(sha, epoch, round)` 分桶；`heavy` 须 `A+B` 齐）。
-  - **`consult`**：`--pr --question-file [--timeout 180] [--no-resume] [--dry-run]`（进程组 `killpg`，快照变 `halt` exit `3`；命中红线标记回评后 exit `3`）：
-    - `claude`：`--resume --fork-session --permission-mode plan --permission-prompts none --no-session-persistence --disallowedTools Edit,Write,NotebookEdit,Bash --output-format json --json-schema -p`；
+  - **`consult`**：`--pr --question-file [--timeout 180] [--no-resume] [--dry-run]`（独立 `.arbiter.lock` 不堵他单，进程组 `killpg`，不设目录快照拉闸；命中红线标记回评后 exit `3`）：
+    - `claude`：`--resume --fork-session --permission-mode plan --permission-prompts none --no-session-persistence --disallowedTools Edit,Write,MultiEdit,NotebookEdit,Bash --output-format json --json-schema -p`；
     - `codex`：`exec -s read-only --skip-git-repo-check --output-schema <file>`（续接 `resume --all --ephemeral <id> -`，新开 `--ephemeral -`）；
-    - `agy`：`[--resume <id>] --mode plan --sandbox --print-timeout <sec>s --input-format stream-json --output-format stream-json --json-schema`；
-      - `stdin` 发单行 NDJSON `user` 事件，解末行 `result.structured_output`，禁加 `--disable-slash-commands`。
+    - `agy`：`[--resume <id>] --mode plan --sandbox --settings` deny `write_file(*)`/`command(*)`；
+      - 续接 `--print-timeout <sec>s --input-format stream-json --output-format stream-json --json-schema`（`stdin` 单行 NDJSON，禁 `--disable-slash-commands`）。
   - **`merge`**：`--pr [--method merge|squash] [--cleanup-worktree] [--reconcile]`（两段屏障+7 核：租约/范围、`OPEN&&!isDraft`/分支、SHA 齐 lane/`!rewrite_pending_review`/0 阻断高）；
     - 另核挂载禁关单词、无 `>1MB` 新二进制、worktree 干净 `HEAD==reviewed`；调 `gh pr merge --match-head-commit`（禁 `--admin/--auto/--delete-branch`），支持 `--reconcile`。
   - **`report`**：`--parent N [--relay-task KEY]`（体检单或接力包并递增 `relay_count`）。

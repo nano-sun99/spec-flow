@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -156,6 +157,17 @@ if log_path:
 mode = os.environ.get("MOCK_ARBITER_MODE", "ok")
 if mode == "sleep":
     time.sleep(30)
+    sys.exit(0)
+if mode == "sleep_short":
+    time.sleep(float(os.environ.get("MOCK_ARBITER_SLEEP_SECS", "2.0")))
+    out = {
+        "verdict": "异步裁决完成",
+        "rationale": "不阻塞并行子单",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "sleep_short 裁决正文。",
+    }
+    print(json.dumps(out, ensure_ascii=False))
     sys.exit(0)
 if mode == "mutate":
     target = Path(os.environ["MOCK_ARBITER_MUTATE_PATH"])
@@ -1156,7 +1168,7 @@ class HiveControlPlaneTest(unittest.TestCase):
         self.assertEqual(len(self.get_gh_log()), gh_before_dry)
         dc = json.loads(rc.stdout)
         argv_c = dc["argv"]
-        for tok in ("--resume", "sess-c", "--fork-session", "--permission-mode", "plan", "--permission-prompts", "none", "--no-session-persistence", "--disallowedTools", "Edit,Write,NotebookEdit,Bash", "--output-format", "json", "--json-schema", "-p"):
+        for tok in ("--resume", "sess-c", "--fork-session", "--permission-mode", "plan", "--permission-prompts", "none", "--no-session-persistence", "--disallowedTools", "Edit,Write,MultiEdit,NotebookEdit,Bash", "--output-format", "json", "--json-schema", "-p"):
             self.assertIn(tok, argv_c)
         self.assertEqual(argv_c[argv_c.index("--output-format") + 1], "json")
         self.assertEqual(dc["stdin_format"], "text")
@@ -1204,6 +1216,10 @@ class HiveControlPlaneTest(unittest.TestCase):
         self.assertIn("--mode", argv_a)
         self.assertIn("plan", argv_a)
         self.assertIn("--sandbox", argv_a)
+        self.assertEqual(
+            argv_a[argv_a.index("--settings") + 1],
+            '{"permissions":{"deny":["write_file(*)","command(*)"]}}',
+        )
         self.assertEqual(argv_a[argv_a.index("--input-format") + 1], "stream-json")
         self.assertEqual(argv_a[argv_a.index("--output-format") + 1], "stream-json")
         self.assertIn("--json-schema", argv_a)
@@ -1313,16 +1329,83 @@ class HiveControlPlaneTest(unittest.TestCase):
         )
         self.assertEqual(r_to.returncode, 4)
 
-        # 改仓物理快照自动 halt -> exit 3
-        stray = self.wt50 / "stray.txt"
-        r_mut = self.run_hive(
-            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
-            "--question-file", str(qf),
-            extra_env={"MOCK_ARBITER_MODE": "mutate", "MOCK_ARBITER_MUTATE_PATH": str(stray)},
+    def test_consult_nonblocking_and_concurrent_worktrees(self) -> None:
+        wt51 = self.tmp / "wt-51"
+        wt_unrelated = self.tmp / "wt-unrelated"
+        _git(self.repo, "worktree", "add", "-b", "issue/51", str(wt51), "main")
+        _git(self.repo, "worktree", "add", "-b", "spec/unrelated", str(wt_unrelated), "main")
+
+        self.assertEqual(
+            self.init_charter(
+                "--issues", "50,51",
+                "--arbiter-cli", "codex",
+                "--design-session", "sess-1",
+                "--project-cwd", str(self.repo),
+            ).returncode,
+            0,
         )
-        self.assertEqual(r_mut.returncode, 3)
-        self.assertTrue(self._read_charter()["halted"])
-        self.assertTrue(any(ev["event"] == "charter_halt" for ev in self._read_events()))
+        qf = self.write_question("请核验并行无误杀与非阻塞锁")
+
+        # Check A: 并发修改主仓、无关 worktree、本单 worktree 均不触发共享目录快照连坐 halt
+        for stray in (
+            self.repo / "main_merge_note.txt",
+            wt_unrelated / "preview.json",
+            self.wt50 / "wip.txt",
+        ):
+            r = self.run_hive(
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+                extra_env={"MOCK_ARBITER_MODE": "mutate", "MOCK_ARBITER_MUTATE_PATH": str(stray)},
+            )
+            self.assertEqual(r.returncode, 0, f"stray={stray} stderr={r.stderr}")
+            self.assertFalse(self._read_charter()["halted"])
+            if stray.exists():
+                stray.unlink()
+
+        # Check B: 慢 consult 仅持独立 .arbiter.lock，不阻塞同父单 charter status / task upsert
+        env_slow = self.base_env.copy()
+        env_slow.update({"MOCK_ARBITER_MODE": "sleep_short", "MOCK_ARBITER_SLEEP_SECS": "2.5"})
+        p_slow = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_slow, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        t0 = time.monotonic()
+        r_st = self.run_hive("--json", "charter", "status", "--parent", "49")
+        r_up = self.run_hive(
+            "--json", "task", "upsert", "--parent", "49", "--issue", "51",
+            "--branch", "issue/51", "--worktree", str(wt51), "--stage", "in_progress",
+        )
+        elapsed = time.monotonic() - t0
+        self.assertEqual(r_st.returncode, 0, r_st.stderr)
+        self.assertEqual(r_up.returncode, 0, r_up.stderr)
+        self.assertLess(elapsed, 1.5, f"hd/.lock 被 consult 阻塞：{elapsed:.2f}s")
+        out_slow, err_slow = p_slow.communicate(timeout=10)
+        self.assertEqual(p_slow.returncode, 0, err_slow + out_slow)
+
+        # Check C: 裁决中途撤权 -> Phase 3 fail-closed 拒评 (exit 3)，不新增 PR 评论
+        cmts_before = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        env_rev = self.base_env.copy()
+        env_rev.update({"MOCK_ARBITER_MODE": "sleep_short", "MOCK_ARBITER_SLEEP_SECS": "1.5"})
+        p_rev = subprocess.Popen(
+            [
+                sys.executable, str(HIVE_SCRIPT), "--repo", str(self.repo),
+                "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+                "--question-file", str(qf),
+            ],
+            env=env_rev, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        time.sleep(0.3)
+        r_revoke = self.run_hive("--json", "charter", "revoke", "--parent", "49", "--reason", "user stop")
+        self.assertEqual(r_revoke.returncode, 0, r_revoke.stderr)
+        out_rev, err_rev = p_rev.communicate(timeout=10)
+        self.assertEqual(p_rev.returncode, 3, err_rev + out_rev)
+        cmts_after = len([c for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"])
+        self.assertEqual(cmts_after, cmts_before)
 
     # ------------------------------------------------------------------
     # 7. merge 7 项原子强核 / --match-head-commit / --reconcile / 并发更新

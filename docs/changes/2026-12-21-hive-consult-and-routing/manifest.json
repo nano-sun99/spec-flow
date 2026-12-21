@@ -12,7 +12,7 @@
       "id": "R-001",
       "type": "replace",
       "files": ["references/25-standards/hive-delivery.md"],
-      "summary": "补齐已启裁决官两级升级顺序与派审并发减堵纪律，同步三 CLI consult 实装参数并移除旧 agy 裸 -p 表述",
+      "summary": "补齐已启裁决官两级升级顺序与派审并发减堵纪律，移除 consult 目录快照连坐并改用独立 .arbiter.lock 与 CLI 原生只读参数，同步三 CLI consult 实装参数",
       "disposition": "replace",
       "status": "done"
     }
@@ -20,6 +20,9 @@
   "scans": [
     {
       "query": "print-timeout.*--json-schema -p"
+    },
+    {
+      "query": "裁决官改仓|快照变.*halt|前后.*快照.*防写"
     }
   ],
   "semantic_checks": [
@@ -34,9 +37,9 @@
       "evidence": "review-contract 维持档位/严重度/R1-R3/模板唯一正文，hive-delivery 仅补充交付期 Hive Mind 并发上限、JSON 模板内联落盘与 Lane B 测试纪律"
     },
     {
-      "item": "scripts/hive.py 与 hive-delivery §三 三 CLI consult 参数及 stdin/输出解析是否完全一致",
+      "item": "scripts/hive.py、ADR 与 hive-delivery §三 三 CLI consult 参数、原生只读及非阻塞锁是否完全一致",
       "conclusion": "changed",
-      "evidence": "claude 含 --output-format json；codex 新开带 --ephemeral -、续接 resume --all --ephemeral；agy 改双向 stream-json 且禁用 --disable-slash-commands 与裸 -p"
+      "evidence": "claude 含 MultiEdit 禁写与 --output-format json；codex 新开 --ephemeral -；agy 改双向 stream-json 与 --settings deny（禁 --disable-slash-commands 与裸 -p）；移除共享目录快照连坐 halt，改三段式短 hd/.lock + 独立 .arbiter.lock"
     }
   ],
   "rebuild": {
