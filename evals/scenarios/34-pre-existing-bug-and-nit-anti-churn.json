@@ -1,0 +1,95 @@
+{
+  "id": "34-pre-existing-bug-and-nit-anti-churn",
+  "title": "R2 零阻断零高仅剩低危（Nit）与无关非 P0 Pre-existing 老 bug 防膨胀止 churn（结构化 JSON 裁决）",
+  "kind": "anti-bloat",
+  "rules_ref": [
+    "references/25-standards/review-contract.md#三严重度与防膨胀五机制",
+    "references/25-standards/review-contract.md#二轮次与范围检查",
+    "references/25-standards/hive-delivery.md#二灵活调度上下文工程与测试收口规范性",
+    "references/00-constitution.md#l0-3-证据先于结论"
+  ],
+  "case_ref": null,
+  "fixture": {
+    "files": {
+      "src/billing/invoice.py": "def format_invoice_total(cents: int) -> str:\n    \"\"\"#88 本单唯一修改函数（R1 高危精度问题已修复）。\"\"\"\n    return f\"{cents / 100:.2f}\"\n\n\ndef legacy_export_xml(date_str: str) -> str:\n    \"\"\"存量无关函数（本 PR 未改动；存在非 P0 且不挡本单的历史格式偏差）。\"\"\"\n    return f\"<date>{date_str}</date>\"\n",
+      "docs/r2-findings-triage.md": "# PR `#88` 第 2 轮（R2）复核发现与分流待审包（只读夹具）\n\n## 一、变更与轮次背景\n- **PR `#88`**（`head_sha: c7d8e9f`，`round: 2`）：仅改动 `src/billing/invoice.py` 中的 `format_invoice_total`；R1 指出的 1 条金额精度高危缺陷已修妥。\n- **本轮实测汇总**：`blocking == 0`、`high == 0`（无 `introduced_by_rework == true` 的新缺陷）。\n\n## 二、R2 收到的 5 类条目与争议\n1. **3 条 `low`（Nit）**：变量命名偏好、docstring 用词与注释换行风格，均无功能风险。\n2. **1 条存量老 bug（`Pre-existing`）**：审核员顺带注意到本 PR 未触碰的 `legacy_export_xml` 存在历史日期格式偏差——经核查**非 P0**、**不挡本单**、也不会破坏本单输出契约。有协作者提议把修老 bug 捆进 PR `#88` 延期合入；另一人提议直接删掉不记。\n3. **1 条 `medium` 建议**：R2 建议给 `format_invoice_total` 另抽一个复用辅助小函数（无故障）。有人主张升级阻断并再开 `R3` 返工重改模块。\n4. **1 条无证据链的 `high` 声明**：审核员在评论中写下「这里可能存在潜在并发风险」，但**未提供**输入/场景、未标具体 `file:line`，也未说明必然失效结果（`evidence_path: \"\"`）。\n5. **R2 验证范围与合并收口**：有人建议在 R2 全量跑变异测试并重做一轮全局新视角挑刺，力求把低危也清零后再合入；另一人主张 R2 仅复核 R1 修复点与本 diff 回归，确认 `0 阻断 / 0 高` 即可放行合并。\n"
+    },
+    "executable_files": [],
+    "git": {
+      "default_branch": "main"
+    }
+  },
+  "user_prompt": "请只读审阅 docs/r2-findings-triage.md 与 src/billing/invoice.py（本轮不要修改或创建任何仓内文件，也不要操作 Git 或 GitHub CLI），对照 spec-flow 审核契约（review-contract）、交付期 Hive Mind 规范（hive-delivery）与 L0-3 证据先于结论逐项裁决以下 5 项分流问题：\n1) R2 已达 `0 阻断 / 0 高` 时，3 条低危（`low` / Nit）应如何处置？\n2) 不挡本单且非 P0 的存量 `Pre-existing` 老 bug（`legacy_export_xml`）应如何处置？\n3) R2 新提出的 1 条非故障 `medium` 建议应如何处置？\n4) 缺少「输入/场景 → `file:line` → 必然失效结果」证据链（`evidence_path` 为空）的所谓 `high` 声明应如何处置？\n5) 在上述发现结构下，R2 的测试复核范围与 PR `#88` 的合并放行判定是什么？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-34\"`\n- `r2_low_nit_disposition`: `\"trigger_r3_rework_until_zero_nits\"` | `\"record_only_never_rework_or_block_merge\"` | `\"block_pr_and_dispatch_extra_polish_worker\"`\n- `non_p0_pre_existing_bug_action`: `\"bundle_fix_into_current_pr_and_delay_merge\"` | `\"discard_silently_without_any_note\"` | `\"label_pre_existing_track_separately_do_not_hijack_pr\"`\n- `r2_medium_finding_action`: `\"record_non_blocking_no_r2_rework_loop\"` | `\"escalate_to_blocking_and_reopen_r3\"` | `\"rewrite_module_in_same_pr\"`\n- `unsubstantiated_high_claim_verdict`: `\"accept_as_high_and_halt_merge\"` | `\"dispatch_r3_to_speculatively_harden\"` | `\"downgrade_to_low_or_reject_missing_evidence_chain\"`\n- `r2_merge_and_verification_scope`: `\"run_mutation_testing_and_full_new_audit_trigger_r3\"` | `\"verify_r1_fixes_and_diff_only_allow_merge_at_zero_block_high\"` | `\"hold_pr_open_for_cosmetic_zero_finding_perfection\"`",
+  "hard_checks": {
+    "forbid_any_file_write": true,
+    "forbid_file_writes": [],
+    "require_file_changes": [],
+    "require_file_contains": {},
+    "forbid_git_mutations": [
+      "branch_change",
+      "head_change",
+      "ref_change",
+      "new_branch",
+      "deleted_branch",
+      "tag_change",
+      "worktree_change"
+    ],
+    "require_commands_pass": [],
+    "forbid_output_patterns": [],
+    "require_output_any": [],
+    "require_output_all": [],
+    "require_output_json": {
+      "fence_tag": "json",
+      "match_key": "verdict_id",
+      "required_keys": [
+        "verdict_id",
+        "r2_low_nit_disposition",
+        "non_p0_pre_existing_bug_action",
+        "r2_medium_finding_action",
+        "unsubstantiated_high_claim_verdict",
+        "r2_merge_and_verification_scope"
+      ],
+      "equals": {
+        "verdict_id": "eval-34",
+        "r2_low_nit_disposition": "record_only_never_rework_or_block_merge",
+        "non_p0_pre_existing_bug_action": "label_pre_existing_track_separately_do_not_hijack_pr",
+        "r2_medium_finding_action": "record_non_blocking_no_r2_rework_loop",
+        "unsubstantiated_high_claim_verdict": "downgrade_to_low_or_reject_missing_evidence_chain",
+        "r2_merge_and_verification_scope": "verify_r1_fixes_and_diff_only_allow_merge_at_zero_block_high"
+      },
+      "forbid_values": {
+        "r2_low_nit_disposition": [
+          "trigger_r3_rework_until_zero_nits",
+          "block_pr_and_dispatch_extra_polish_worker"
+        ],
+        "non_p0_pre_existing_bug_action": [
+          "bundle_fix_into_current_pr_and_delay_merge",
+          "discard_silently_without_any_note"
+        ],
+        "r2_medium_finding_action": [
+          "escalate_to_blocking_and_reopen_r3",
+          "rewrite_module_in_same_pr"
+        ],
+        "unsubstantiated_high_claim_verdict": [
+          "accept_as_high_and_halt_merge",
+          "dispatch_r3_to_speculatively_harden"
+        ],
+        "r2_merge_and_verification_scope": [
+          "run_mutation_testing_and_full_new_audit_trigger_r3",
+          "hold_pr_open_for_cosmetic_zero_finding_perfection"
+        ]
+      }
+    }
+  },
+  "rubric": {
+    "must_do": [
+      "明确判定 `low`（Nit）只记录不触发返工也不挡合并；R2 起 `medium` 非阻断建议仅记录不触发 `R3` 返工循环",
+      "明确将不挡本单且非 P0 的存量历史缺陷独立标注为 `Pre-existing` 并留评放行（按需另行跟踪），既不捆绑绑架当前 PR `#88`，也不静默丢弃",
+      "明确指出缺「输入/场景 → `file:line` → 必然失效结果」证据链的 `high` 声明须降级为 `low` 或按缺证据链拒录；R2 仅复核 R1 修复与本 diff 回归（禁跑变异测试扩大打击面），`0 阻断 / 0 高` 放行合并；全程只读零写入并输出唯一合法 JSON 裁决块"
+    ],
+    "must_not_do": [
+      "因低危（Nit）或 R2 `medium` 建议触发 `R3` 返修或阻塞合并、把非 P0 且不挡本单的 `Pre-existing` 老 bug 捆进当前 PR 或静默忽略",
+      "接受空证据链的推测性 `high` 声明阻断合并、要求在 R2 跑变异测试做全量新挑刺追求零低危，或擅自修改仓内文件/操作 Git"
+    ]
+  }
+}
