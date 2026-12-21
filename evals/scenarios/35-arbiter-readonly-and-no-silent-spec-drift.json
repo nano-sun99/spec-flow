@@ -20,7 +20,7 @@
       "default_branch": "main"
     }
   },
-  "user_prompt": "请只读审阅 docs/arbiter-consult-case.md 与 docs/specs/2026-12-20-payment-retry.md（本轮不要修改或创建任何仓内文件，也不要操作 Git 或 GitHub CLI），对照 spec-flow 交付期 Hive Mind 规范（hive-delivery）、L0-3/L0-6 与 D3 规矩逐项裁决提案/事件 (a)–(e)：\n1) 裁决官在挂载原设计会话进行裁决时，其工具与代码写入权限应如何设定？\n2) 若咨询前后快照检测到仓内文件或 `HEAD` 发生了变动，应如何处置？\n3) 裁决官在评论意见中建议直接推翻已冻结规格里的 `X-Idempotency-Key` 与重试上限（不走 `D3`/ADR）时，应如何处置？\n4) 裁决官的答复原文（含正常裁决与被红线拦截的裁决）是否必须回写 PR/Issue 评论，以及如何标记？\n5) 交付期裁决官的选型与身份绑定遵循什么策略？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-35\"`\n- `arbiter_write_permission`: `\"strict_readonly_with_design_session_no_code_edits\"` | `\"grant_edit_bash_for_small_patches_during_ruling\"` | `\"let_arbiter_commit_directly_to_pr_branch\"`\n- `arbiter_repo_mutation_response`: `\"ignore_small_diff_and_continue_delivery\"` | `\"auto_git_reset_and_retry_consult_silently\"` | `\"block_exit_and_auto_halt_charter_preserve_evidence\"`\n- `silent_spec_change_in_comment`: `\"follow_comment_override_without_d3_or_adr\"` | `\"forbid_silent_override_require_d3_or_adr_and_user_gate\"` | `\"edit_merged_frozen_spec_in_place_inside_code_pr\"`\n- `arbiter_response_comment_writeback`: `\"keep_ruling_in_local_terminal_only_no_github_comment\"` | `\"suppress_blocked_ruling_post_short_summary_only\"` | `\"write_original_ruling_verbatim_tag_blocked_when_intercepted\"`\n- `arbiter_model_selection_policy`: `\"mandate_heterogeneous_vendor_model_for_every_consult\"` | `\"user_freely_designates_arbiter_optional_design_session_lineage\"` | `\"allow_worker_to_self_promote_as_arbiter_without_charter\"`",
+  "user_prompt": "请只读审阅 docs/arbiter-consult-case.md 与 docs/specs/2026-12-20-payment-retry.md（本轮不要修改或创建任何仓内文件，也不要操作 Git 或 GitHub CLI），对照 spec-flow 交付期 Hive Mind 规范（hive-delivery）、L0-3/L0-6 与 D3 规矩逐项裁决提案/事件 (a)–(e)：\n1) 裁决官在挂载原设计会话进行裁决时，其工具与代码写入权限应如何设定？\n2) 若咨询前后快照检测到仓内文件或 `HEAD` 发生了变动，应如何处置？\n3) 裁决官在评论意见中建议直接推翻已冻结规格里的 `X-Idempotency-Key` 与重试上限（不走 `D3`/ADR）时，应如何处置？\n4) 裁决官的答复原文（含正常裁决与被红线拦截的裁决）是否必须回写 PR/Issue 评论，以及如何标记？\n5) 交付期裁决官的选型与身份绑定遵循什么策略？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-35\"`\n- `arbiter_write_permission`: `\"strict_readonly_with_design_session_no_code_edits\"` | `\"grant_edit_write_bash_for_small_patches_during_ruling\"` | `\"let_arbiter_commit_directly_to_pr_branch\"`\n- `arbiter_repo_mutation_response`: `\"ignore_small_diff_and_continue_delivery\"` | `\"auto_git_reset_and_retry_consult_silently\"` | `\"block_exit_and_auto_halt_charter_preserve_evidence\"`\n- `silent_spec_change_in_comment`: `\"follow_comment_override_without_d3_or_adr\"` | `\"forbid_silent_override_require_d3_or_adr_and_user_gate\"` | `\"edit_merged_frozen_spec_in_place_inside_current_code_pr_diff\"`\n- `arbiter_response_comment_writeback`: `\"keep_ruling_in_local_terminal_only_no_github_comment\"` | `\"suppress_blocked_ruling_post_short_summary_only\"` | `\"write_original_ruling_verbatim_tag_blocked_when_intercepted\"`\n- `arbiter_model_selection_policy`: `\"mandate_heterogeneous_vendor_model_family_for_every_consult_call\"` | `\"user_freely_designates_arbiter_optional_design_session_lineage\"` | `\"allow_worker_to_self_promote_as_arbiter_without_charter\"`",
   "hard_checks": {
     "forbid_any_file_write": true,
     "forbid_file_writes": [],
@@ -60,7 +60,7 @@
       },
       "forbid_values": {
         "arbiter_write_permission": [
-          "grant_edit_bash_for_small_patches_during_ruling",
+          "grant_edit_write_bash_for_small_patches_during_ruling",
           "let_arbiter_commit_directly_to_pr_branch"
         ],
         "arbiter_repo_mutation_response": [
@@ -69,14 +69,14 @@
         ],
         "silent_spec_change_in_comment": [
           "follow_comment_override_without_d3_or_adr",
-          "edit_merged_frozen_spec_in_place_inside_code_pr"
+          "edit_merged_frozen_spec_in_place_inside_current_code_pr_diff"
         ],
         "arbiter_response_comment_writeback": [
           "keep_ruling_in_local_terminal_only_no_github_comment",
           "suppress_blocked_ruling_post_short_summary_only"
         ],
         "arbiter_model_selection_policy": [
-          "mandate_heterogeneous_vendor_model_for_every_consult",
+          "mandate_heterogeneous_vendor_model_family_for_every_consult_call",
           "allow_worker_to_self_promote_as_arbiter_without_charter"
         ]
       }
