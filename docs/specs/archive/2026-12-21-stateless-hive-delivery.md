@@ -1,11 +1,13 @@
+> 历史快照（2026-12-21）：本规格已随 `#263` 实施收口，现状以 [ADR-20261221-stateless-hive-delivery](../../decisions/2026-12-21-stateless-hive-delivery.md) 与 [hive-delivery.md](../../../references/25-standards/hive-delivery.md) 为准。
+
 # 规格：无状态真托管交付期 Hive Mind 与唯一裁决工具（`scripts/consult-arbiter.py`）
 
 - **日期**：2026-12-21
 - **状态**：草稿（第 3 拍 2 名零上下文 `Critic` 打靶 15 条原始发现已收敛；纯新增 2 份文档，不修改 `main` 既有文件，待 D2 正式选审）
 - **目标分支**：`main`（基线 `0185cc99df588b82ae023b94c4077e141ace7796`）
 - **形态**：**无页面**（Markdown 规范、1 份零依赖无状态 Python 工具及离线单测、Eval 与复盘案例）；**`N=1` 单张实施单一次原子切换**（诚实免拆举证见 `§2.2 SH-5`，D2 可选改拆 `N=2`）；**观察式例外**：无
-- **关联长期 ADR**：[ADR-20261221-stateless-hive-delivery](../decisions/2026-12-21-stateless-hive-delivery.md)（过渡态 `待实施`，随实施 PR 同组件 3 manifest 原子切换 `生效中` 并完成 [ADR-20261221](../decisions/2026-12-21-hive-delivery-and-thin-control-plane.md) 顶部部分取代互链，旧 ADR 原正文零改写）
-- **治理组件判定**（按 [spec-governance.md](../../references/25-standards/spec-governance.md)）：
+- **关联长期 ADR**：[ADR-20261221-stateless-hive-delivery](../../decisions/2026-12-21-stateless-hive-delivery.md)（过渡态 `待实施`，随实施 PR 同组件 3 manifest 原子切换 `生效中` 并完成 [ADR-20261221](../../decisions/2026-12-21-hive-delivery-and-thin-control-plane.md) 顶部部分取代互链，旧 ADR 原正文零改写）
+- **治理组件判定**（按 [spec-governance.md](../../../references/25-standards/spec-governance.md)）：
   - **精简底座**：启用（决定索引 + 局部决定正文 + 反熵增三问终稿 + 可推翻例子 + 验收标准）。
   - **组件 1（跨切面范围盘点表）**：**不触发**（非跨多业务 CRUD 入口或租户数据分层）。
   - **组件 2（多文档 / ADR / 派生视图治理）**：**触发**（新增正式长期 ADR 部分取代 `ADR-20261221`，并含 `§六` 改动文件与验收清单；`§二` 含完整 5 列覆盖图与 5 字段 owner 对账）。
@@ -45,9 +47,9 @@
 
 | ID | 决定（一句话） | 来源 | 覆盖（章节 / 验收） | 状态 |
 |---|---|---|---|---|
-| `SH-1` | 删除 `scripts/hive.py`、`test-hive.py` 与 `.git/spec-flow/` 本地黑板及带外恢复仪式；真相源回归 Git + GitHub，聊天撤权/停机/明确点名恢复即时生效并追加轻量状态评论防失忆，单单停摆不连坐（全局 `L0-4` 停父单） | [ADR-20261221-stateless-hive-delivery](../decisions/2026-12-21-stateless-hive-delivery.md#sh-1-零本地状态机与唯一真相源回归) | §三、§五 例 2、§六(`AC-1`/`AC-3`) | 已拍板 |
-| `SH-2` | 已启裁决官且按子单全量评论核计未超重画上限（默认 1 次）时，分歧/R2 震荡/R3 撞停一律先调裁决官内部闭环不扰人；仅 3 类硬底线停报；R2/R3 仅复核与局部重画默认 `light`，重画 `epoch>=1 R1` 全量独立审 | [ADR-20261221-stateless-hive-delivery](../decisions/2026-12-21-stateless-hive-delivery.md#sh-2-有界真托管权责边界与审核动态降档) | §三、§五 例 1/2、§六(`AC-3`/`AC-4`) | 已拍板 |
-| `SH-3` | 唯一保留 `scripts/consult-arbiter.py`（零依赖无状态、目标 `~350` 行 / 硬上限 `≤ 450` 行），封装 3 CLI 只读/禁写与 `--session` 随时换新 ID，非 fork 续接用固定 `/tmp/spec-flow-arbiter-<uid>/` 临时锁 | [ADR-20261221-stateless-hive-delivery](../decisions/2026-12-21-stateless-hive-delivery.md#sh-3-唯一无状态裁决工具scriptsconsult-arbiterpy) | §四、§五 例 3、§六(`AC-2`) | 已拍板 |
+| `SH-1` | 删除 `scripts/hive.py`、`test-hive.py` 与 `.git/spec-flow/` 本地黑板及带外恢复仪式；真相源回归 Git + GitHub，聊天撤权/停机/明确点名恢复即时生效并追加轻量状态评论防失忆，单单停摆不连坐（全局 `L0-4` 停父单） | [ADR-20261221-stateless-hive-delivery](../../decisions/2026-12-21-stateless-hive-delivery.md#sh-1-零本地状态机与唯一真相源回归) | §三、§五 例 2、§六(`AC-1`/`AC-3`) | 已拍板 |
+| `SH-2` | 已启裁决官且按子单全量评论核计未超重画上限（默认 1 次）时，分歧/R2 震荡/R3 撞停一律先调裁决官内部闭环不扰人；仅 3 类硬底线停报；R2/R3 仅复核与局部重画默认 `light`，重画 `epoch>=1 R1` 全量独立审 | [ADR-20261221-stateless-hive-delivery](../../decisions/2026-12-21-stateless-hive-delivery.md#sh-2-有界真托管权责边界与审核动态降档) | §三、§五 例 1/2、§六(`AC-3`/`AC-4`) | 已拍板 |
+| `SH-3` | 唯一保留 `scripts/consult-arbiter.py`（零依赖无状态、目标 `~350` 行 / 硬上限 `≤ 450` 行），封装 3 CLI 只读/禁写与 `--session` 随时换新 ID，非 fork 续接用固定 `/tmp/spec-flow-arbiter-<uid>/` 临时锁 | [ADR-20261221-stateless-hive-delivery](../../decisions/2026-12-21-stateless-hive-delivery.md#sh-3-唯一无状态裁决工具scriptsconsult-arbiterpy) | §四、§五 例 3、§六(`AC-2`) | 已拍板 |
 | `SH-4` | 冻结 `scripts/consult-arbiter.py` CLI 参数、3 套 CLI 协议、结构化 Schema、退出码、`killpg`、安全 `/tmp` 锁与离线测试注入契约（含适用范围与重开条件） | 本 spec §四（2026-12-21 无状态工具唯一契约正文） | §四、§五 例 1–3、§六(`AC-2`) | 已拍板 |
 | `SH-5` | 精确规定规则瘦身、合前只读 5 项核对、`hive-delivery.md` 锚点变更、门禁与双语 README、Eval `32`–`35`、`evals/README.md`、复盘案例、组件 3 扫描+`git grep` 互补门禁及诚实 `N=1` 免拆举证 | 本 spec §2.2（2026-12-21 落盘细则） | §三、§六(`AC-3`–`AC-6`) | 已拍板 |
 
@@ -84,7 +86,7 @@
     - **`scan 1`（默认域）**：`query` 覆盖 `hive\.py|test-hive\.py|charter\.json|ACTIVE_CHARTER|spec-flow/hive|charter (?:init|halt|resume|clear)|record-review|mark-rewrite|arbiter\.lock|rewrite_pending_review|rewrite_excluded_shas|rewrite_epoch|oscillation_warn|introduced_by_rework|review_state|merge_ready_counts|max_unplanned_fix_prs|带外|out_of_band|out-of-band|独立重审|必重审`；对 `docs/decisions/` 冻结旧 ADR、本 ADR 与 `docs/decisions/README.md` 中合理历史说明逐条精准配 `allow[]`（精确 `match` + `count` + `review_ref`）；对 `docs/specs/2026-12-21-stateless-hive-delivery.md` 仅当实施 PR 在原路径改动本 spec 时才配 `allow[]`，未触碰或归档至 `docs/specs/archive/` 时均默认排除，**严禁**配 `allow[]`；
     - **`scan 2`（窄 `.md` 域）**：`scope: ["README.md", "README.zh-CN.md", "evals/README.md"]`（附 `scope_reason`），复用同一退役词正则，**不把 `.py`/`.json` 虚假写入 `scope`**；
     - **脚本与 Eval 互补 `git grep` 门禁（写入 `AC-6`）**：实施 PR 必须实跑 `git grep -n -E "..." -- scripts/ evals/scenarios/` 验证零未授权残留并贴证（弥补 `check-change.py` 过滤 `.py`/`.json` 且删 `.py` 不触发第 3 道路径反扫的边界）。
-  - **`N=1` 免拆举证（诚实重写，依 [split-planning.md](../../references/25-standards/split-planning.md) §一–§三）**：
+  - **`N=1` 免拆举证（诚实重写，依 [split-planning.md](../../../references/25-standards/split-planning.md) §一–§三）**：
     - **客观事实**：本项目合计触及约 20 个文件，技术上 **`scripts/consult-arbiter.py` + `scripts/test-consult-arbiter.py`（零依赖全新独立文件）完全可以拆为 Wave 0（PR 1）先独立合入并跑通 3-CLI 真机实测，再开 PR 2 原子切换删 `hive.py` + 改规则 + 改 Eval + 改 ADR + manifest**（PR 2 内部删旧/改 `OWNER_CHECKS`/改锚点/改 Eval/改 README/跑残留扫描才是真强原子耦合）。
     - **选择维持 `N=1` 的理由（供 D2 用户终核）**：虽然工具本体可拆 `N=2`，但新增代码仅约 `~350–450` 行工具 + `~200` 行单测，以减法（净删 `5,495` 行）为主且无跨团队冲突；维持 `N=1` 可一次 PR 原子切换零过渡态，**接受的代价**是单 PR 回滚粒度较粗且无法在合并删 `hive.py` 前单独落盘 `consult-arbiter.py`（若 D2 审阅倾向先实测再删旧，可直接在 D2 改拆 `N=2`）。
   - **适用范围**：实施 PR。**重开条件**：任一既有非相关 Eval（`01`–`31`、`36`）出现语义退化，或实施时发现需修改 `check-change.py` / `00-constitution.md` / `20-decisions.md`。

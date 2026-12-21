@@ -445,7 +445,7 @@ class CheckDocsTest(unittest.TestCase):
         for tok in ("获批依据", "预期交付", "四种载体", "双向挂载", "替换式变更载体处置表", "观察式例外"):
             self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5h.stdout)
 
-        # 5i. 删 hive-delivery 全部 4 项与 review-contract 新增 2 项守卫词必报红
+        # 5i. 删 hive-delivery 全部 6 项与 review-contract 新增 2 项守卫词必报红
         c5i = self._make_copy("cd_hive_delivery_missing")
         p_hd_i = c5i / "references/25-standards/hive-delivery.md"
         p_hd_i.write_text(
@@ -453,7 +453,9 @@ class CheckDocsTest(unittest.TestCase):
             .replace("交付宪章", "交付约定")
             .replace("上下文工程师", "调度助手")
             .replace("重画", "重写")
-            .replace("hive.py", "ctrl.py"),
+            .replace("consult-arbiter.py", "ctrl.py")
+            .replace("max_rewrites", "max_retry")
+            .replace("match-head-commit", "head-pin"),
             encoding="utf-8",
         )
         p_rc_i = c5i / "references/25-standards/review-contract.md"
@@ -465,7 +467,7 @@ class CheckDocsTest(unittest.TestCase):
         )
         p5i = self._run_docs(c5i)
         self.assertEqual(p5i.returncode, 1, msg=p5i.stdout)
-        for tok in ("交付宪章", "上下文工程师", "重画", "hive.py"):
+        for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "max_rewrites", "match-head-commit"):
             self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5i.stdout)
         for tok in ("Pre-existing", "重画"):
             self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5i.stdout)
@@ -478,8 +480,10 @@ class CheckDocsTest(unittest.TestCase):
             .replace("交付宪章", "交付约定")
             .replace("上下文工程师", "调度助手")
             .replace("重画", "重写")
-            .replace("hive.py", "ctrl.py")
-            + "\n<!-- 交付宪章 上下文工程师 -->\n```text\n重画 hive.py\n```\n",
+            .replace("consult-arbiter.py", "ctrl.py")
+            .replace("max_rewrites", "max_retry")
+            .replace("match-head-commit", "head-pin")
+            + "\n<!-- 交付宪章 上下文工程师 max_rewrites -->\n```text\n重画 consult-arbiter.py match-head-commit\n```\n",
             encoding="utf-8",
         )
         p_rc_j = c5j / "references/25-standards/review-contract.md"
@@ -492,7 +496,7 @@ class CheckDocsTest(unittest.TestCase):
         )
         p5j = self._run_docs(c5j)
         self.assertEqual(p5j.returncode, 1, msg=p5j.stdout)
-        for tok in ("交付宪章", "上下文工程师", "重画", "hive.py"):
+        for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "max_rewrites", "match-head-commit"):
             self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5j.stdout)
         for tok in ("Pre-existing", "重画"):
             self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5j.stdout)

@@ -8,7 +8,7 @@
 
 一个主权意志（用户、冻结的获批规格与单写者 `Orchestrator`），配合零历史上下文的只读 `Critic` 对抗分身与彼此隔离的 `Execution Worker` 施工工蜂。硬闸严格，闸内路径灵活——既能零文书税直接干小改、单 agent 跑 spec，也能在显式授权下流式推进多 agent 蜂群交付。
 
-规则树仍是纯 Markdown，任何编码 agent 均可直接读取：[`SKILL.md`](SKILL.md) 唯一入口、精简必读内核（L0–L2）、11 份领域硬规范、4 份参考 Playbook 与 29 条事故案例。配套一份可选的零依赖本地极薄控制面脚本（`scripts/hive.py`，无后台守护进程）以及 36 条行为级 Eval（最新 35/35 真模型基线）。已废弃的 v1 文档归档于 `docs/archive/v1/`。
+规则树仍是纯 Markdown，任何编码 agent 均可直接读取：[`SKILL.md`](SKILL.md) 唯一入口、精简必读内核（L0–L2）、11 份领域硬规范、4 份参考 Playbook 与 30 条事故案例。配套唯一无状态、零依赖的裁决官调用工具（`scripts/consult-arbiter.py`，无本地状态机或后台守护进程）以及 36 条行为级 Eval（旧版 35/35 真模型快照待按新规刷新）。已废弃的 v1 文档归档于 `docs/archive/v1/`。
 
 <!-- s:why -->
 ## 为什么是 Hive Mind
@@ -53,12 +53,12 @@
 2. **1 Issue 1 热工蜂 + 上下文工程师** — 单单从施工到返修复用同一热工蜂，合并关单即销毁（不跨单）；压缩失忆、连错或越水位时抽取 `diff --stat` / 未闭合发现 / `tabu[]` / 验证命令派新工蜂干净接力。
 3. **测试灵活、证据过硬** — 单测 / Mock / 容器 / 真素材按现状选用，可与 R1 评审并行，但须附可核命令、实跑输出与未测项回写 Issue。
 4. **共享 spec 归档锁末波** — 总纲规格仅在全子单与验收 `fix/*` PR 合入复测通过后归档至 `docs/specs/archive/`。
-5. **动态风险选档** — 按实际风险面与上轮结果动态定档，禁止写死「R1 必重审 / R2 必轻审」。
+5. **动态风险选档** — R1 按实际风险面定档；**R2/R3 仅复核与局部重画默认 `light`**，跨多模块或触及资金/权限/安全/数据迁移时升 `heavy`。
 
-**永不代理红线**：`D6` 生产发布、`D7` 回滚、`force push`、保护分支直推、删库 / 不可逆迁移、权限降级、未批依赖、改冻结 spec 正文、越界他仓。撤权、接口或模型崩溃（`L0-4`）、超预算均落**抗 `/compact` 停机锁**，禁自动重试或静默续跑，仅凭人类带外证明解锁。
+**永不代理红线**：`D6` 生产发布、`D7` 回滚、`force push`、保护分支直推、删库 / 不可逆迁移、权限降级、未批依赖、改冻结 spec 正文、越界他仓。聊天撤权/停机即时生效并追加轻量 GitHub 状态评论（`[hive-revoke]` / `[hive-halt]` / `[hive-resume]`）抗 `/compact` 失忆，禁自动重试；恢复须明确点名对象且无未解 `L0-4`。
 
 <!-- s:control-plane -->
-## 极薄控制面与四类状态载体
+## 唯一真相源与无状态裁决工具
 
 状态留在仓库与 GitHub，而不是聊天记忆里；不需要任何后台常驻服务。
 
@@ -69,18 +69,9 @@
 - **冻结规格** — 合并即冻结；新开 spec 经 D1–D3，改旧已合并 spec 须走 D3；关单收尾归档。
 - **只追加 D0–D7 拍板记录** — GitHub Issue / PR 评论始终是 100% 唯一永久真相源。
 
-开启交付期 Hive Mind 时，可选的零依赖 Python 脚本 [`scripts/hive.py`](scripts/hive.py) 在 `--git-common-dir/spec-flow/hive-<parent>/` 维护跨 worktree 运行态黑板（`flock` 排他锁 + 原子替换，关父单即清），提供 **6 条确定性原子原语**：
+开启交付期 Hive Mind 时，**Git + GitHub 为唯一真相源**（零本地黑板、零后台守护进程）。父单顶部的 1 条《交付宪章》评论承载唯一托管授权；轻量 `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` 与行首 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA>` 评论抗 `/compact` 留痕并支持跨 PR 累计重画次数。
 
-| 原语 | 确定性职责 |
-|---|---|
-| `charter` | 初始化、查询、撤权、停机锁、带外凭证恢复及收口清理宪章租约，禁覆写洗白 |
-| `task` | 任务热态唯一写入口：核验 `scope_issues`，以及 `mark-rewrite`（递增 `rewrite_epoch`、拉黑旧 SHA、强制重审） |
-| `record-review` | 校验结构化评审 JSON，由 `findings[]` 重算计数，按 `(head_sha, rewrite_epoch, round)` 与 lane 分桶防覆写，并在 R2 返修自炸时触发震荡预警 |
-| `consult` | 只读调用裁决官（`agy` / `claude` / `codex`），支持续接原设计会话；CLI 原生只读/禁写参数 + 独立 `.arbiter.lock` 不阻塞并行子单，原文完整回评 |
-| `merge` | 唯一合规合入口：强核租约、分支、全 lane 匹配 SHA、`!rewrite_pending_review`、0 阻断/高、双向挂载、干净 worktree 与无 `> 1 MB` 未声明二进制后调 `gh pr merge --match-head-commit` |
-| `report` | 从 `events.jsonl` 与 `tasks/*.json` 输出客观体检单与上下文干净接力包 |
-
-外部客户端 Hook 对 `charter.json` 坚持 **fail-closed**：撤权、停机锁、超时、越界或未过审操作一律拦截。
+唯一辅助脚本 [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py) 零依赖且无状态（`≤ 450` 行）：打包 PR 上下文（含 `reviews`、过滤 lockfile 的 diff 摘要与全量 `[hive-rewrite]` 计数），封装 `agy` / `claude` / `codex` 原生只读/禁写参数，支持随时传新 `--session` ID（非 fork 续接 `agy`/`codex` 时用 `/tmp/spec-flow-arbiter-<uid>/` 临时锁串行），命中红线以 `exit 3` 拦截并通过 `gh pr comment --body-file` 原样回评。合入前执行轻量只读 5 项核对并调 `gh pr merge --match-head-commit`。
 
 <!-- s:review -->
 ## 审核哲学：分身不是第二个人
@@ -91,7 +82,7 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 
 - **失效证据闸** — `阻断 / 高` 必须给出可复现失效链（`输入 → file:line → 必然失效`），否则降为 `低`；`低`（Nit）与 Linter 项永不挡合、不返工；`中` 限 R1 顺手修，R2 起只记不拦。
 - **`Pre-existing` 独立分流** — 非本 PR 引入的存量老 Bug 单独标注，严禁绑架当前 PR（挡本单 / 被放大才修，P0 炸弹另开高优单，其余仅留评放行）。
-- **R1–R3 上限与重画必重审** — R2 默认仅复核（禁重跑全量历史文档核对或临时变异测试；变异测试仅归 `重审+变异`），`round >= 2` 且返修引入非存量高/阻断 `≥ 2` 条时自动触发震荡预警；一旦选择**重画 / 重写**即开新 epoch，**必须至少独立重审 1 轮**才可合入，严禁借「禁派第 4 轮」免审。
+- **R1–R3 上限与重画重新独立审核** — R2/R3 仅复核默认 `light`（禁重跑全量历史文档核对或临时变异测试；变异测试仅归 `重审+变异`）。已启裁决官且未超 `max_rewrites` 时，R2 震荡与 R3 撞停先调 `scripts/consult-arbiter.py` 闭环不扰人；选择**重画 / 重写**即开新 epoch，**必须按新全量 diff 至少重新独立审核 1 轮**（局部重画默认 `light`），严禁借「禁派第 4 轮」免审或复用旧 `base` 报告。
 - **只读裁决官** — 用户自由指定并可绑定原设计会话血缘；提示词禁写 + CLI 原生只读/禁写（不设共享目录快照连坐）；禁免审、禁评论区静默改冻结规格；全原文（含红线拦截标记）必须回评。
 
 <!-- s:gates -->
@@ -112,13 +103,13 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 - **并发认领** — 两个 agent 都把 `open` issue 当无人认领 → Git 建出独立 `issue/<N>` worktree 作为原子认领锁。
 - **审核范围扩散** — 连续六轮审核不断叠规则导致互殴 → 成因分类、「能不能砍路径？」与 `R1–R3` 硬上限。
 - **反复改已合并 spec** — 17 个提交重写已合并规格正文 → 合并即冻结，新开 spec 经 D1–D3，改旧已合并 spec 须走 D3。
-- **重画免审与绕钩失控** — 借「禁 R4」豁免重审、压缩后绕过无状态钩子 → `L0-5` 显式宪章、`rewrite_pending_review` 锁与 fail-closed `hive.py merge`。
+- **重画免审与状态机内耗** — 借「禁 R4」豁免审核、38.7% 主控命令消耗在本地黑板、已启裁决官却在 R3 弹窗打扰用户 → 唯一 Git + GitHub 真相源、`scripts/consult-arbiter.py`、有界裁决官内部闭环与重画新基线重新独立审核。
 - **补丁跑步机反弹** — 每出一次事就向必读核叠微条款 → 防膨胀三问：先角色隔离 → 次下沉脚本 / Hook → 最后才动规则正文（加一先合并或删一）。
 
 <!-- s:limits -->
 ## 边界：它不做什么
 
-- **不跑后台守护进程、不静默自动续跑，也不提供操作系统级权限隔离** — `scripts/hive.py` 仅是在用户显式签署宪章后调用的可选本地极薄脚本。
+- **不跑后台守护进程、不建本地状态机、不静默自动续跑，也不提供操作系统级权限隔离** — `scripts/consult-arbiter.py` 仅是在用户显式签署宪章后调用的无状态 CLI 封装。
 - **不保证永不出错** — 完成意味着约定交付存在、必要检查通过、无已知阻断且证据可核。
 - **不把合并等同于上线** — 已合并 PR、标签或 tag 不等于线上部署验证成功。
 - **不静默改动环境** — 不静默安装外部技能、建长期分支、改 CI/Hook 或造发布平台；issue/PR 流程假定 GitHub。
@@ -139,17 +130,17 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | 「修这个小 bug / 改错字」 | 说明改动面，开 `task/<slug>` worktree 实现验收后提 PR 走 D4——零额外文书税 |
 | 「设计个人资料头像上传」 | 核事实问缺口 → D1 硬前提 → 单文件初稿 + D2 前盲审打靶 → D2 选审 → D3 合并 |
 | 「做 `#12`」 | 核获批 spec SHA 与 `issue/12` worktree 锁，留 D0 委托痕，完工提 PR 写 `关联 issue：#12` |
-| 「用 Hive Mind 推进 `#P`」 | 「单卡成章」签《交付宪章》（`L0-5` 例外），经 `scripts/hive.py` 流式推进并守每 PR 独立审与红线锁 |
+| 「用 Hive Mind 推进 `#P`」 | 「单卡成章」签《交付宪章》（`L0-5` 例外），以 Git + GitHub 为唯一真相源配合 `scripts/consult-arbiter.py` 流式推进并守每 PR 独立审与红线边界 |
 
 <!-- s:verification -->
 ## 本仓自证与回归评测
 
 规格、ADR、变更清单、案例、行为评测与校验脚本全在本仓。静态绿是必要条件，不代替客户端或生产实测：
 
-- **行为级 Eval 套件（`evals/`）** — 36 条单文件自足场景（`01..36.json`：28 guardrail + 8 anti-bloat，覆盖 Hive Mind 方案打靶与交付红线），最新 **35/35 真模型基线**覆盖 `01..35`（`evals/baselines/2026-12-21-hive-delivery.json`），由 CLI 无关的 `scripts/run-eval.py` 驱动（见 [`evals/README.md`](evals/README.md)）。
+- **行为级 Eval 套件（`evals/`）** — 36 条单文件自足场景（`01..36.json`：28 guardrail + 8 anti-bloat，覆盖 Hive Mind 方案打靶与交付红线）；注：`evals/baselines/2026-12-21-hive-delivery.json` 为此前 35/35 真模型旧快照，其中 `32`/`33`/`35` 早于本次无状态重构，待按新规刷新（见 [`evals/README.md`](evals/README.md)）。
 - **文档与预算门禁（`scripts/check-docs.sh`）** — 守卫分层预算（含 90% 预警、Eval 基线欠账与活跃规格滞留预警）、单行可见字数上限、相对链接与精确 `#锚点` 可达性以及双语 README 同步。
 - **替换式变更校验器（`scripts/check-change.py`）** — 跨项目便携 `schema: 2` 薄声明 + 自动扫 diff 校验（`--root <project>`、`--draft`、manifest-only 尾钉扎）。
-- **离线确定性单测** — 零模型调用覆盖控制面、文档门禁、Eval Runner、接入工具与变更校验（`test-hive.py`、`test-check-docs.py`、`test-run-eval.py`、`test-adopt.py`、`test-check-change.py`）。
+- **离线确定性单测** — 零模型调用覆盖无状态裁决工具、文档门禁、Eval Runner、接入工具与变更校验（`test-consult-arbiter.py`、`test-check-docs.py`、`test-run-eval.py`、`test-adopt.py`、`test-check-change.py`）。
 
 <!-- s:map -->
 ## 仓库地图
@@ -165,14 +156,14 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `references/20-decisions.md` | L2：D0–D7 硬闸（含 Wave 派工与宪章例外）、交互卡片契约与标签确认 |
 | `references/25-standards/` | 11 份内置领域硬规范唯一正文（`spec-governance`、`hive-critique`、`hive-delivery`、`review-contract`、`adr`、`labels`、`release`、`split-planning`、`parent-issue`、`ui-handoff`、`change-protocol`） |
 | `references/30-playbooks/` | 4 份纯参考操作走法（`new-spec`、`direct`、`issue`、`worktree`） |
-| `references/40-cases/` | L4：29 条事故与演练案例（只叙述提议，非授权） |
+| `references/40-cases/` | L4：30 条事故与演练案例（只叙述提议，非授权） |
 | `references/50-adapters/` | 只指向式项目接入契约、单块 9 行档案模板与 `scripts/adopt.py` 用法 |
 | `assets/cover/`、`assets/logo/` | V3 Hive Mind 封面横幅（`hive-mind-cover.jpg`）与定稿 `A1 + D` Logo 套件、图标阶梯及 `manifest.json` |
 | `docs/decisions/` | 跨任务架构决策记录（ADR）与索引 |
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |
 | `docs/maintainer-notes.md` | 本机软链接线与仓库历史 |
 | `evals/` | 36 条行为级 Eval 场景、脱敏基线与 `evals/README.md` |
-| `scripts/` | `specflow_meta.py`、`check-docs.sh` / `check_docs.py`、`check-change.py`、`adopt.py`、`run-eval.py`、`hive.py` 与离线单测 |
+| `scripts/` | `specflow_meta.py`、`check-docs.sh` / `check_docs.py`、`check-change.py`、`adopt.py`、`run-eval.py`、`consult-arbiter.py` 与离线单测 |
 
 README 是介绍，实际执行请从 `SKILL.md` 进入各唯一正文 owner。
 

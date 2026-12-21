@@ -1,14 +1,14 @@
 # ADR-20261221-stateless-hive-delivery · 无状态真托管交付期 Hive Mind 与唯一裁决工具
 
 - **ID**：`ADR-20261221-stateless-hive-delivery`
-- **状态**：待实施（随实施 PR 同组件 3 manifest 原子切换为 `生效中`，并完成与 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 的双向互链；旧 ADR 历史原正文零改写）
+- **状态**：生效中（2026-12-21 随实施单 `#263` 同组件 3 manifest 原子切换生效，并完成与 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 的双向互链；旧 ADR 历史原正文零改写）
 - **日期**：2026-12-21
-- **关联规格**：[2026-12-21-stateless-hive-delivery.md](../specs/2026-12-21-stateless-hive-delivery.md)
-- **决策人**：用户（2026-12-21 D1 确认计划「采纳根治方案：删 3,338 行状态机与本地黑板，重写为『零状态机 + 无状态裁决工具 + 真托管规则』」及 Q2「保留 `/tmp` 按会话临时串行锁防打架」；工具行数硬帽按第 3 拍打靶实测校正为 `≤ 450` 行，待 D2 终核）
+- **关联规格**：[2026-12-21-stateless-hive-delivery.md](../specs/archive/2026-12-21-stateless-hive-delivery.md)
+- **决策人**：用户（2026-12-21 D1 确认计划「采纳根治方案：删 3,338 行状态机与本地黑板，重写为『零状态机 + 无状态裁决工具 + 真托管规则』」、Q2「保留 `/tmp` 按会话临时串行锁防打架」、D2/D3 拍板 `N=1` 与 `≤ 450` 行硬上限并委托 `#263` 实施）
 - **适用范围**：`spec-flow` 交付期 Hive Mind 托管权责边界、运行态真相源归属、审核动态降档、`scripts/consult-arbiter.py` 无状态裁决工具与废除 `scripts/hive.py` 本地状态机
 - **取代关系**：部分取代 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md)（`ADR-20261221-hive-delivery-and-thin-control-plane`）中：
   - `HD-2`（含 `HD-2.3` `.arbiter.lock`、本地 `.git/spec-flow/` 黑板与 6 原语 `scripts/hive.py` 状态机）；
-  - `HD-1` 中带外 nonce/GitHub 评论恢复仪式及 `HD-1.3(5)`「禁写死 R2 轻」表述（改为 R2/R3 仅复核与局部重画默认 `light`）；
+  - `HD-1` 中带外 nonce/GitHub 评论恢复仪式（`HD-1.3(5)`「不写死 R1 重 R2 轻」表述由下方 `HD-4.3` 统一对齐为 R2/R3 仅复核与局部重画默认 `light`）；
   - `HD-3`：`HD-3.2` 中「由控制面加锁串行」及 `HD-3.3` 中 `.arbiter.lock`、「重画后重审」字面表述与依赖 `merge`（`rewrite_pending_review` / `reviewed_head_sha`）的机械兜底条款（改为 `/tmp` 按会话临时锁 + 规则契约与合前只读 5 项核对）；
   - `HD-4`：`HD-4.3`「不写死 R1 重 R2 轻」（改为 R2/R3 仅复核与局部重画默认 `light`）及 `HD-4.4` 中 `R3` 撞停无条件叫人条款（已启裁决官且未超重画上限时先交裁决官内部闭环；震荡预警规则保留于 `hive-delivery.md`）。
   - **继续保留**：`L0-5` 显式《交付宪章》单一例外、5 条核心调度/证据闸骨头（单卡开启、流式推进、1 Issue 1 热工蜂 + 干净接力、证据闸严重度 + `Pre-existing` 分流、共享 spec 归档锁末波）与裁决官三条硬禁令（只读不改仓、禁免审、禁评论区静默改冻结 spec，全原文必回评）。
