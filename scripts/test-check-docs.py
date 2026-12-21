@@ -343,7 +343,8 @@ class CheckDocsTest(unittest.TestCase):
             .replace("三拍节奏", "三步节奏")
             .replace("Critic Brief", "评审摘要")
             .replace("暂不做", "延后处理")
-            .replace("不冒充", "不替代"),
+            .replace("不冒充", "不替代")
+            .replace("排除理由", "跳过原因"),
             encoding="utf-8",
         )
         p_pi_e = c5e / "references/25-standards/parent-issue.md"
@@ -364,6 +365,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「Critic Brief」", p5e.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「暂不做」", p5e.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「不冒充」", p5e.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「排除理由」", p5e.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5e.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5e.stdout)
         self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5e.stdout)
@@ -377,7 +379,8 @@ class CheckDocsTest(unittest.TestCase):
             .replace("Critic Brief", "评审摘要")
             .replace("暂不做", "延后处理")
             .replace("不冒充", "不替代")
-            + "\n<!-- 三拍节奏 Critic Brief -->\n```text\n暂不做 不冒充\n```\n",
+            .replace("排除理由", "跳过原因")
+            + "\n<!-- 三拍节奏 Critic Brief 排除理由 -->\n```text\n暂不做 不冒充\n```\n",
             encoding="utf-8",
         )
         p_pi_f = c5f / "references/25-standards/parent-issue.md"
@@ -400,6 +403,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「Critic Brief」", p5f.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「暂不做」", p5f.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「不冒充」", p5f.stdout)
+        self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「排除理由」", p5f.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5f.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5f.stdout)
         self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5f.stdout)

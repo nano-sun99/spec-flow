@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "change": "2026-12-21-hive-critique-coverage-and-fallback",
+  "title": "补齐方案期打靶风险轴覆盖/排除声明、禁静默退化、交稿正文亮账与 Lane A 底座核对",
+  "base": "10729338543c30088aaef29e96acbedf511c296d",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md"],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": ["references/25-standards/hive-critique.md"],
+      "summary": "编组前增四类高风险轴筛选与排除理由声明（仍禁固定检查菜单）；收紧退化条件至无能力或用户明示，遇上层规矩/钩子阻断按 L0-7 停报禁静默退化；增交稿回复正文显式亮账要求",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": ["references/25-standards/review-contract.md"],
+      "summary": "D2/D4 文档组织前置检查底座项补齐打靶切面声明与追踪表检查（缺按 spec bug 报）",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "28\\s*(?:条|份)?(?:[^。\\n]{0,8})?案例|28[- ](?:[A-Za-z& ]{0,20})?cases?",
+      "scope": ["SKILL.md", "references/", "README.md", "README.zh-CN.md", "AGENTS.md", "docs/decisions/README.md"]
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "风险轴筛选与禁预设固定技术检查清单是否一致",
+      "conclusion": "changed",
+      "evidence": "hive-critique §一仅在编组前要求判定四类高风险维度适用性并写明排除理由，Critic Brief 内仍严禁套用固定技术检查菜单"
+    },
+    {
+      "item": "退化自查条件与上层规则阻断停报口径是否一致",
+      "conclusion": "changed",
+      "evidence": "hive-critique §三收紧退化仅限无并行 subagent 能力或用户明示；有能力遇上层规矩/钩子阻断须按 L0-7 停报冲突禁静默降级"
+    },
+    {
+      "item": "交稿亮账、Lane A 底座核对与 Eval 36 断言是否一致",
+      "conclusion": "changed",
+      "evidence": "hive-critique §三要求正文亮账、review-contract §四.2 底座补核打靶切面声明与追踪表（spec bug），Eval 36 与 specflow_meta.py 同步覆盖"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}
