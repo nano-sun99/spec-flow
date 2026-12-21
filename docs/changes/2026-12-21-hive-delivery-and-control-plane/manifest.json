@@ -25,7 +25,7 @@
         "SKILL.md",
         "references/20-decisions.md"
       ],
-      "summary": "SKILL 交付路由挂接 hive-delivery；20-decisions 的 D0 与 D4 同步补《交付宪章》例外句（反引号引用防断链与预算超限）并净压冗余守住必读核 < 14,000 字（实测 13,706）",
+      "summary": "SKILL 交付路由挂接 hive-delivery 并恢复压缩后重读铁律；20-decisions 的 D0 与 D4 同步补《交付宪章》例外句（含免弹常规 ①a/①b/② 卡，反引号引用防断链与预算超限）并回填失效/边界词，守住必读核 < 14,000 字（实测 13,802）",
       "disposition": "replace",
       "status": "done"
     },
@@ -35,7 +35,7 @@
       "files": [
         "references/25-standards/hive-delivery.md"
       ],
-      "summary": "新增第 11 份领域硬规范 hive-delivery.md（< 4,500 字），确立单卡成章开启协议、永不代理红线与熔断、5 条灵活调度底线、R2 震荡预警阈值、自由指定裁决官 3 硬禁令与 scripts/hive.py 6 原语调用边界",
+      "summary": "新增第 11 份领域硬规范 hive-delivery.md（4,477/5,000 字），确立单卡成章开启协议（含签署后自主选档返修并核验合入、免弹常规 D4 ①a/①b/② 卡及完整停报边界）、5 条灵活调度底线、R2 震荡阈值、自由指定裁决官 3 硬禁令与 scripts/hive.py 6 原语调用边界",
       "disposition": "not-applicable",
       "status": "done"
     },
@@ -45,7 +45,7 @@
       "files": [
         "references/25-standards/review-contract.md"
       ],
-      "summary": "净压重复括号说明并升级权威严重度/失效证据链闸、Pre-existing 老 Bug 独立三问分流、动态风险选档与 R2 仅复核防越界、同一实现 R3 禁 R4 与重画新基线必重审分层及 L0-5 宪章例外指针（3,968/5,000 字）",
+      "summary": "净压重复括号说明并升级权威严重度/失效证据链闸、Pre-existing 老 Bug 独立三问分流、动态风险选档（宪章内免弹常规 ①a/①b/② 卡）与 R2 仅复核防越界、同一实现 R3 禁 R4 与重画新基线必重审分层，完整保留核心保护句与 Eval 07 锚句（4,246/5,000 字）",
       "disposition": "replace",
       "status": "done"
     },
@@ -109,7 +109,7 @@
     {
       "item": "同触发异行为检查：L0-1/L0-5 宪章例外、20-decisions D0/D4、parent-issue §三.1 与 hive-delivery 单卡成章协议是否口径一致",
       "conclusion": "changed",
-      "evidence": "00-constitution L0-1 补（L0-5 宪章例外除外）且 L0-5 改为常规派工审合单一例外；20-decisions D0 与 D4 同步补宪章例外（默认仍逐单/逐 PR）；parent-issue §三.1 同步指针；hive-delivery §一完整承载单卡成章协议并保持 wave-dispatch 既有枚举"
+      "evidence": "00-constitution L0-1 补（L0-5 宪章例外除外）且 L0-5 改为常规派工审合单一例外；hive-delivery §一明示签署后自主选档、推进常规返修并核验合入且免弹常规 D4 ①a/①b/② 卡（仅红线/超预算/R3 撞停/L0-4 熔断/重画/承重缺口停报）；20-decisions D0/D4 与 review-contract :7,16,22 及 parent-issue §三.1 同步口径并保持 wave-dispatch 既有枚举"
     },
     {
       "item": "旧 owner 仍现行检查：10 份领域规范与 27 条案例旧计数在活跃规则、AGENTS.md、references/README.md 与双语 README 是否清零",
@@ -124,7 +124,7 @@
     {
       "item": "验收、范围与默认边界一致性检查：L0 59/62 行与 2,790/2,800 字、必读核 < 14,000、非 L0 零黄灯、20 重点锚点与双语 README 14/14 同步",
       "conclusion": "changed",
-      "evidence": "check-docs.sh 退出码 0 绿（00-constitution 59/62 行 2,790/2,800 字；必读核 13,706/16,500；review-contract 3,968、split-planning 4,433、hive-delivery 4,375、references/README 1,521）；test-check-docs.py、test-check-change.py（81/81）、run-eval.py --validate（31/31）全绿"
+      "evidence": "check-docs.sh 退出码 0 绿（00-constitution 59/62 行 2,790/2,800 字；必读核 13,802/16,500；review-contract 4,246、split-planning 4,433、hive-delivery 4,477、references/README 1,521）；test-check-docs.py、test-check-change.py（81/81）、run-eval.py --validate（31/31）全绿"
     },
     {
       "item": "权限与载体错配检查：工蜂禁加载 hive-delivery.md、ADR-20261221 生效中与 ADR-20261218 顶部部分取代互链（不动 HM-1–HM-4 原正文）",
