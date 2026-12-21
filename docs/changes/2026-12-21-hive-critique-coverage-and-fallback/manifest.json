@@ -3,7 +3,15 @@
   "change": "2026-12-21-hive-critique-coverage-and-fallback",
   "title": "补齐方案期打靶风险轴覆盖/排除声明、禁静默退化、交稿正文亮账与 Lane A 底座核对",
   "base": "10729338543c30088aaef29e96acbedf511c296d",
-  "head": "HEAD",
+  "head": "1de80a318d2b444cf40929b66fe7cdf7cabda36a",
+  "approval": {
+    "user_quote": "全改 F-1/F-3/F-4/F-5（连标题/注释小修一并改，改完再做正式钉扎）",
+    "timestamp": "2026-12-21",
+    "scope": "PR #259：方案期打靶风险轴覆盖/排除声明、禁静默退化、交稿正文亮账与 Lane A 底座核对，及 R1 F-1/F-3/F-4/F-5 闭合",
+    "base": "10729338543c30088aaef29e96acbedf511c296d",
+    "head": "1de80a318d2b444cf40929b66fe7cdf7cabda36a",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/259#issuecomment-7905214328"
+  },
   "classification": "replace",
   "rule_paths": ["SKILL.md", "references/"],
   "rule_exclude": ["references/40-cases/", "references/README.md"],
@@ -20,7 +28,7 @@
       "id": "R-002",
       "type": "replace",
       "files": ["references/25-standards/review-contract.md"],
-      "summary": "D2/D4 文档组织前置检查底座项补齐打靶切面声明与追踪表检查（缺按 spec bug 报）",
+      "summary": "审 spec/决定表/盘点表时文档组织前置检查底座项补齐打靶切面声明与追踪表检查（缺按 spec bug 报）",
       "disposition": "replace",
       "status": "done"
     }
@@ -28,7 +36,13 @@
   "scans": [
     {
       "query": "28\\s*(?:条|份)?(?:[^。\\n]{0,8})?案例|28[- ](?:[A-Za-z& ]{0,20})?cases?",
-      "scope": ["SKILL.md", "references/", "README.md", "README.zh-CN.md", "AGENTS.md", "docs/decisions/README.md"]
+      "scope": ["SKILL.md", "references/", "README.md", "README.zh-CN.md", "AGENTS.md", "docs/decisions/README.md"],
+      "scope_reason": "仅扫描现行规则树、双语 README 与活索引；排除 docs/specs/archive/、docs/changes/ 与历史 ADR，避免误改冻结快照"
+    },
+    {
+      "query": "在不支持并行|按实际风险动态切分|三问齐",
+      "scope": ["SKILL.md", "references/", "README.md", "README.zh-CN.md", "AGENTS.md", "docs/decisions/README.md"],
+      "scope_reason": "仅扫描现行规则树、双语 README 与活索引；排除 docs/specs/archive/、docs/changes/ 与历史 ADR（ADR-20261218:48 保留原文不改写）"
     }
   ],
   "semantic_checks": [
