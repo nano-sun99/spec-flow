@@ -8,7 +8,7 @@
 
 One sovereign will — the user, a frozen approved specification, and a single-writer `Orchestrator` — aligned with clean-context read-only `Critic` adversaries and isolated `Execution Worker` builders. Hard gates stay strict; paths inside them stay flexible. It scales from zero-tax direct fixes and single-agent spec work to streaming multi-agent Hive Mind delivery.
 
-The rule tree is pure Markdown any coding agent reads natively: [`SKILL.md`](SKILL.md) as the single entry point, a compact always-read core (L0–L2), 11 domain standards, 4 reference playbooks, and 30 incident cases. It ships with one stateless, zero-dependency arbiter wrapper (`scripts/consult-arbiter.py`, no local state machine or daemon) and 36 behavioral evals (latest 35/35 real-model baseline snapshot). Archived v1 docs live in `docs/archive/v1/`.
+The rule tree is pure Markdown any coding agent reads natively: [`SKILL.md`](SKILL.md) as the single entry point, a compact always-read core (L0–L2), 11 domain standards, 4 reference playbooks, and 30 incident cases. It ships with one stateless, zero-dependency arbiter wrapper (`scripts/consult-arbiter.py`, no local state machine or daemon) and 36 behavioral evals (prior 35/35 real-model snapshot due for refresh). Archived v1 docs live in `docs/archive/v1/`.
 
 <!-- s:why -->
 ## Why Hive Mind

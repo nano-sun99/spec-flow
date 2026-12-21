@@ -10,10 +10,10 @@ EXIT_OK, EXIT_ARG, EXIT_REDLINE, EXIT_EXTERNAL = 0, 2, 3, 4
 ARBITER_CLIS = ("agy", "claude", "codex")
 GH_TIMEOUT, DIFF_LIMIT = 30, 20_000
 LOCKFILES = frozenset({"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Cargo.lock", "poetry.lock", "uv.lock"})
-REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+REPO_RE = re.compile(r"^(?!\.\.?/)(?!.*/\.\.?$)[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 REWRITE_RE = re.compile(r"^\[hive-rewrite\]\s+issue=#(\d+)\s+epoch=(\d+)\s+base=([0-9a-fA-F]{7,64})\b", re.MULTILINE)
-REMOTE_RE = re.compile(r"[:/]([A-Za-z0-9._-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?$")
+REMOTE_RE = re.compile(r"^(?:(?:https?|ssh|git)://[^/\s]+/|git@[^:\s]+:)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?$")
 STR_KEYS = ("verdict", "rationale", "markdown_body")
 BOOL_KEYS = ("recommends_waive_review", "requires_spec_change_or_adr")
 REQUIRED_KEYS = STR_KEYS + BOOL_KEYS
@@ -82,7 +82,7 @@ def _run_gh(args: list[str], cwd: Path, action: str) -> str:
 def _gh_json_obj(args: list[str], cwd: Path, action: str) -> dict[str, Any]:
     try:
         data = json.loads(_run_gh(args, cwd, action))
-    except json.JSONDecodeError as exc:
+    except (OSError, json.JSONDecodeError) as exc:
         raise ConsultError(EXIT_EXTERNAL, f"{action} 输出非合法 JSON：{exc}") from exc
     if not isinstance(data, dict):
         raise ConsultError(EXIT_EXTERNAL, f"{action} 输出非对象")
@@ -135,25 +135,31 @@ def _build_cmd(cli: str, session: str, timeout: int, schema_json: str, schema_fi
     ]
 
 
+def _diff_path(sec: str, lines: list[str]) -> str:
+    m = re.search(r"^\+\+\+ b/(.+)$", sec, re.MULTILINE)
+    if m and m.group(1) != "/dev/null":
+        return m.group(1).strip('"')
+    m = re.match(r'^diff --git "?a/.*?"? "?b/([^"\n]+)"?$', lines[0] if lines else "")
+    return m.group(1) if m else "(unknown)"
+
+
 def _filter_diff(raw_diff: str) -> str:
     sections, cur = [], []
     for line in raw_diff.splitlines(keepends=True):
         if line.startswith("diff --git ") and cur:
-            sections.append("".join(cur))
-            cur = [line]
+            sections.append("".join(cur)); cur = [line]
         else:
             cur.append(line)
     if cur:
         sections.append("".join(cur))
     stats, kept, dropped = [], [], []
     for sec in sections:
-        lines = sec.splitlines()
-        m = re.match(r"^diff --git a/\S+ b/(\S+)", lines[0] if lines else "")
-        fname = m.group(1) if m else "(unknown)"
-        adds = sum(1 for ln in lines if ln.startswith("+") and not ln.startswith("+++"))
-        dels = sum(1 for ln in lines if ln.startswith("-") and not ln.startswith("---"))
+        lines = sec.splitlines(); fname = _diff_path(sec, lines)
+        adds = sum(1 for ln in lines if ln.startswith("+") and not (ln.startswith("+++ ") or ln == "+++ /dev/null"))
+        dels = sum(1 for ln in lines if ln.startswith("-") and not (ln.startswith("--- ") or ln == "--- /dev/null"))
+        is_lock = os.path.basename(fname) in LOCKFILES and not any(ln.startswith("rename from ") for ln in lines[:6])
         stats.append(f"- {fname} (+{adds}/-{dels})")
-        (dropped if os.path.basename(fname) in LOCKFILES else kept).append(fname if os.path.basename(fname) in LOCKFILES else sec)
+        (dropped if is_lock else kept).append(fname if is_lock else sec)
     summary = "### 文件变更摘要\n" + ("\n".join(stats) if stats else "- (空 diff)")
     if dropped:
         summary += "\n(已过滤 lockfile: " + ", ".join(dropped) + ")"
@@ -164,12 +170,13 @@ def _filter_diff(raw_diff: str) -> str:
 def _count_rewrites(comments: list[dict[str, Any]], issue: int | None) -> int:
     seen: set[tuple[int, int]] = set()
     for c in comments:
-        body = c.get("body", "")
-        if isinstance(body, str):
-            for m in REWRITE_RE.finditer(body):
-                inum, epoch = int(m.group(1)), int(m.group(2))
-                if issue is None or inum == issue:
-                    seen.add((inum, epoch))
+        in_fence = False
+        for ln in (c.get("body", "") if isinstance(c.get("body"), str) else "").splitlines():
+            if ln.lstrip().startswith(("```", "~~~")):
+                in_fence = not in_fence; continue
+            m = REWRITE_RE.match(ln) if not in_fence else None
+            if m and (issue is None or int(m.group(1)) == issue):
+                seen.add((int(m.group(1)), int(m.group(2))))
     return len(seen)
 
 
@@ -213,7 +220,8 @@ def _pack_context(
         if issue is not None:
             iv = _gh_json_obj(["issue", "view", str(issue), "--repo", repo, "--json", "comments"], cwd, "gh issue view")
             issue_cmts = [c for c in iv.get("comments", []) if isinstance(c, dict)] if isinstance(iv.get("comments"), list) else []
-        rewrite_count = _count_rewrites(pr_cmts + issue_cmts, issue)
+        m_iss = re.search(r"关联\s*issue[：:]\s*#(\d+)", str(view.get("body", "")), re.IGNORECASE) if issue is None else None
+        rewrite_count = _count_rewrites(pr_cmts + issue_cmts, issue if issue is not None else (int(m_iss.group(1)) if m_iss else None))
         limit_reached = max_rewrites is not None and rewrite_count >= max_rewrites
         raw_diff = _run_gh(["pr", "diff", str(pr), "--repo", repo], cwd, "gh pr diff")
         pr_block = "\n\n".join([
@@ -301,7 +309,10 @@ def _extract_output(stdout: str, cli: str) -> dict[str, Any]:
                 ev = json.loads(s)
             except json.JSONDecodeError:
                 continue
-            if isinstance(ev, dict) and ev.get("event") == "result" and isinstance(ev.get("result"), dict):
+            if isinstance(ev, dict) and ev.get("event") == "result":
+                _check_envelope(ev, False, "裁决官 CLI ")
+                if not isinstance(ev.get("result"), dict):
+                    raise ConsultError(EXIT_EXTERNAL, "裁决官 CLI result 事件字段非对象")
                 last_res = ev["result"]
         if last_res is None:
             raise ConsultError(EXIT_EXTERNAL, "裁决官 CLI 输出非合法 JSON 且未捕获 result 事件")
@@ -339,9 +350,7 @@ def _extract_output(stdout: str, cli: str) -> dict[str, Any]:
 
 def _write_temp(prefix: str, suffix: str, content: str) -> str:
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix=prefix, suffix=suffix, delete=False) as tf:
-        tf.write(content)
-        tf.flush()
-        return tf.name
+        tf.write(content); tf.flush(); return tf.name
 
 
 def _unlink_quiet(path: str | None) -> None:
@@ -353,18 +362,15 @@ def _unlink_quiet(path: str | None) -> None:
 
 
 def _execute(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
-    if args.pr <= 0 or (args.issue is not None and args.issue <= 0) or args.timeout <= 0:
-        raise ConsultError(EXIT_ARG, "--pr/--issue/--timeout 必须为正整数")
-    if args.max_rewrites is not None and args.max_rewrites < 0:
-        raise ConsultError(EXIT_ARG, "--max-rewrites 必须为非负整数")
+    if args.pr <= 0 or (args.issue is not None and args.issue <= 0) or args.timeout <= 0 or (args.max_rewrites is not None and args.max_rewrites < 0):
+        raise ConsultError(EXIT_ARG, "--pr/--issue/--timeout 须正整数，--max-rewrites 须非负整数")
     session = args.session.strip()
     if session and not SESSION_RE.fullmatch(session):
         raise ConsultError(EXIT_ARG, f"--session 格式非法：{args.session}")
     question = _read_utf8_arg(args.question_file, "--question-file")
     if not question.strip():
         raise ConsultError(EXIT_ARG, "--question-file 内容为空")
-    cwd = _resolve_cwd(args.cwd)
-    repo = _derive_repo(cwd, args.repo, args.dry_run)
+    cwd = _resolve_cwd(args.cwd); repo = _derive_repo(cwd, args.repo, args.dry_run)
     payload, rewrite_count, limit_reached = _pack_context(cwd, repo, args.pr, args.issue, question, args.spec_file, args.max_rewrites, args.dry_run)
     wire = json.dumps({"event": "user", "message": {"content": payload}}, ensure_ascii=False) + "\n" if args.cli == "agy" else payload
     schema_json = json.dumps(SCHEMA, ensure_ascii=False, separators=(",", ":"))
@@ -417,12 +423,11 @@ def main(argv: list[str] | None = None) -> int:
     raw_argv = sys.argv[1:] if argv is None else argv
     as_json = "--json" in raw_argv
     p = argparse.ArgumentParser(description="无状态交付期 Hive Mind 裁决官调用工具")
-    p.add_argument("--cli", required=True, choices=ARBITER_CLIS)
-    p.add_argument("--pr", required=True, type=int)
-    p.add_argument("--question-file", required=True)
-    p.add_argument("--repo"); p.add_argument("--issue", type=int); p.add_argument("--session", default="")
-    p.add_argument("--max-rewrites", type=int); p.add_argument("--timeout", type=int, default=180)
-    p.add_argument("--cwd"); p.add_argument("--spec-file", action="append", default=[])
+    p.add_argument("--cli", required=True, choices=ARBITER_CLIS); p.add_argument("--pr", required=True, type=int)
+    p.add_argument("--question-file", required=True); p.add_argument("--repo"); p.add_argument("--issue", type=int)
+    p.add_argument("--session", default=""); p.add_argument("--max-rewrites", type=int)
+    p.add_argument("--timeout", type=int, default=180); p.add_argument("--cwd")
+    p.add_argument("--spec-file", action="append", default=[])
     p.add_argument("--dry-run", action="store_true"); p.add_argument("--json", action="store_true")
     try:
         args = p.parse_args(raw_argv)

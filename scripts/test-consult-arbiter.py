@@ -173,8 +173,10 @@ else:
         self.assertFalse(self.lock_dir.exists())
 
     def test_context_diff_filter_rewrite_dedup_and_body_file(self) -> None:
+        # When --issue omitted and PR comments contain mixed #N tags, return only count of #N present in issue param; here verify fence skip
         pr_cmts = [
             {"author": {"login": "bot"}, "createdAt": "t0", "body": "[hive-rewrite] issue=#113 epoch=1 base=abcdef1 reason=r3"},
+            {"author": {"login": "bot"}, "createdAt": "t0b", "body": "```\n[hive-rewrite] issue=#113 epoch=2 base=abcdef1 reason=in_fence\n```"},
             {"author": {"login": "bot"}, "createdAt": "t1", "body": "  [hive-rewrite] issue=#113 epoch=9 base=abcdef1 reason=indented"},
             {"author": {"login": "bot"}, "createdAt": "t2", "body": "[hive-rewrite] issue=#999 epoch=1 base=abcdef1 reason=other"},
         ] + [{"author": {"login": "u"}, "createdAt": f"t{i}", "body": f"filler {i}"} for i in range(12)]
@@ -256,8 +258,10 @@ print(json.dumps({{"event": "result", "result": {{"status": "SUCCESS", "response
         p = self._run("--cli", "agy", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env=env)
         self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
 
-        # Negative cases: missing status on agy, inner is_error, extra key, empty string, non-bool
+        # Negative cases: NDJSON outer is_error/FAILED, non-dict result after good result, missing status on agy, inner is_error, extra key, empty string, non-bool
         cases = [
+            ("agy", json.dumps({"event": "status", "text": "x"}) + "\n" + json.dumps({"event": "result", "is_error": True, "status": "FAILED", "result": {"status": "SUCCESS", "structured_output": VALID_PAYLOAD}})),
+            ("agy", json.dumps({"event": "result", "result": {"status": "SUCCESS", "structured_output": VALID_PAYLOAD}}) + "\n" + json.dumps({"event": "result", "result": "fatal string"})),
             ("agy", json.dumps({"event": "result", "result": {"structured_output": VALID_PAYLOAD}})),
             ("claude", json.dumps({"result": json.dumps({**VALID_PAYLOAD, "is_error": True})})),
             ("claude", json.dumps({"result": json.dumps({**VALID_PAYLOAD, "status": "FAILED"})})),
@@ -415,6 +419,48 @@ print(json.dumps({{"structured_output": {VALID_PAYLOAD!r}}}))
         p_bs = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--spec-file", str(bad_s), "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
         self.assertEqual(p_bs.returncode, 2)
         self.assertNotIn("Traceback", p_bs.stderr)
+
+    def test_repo_remote_and_diff_edge_cases(self) -> None:
+        # Reject traversal repo names
+        for bad_repo in ("../..", "a/..", "./b", "foo/bar/baz"):
+            p = self._run("--cli", "claude", "--pr", "1", "--repo", bad_repo, "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--dry-run")
+            self.assertEqual(p.returncode, 2, msg=bad_repo)
+        # Validate REMOTE_RE rejects file:/// and multi-segment paths while accepting github SSH/HTTPS
+        gdir = self.tmp / "git_remote"
+        gdir.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=gdir, check=True)
+        for bad_url in ("file:///tmp/my-repo", "ssh://git@gitlab.example.com:2222/group/sub/repo.git", "git@github.com:a/b/c.git"):
+            subprocess.run(["git", "remote", "remove", "origin"], cwd=gdir, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "remote", "add", "origin", bad_url], cwd=gdir, check=True)
+            p = self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--cwd", str(gdir), "--dry-run")
+            self.assertEqual(p.returncode, 2, msg=bad_url)
+        for good_url in ("git@github.com:nano-sun99/spec-flow.git", "https://github.com/nano-sun99/spec-flow.git"):
+            subprocess.run(["git", "remote", "remove", "origin"], cwd=gdir, stderr=subprocess.DEVNULL)
+            subprocess.run(["git", "remote", "add", "origin", good_url], cwd=gdir, check=True)
+            p = self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--cwd", str(gdir), "--dry-run", "--json")
+            self.assertEqual(p.returncode, 0, msg=f"{good_url}: {p.stderr}")
+            self.assertEqual(json.loads(p.stdout)["repo"], "nano-sun99/spec-flow")
+        # Diff with spaced path, ++/-- body lines, and rename into lockfile name keeps diff body
+        diff = (
+            "diff --git a/docs/my file.md b/docs/my file.md\n"
+            "--- a/docs/my file.md\n+++ b/docs/my file.md\n"
+            "+--dash line\n+++plus line\n"
+            "diff --git a/src/orig.py b/package-lock.json\n"
+            "rename from src/orig.py\nrename to package-lock.json\n"
+            "--- a/src/orig.py\n+++ b/package-lock.json\n+print(1)\n"
+        )
+        fake_gh = self._write_fake_gh(diff_text=diff)
+        fake_claude = self._write_fake_cli(
+            "claude_diff",
+            f"import json, os, pathlib, sys\npathlib.Path(os.environ['TEST_LOG_DIR'], 'diff_stdin.txt').write_text(sys.stdin.read(), encoding='utf-8')\nprint(json.dumps({{'structured_output': {VALID_PAYLOAD!r}}}))\n",
+        )
+        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
+        p = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p.returncode, 0, msg=p.stderr)
+        st = (self.log_dir / "diff_stdin.txt").read_text(encoding="utf-8")
+        self.assertIn("- docs/my file.md (+2/-0)", st)
+        self.assertIn("rename from src/orig.py", st)
+        self.assertNotIn("已过滤 lockfile: package-lock.json", st)
 
 
 if __name__ == "__main__":

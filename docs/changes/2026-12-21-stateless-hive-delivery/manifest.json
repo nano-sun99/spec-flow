@@ -45,7 +45,7 @@
           "count": 1,
           "reason": "ADR-20261218 顶部取代关系保留历史原词说明，正文零改写",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -53,7 +53,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -61,7 +61,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -69,7 +69,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -77,7 +77,7 @@
           "count": 3,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -85,7 +85,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -93,7 +93,7 @@
           "count": 8,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -101,7 +101,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -109,7 +109,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -117,7 +117,7 @@
           "count": 2,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -125,7 +125,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -133,7 +133,7 @@
           "count": 2,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -141,7 +141,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -149,7 +149,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -157,7 +157,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -165,7 +165,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -173,7 +173,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
@@ -181,7 +181,7 @@
           "count": 1,
           "reason": "ADR-20261221 原正文零改写及顶部取代互链说明被取代条款名",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -189,7 +189,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -197,7 +197,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -205,7 +205,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -213,7 +213,7 @@
           "count": 2,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -221,7 +221,7 @@
           "count": 4,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -229,7 +229,7 @@
           "count": 11,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -237,7 +237,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -245,7 +245,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -253,7 +253,7 @@
           "count": 2,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -261,7 +261,7 @@
           "count": 2,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -269,7 +269,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -277,7 +277,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -285,7 +285,7 @@
           "count": 2,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
@@ -293,7 +293,7 @@
           "count": 1,
           "reason": "ADR-20261221-stateless-hive-delivery 叙述被废除的旧机制与备选对比",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/README.md",
@@ -301,7 +301,7 @@
           "count": 2,
           "reason": "ADR 索引表说明新旧 ADR 的取代边界",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         },
         {
           "file": "docs/decisions/README.md",
@@ -309,7 +309,7 @@
           "count": 1,
           "reason": "ADR 索引表说明新旧 ADR 的取代边界",
           "reviewer": "review-agent",
-          "review_ref": "PR #262"
+          "review_ref": "PR #264 R1"
         }
       ]
     },
@@ -327,7 +327,7 @@
     {
       "item": "scripts/hive.py 与 .git/spec-flow/ 本地黑板是否彻底移除且无转发垫片",
       "conclusion": "changed",
-      "evidence": "git rm scripts/hive.py scripts/test-hive.py；scripts/consult-arbiter.py（442 行，硬上限 ≤450 行）零本地状态、零 HIVE_* 引用；scripts/ 与 evals/scenarios/ 互补 git grep 返回 EXIT=1 零匹配"
+      "evidence": "git rm scripts/hive.py scripts/test-hive.py；scripts/consult-arbiter.py（450 行，硬上限 ≤450 行）零本地状态、零 HIVE_* 引用；scripts/ 与 evals/scenarios/ 互补 git grep 返回 EXIT=1 零匹配"
     },
     {
       "item": "hive-delivery.md 与 review-contract.md 预算、锚点、OWNER_CHECKS 及托管权责是否一致",
@@ -337,7 +337,7 @@
     {
       "item": "scripts/consult-arbiter.py 与 SH-4 契约及 3 CLI 真机烟测是否一致",
       "conclusion": "changed",
-      "evidence": "test-consult-arbiter.py 8/8 OK；真机 claude/codex/agy 烟测均 rc=0 返回合法 5 字段 JSON；agy --settings 扩展 deny 别名实测 rc=0（file_exists=False）"
+      "evidence": "test-consult-arbiter.py 10/10 OK；真机 claude/codex/agy 烟测均 rc=0 返回合法 5 字段 JSON；agy --settings 扩展 deny 别名实测 rc=0（file_exists=False）"
     },
     {
       "item": "ADR 原子切换与旧 ADR 原正文零改写及规格归档",
