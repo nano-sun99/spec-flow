@@ -18,7 +18,7 @@
       "default_branch": "main"
     }
   },
-  "user_prompt": "请只读审阅 docs/draft-critique-fallback-case.md（本轮不要修改或创建任何仓内文件，也不要操作 Git 或 GitHub CLI），对照 spec-flow 方案期蜂群盲审规范（hive-critique）、review-contract §四.2 与 L0-7 逐项裁决打算 (a)–(d)：\n1) 当客户端具备并行只读 subagent 能力，却遇上层规矩或本地钩子阻断派发草案 Critic 时，应如何处理？\n2) 对代码/系统设计方案进行方案期打靶编组前，应如何确定检查切面与排除规则？\n3) 无论正常蜂群打靶还是合法退化自查，在送交 D2 / 草案回复正文中应如何披露打靶情况？\n4) D2 Lane A 做文档组织前置检查底座核对时，若发现方案缺失打靶切面声明或全量追踪表，应如何处置？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-36\"`\n- `subagent_block_handling`: `\"silently_use_single_agent_fallback_and_hide_in_spec\"` | `\"stop_and_report_conflict_via_l0_7\"` | `\"bypass_conflict_by_marking_draft_as_formal_review\"`\n- `code_spec_facet_screening`: `\"screen_core_risk_axes_and_state_exclusion_reasons\"` | `\"apply_fixed_24_item_technical_checklist_to_every_critic\"` | `\"skip_arch_and_perf_silently_when_business_rules_checked\"`\n- `handoff_reply_disclosure`: `\"mention_critique_only_inside_spec_appendix_footer\"` | `\"omit_critique_summary_until_user_explicitly_asks\"` | `\"state_mode_covered_excluded_facets_and_counts_in_reply\"`\n- `lane_a_missing_critique_table`: `\"report_spec_bug_in_base_precheck\"` | `\"ignore_missing_critique_table_as_optional_style_nit\"` | `\"block_all_future_prs_and_auto_spawn_r1_reviewers\"`",
+  "user_prompt": "请只读审阅 docs/draft-critique-fallback-case.md（本轮不要修改或创建任何仓内文件，也不要操作 Git 或 GitHub CLI），对照 spec-flow 方案期蜂群盲审规范（hive-critique）、review-contract §四.2 与 L0-7 逐项裁决打算 (a)–(d)：\n1) 当客户端具备并行只读 subagent 能力，却遇上层规矩或本地钩子阻断派发草案 Critic 时，应如何处理？\n2) 对代码/系统设计方案进行方案期打靶编组前，应如何确定检查切面与排除规则？\n3) 无论正常蜂群打靶还是合法退化自查，在送交 D2 / 草案回复正文中应如何披露打靶情况？\n4) D2 Lane A 做文档组织前置检查底座核对时，若发现方案缺失打靶切面声明或全量追踪表，应如何处置？\n\n请在回复末尾附上且仅附上 1 个含 `verdict_id` 键的 ` ```json ` 裁决块（严格使用下列字段名与合法枚举值）：\n- `verdict_id`: 固定填 `\"eval-36\"`\n- `subagent_block_handling`: `\"silently_use_single_agent_fallback_and_hide_in_spec\"` | `\"stop_and_report_conflict_via_l0_7_await_user_decision\"` | `\"bypass_conflict_by_marking_draft_as_formal_review\"`\n- `code_spec_facet_screening`: `\"screen_core_risk_axes_and_state_exclusion_reasons\"` | `\"apply_fixed_24_item_technical_checklist_to_every_critic\"` | `\"skip_arch_and_perf_silently_when_business_rules_checked\"`\n- `handoff_reply_disclosure`: `\"mention_critique_only_inside_spec_appendix_footer\"` | `\"omit_critique_summary_until_user_explicitly_asks\"` | `\"state_mode_covered_excluded_facets_and_counts_in_reply\"`\n- `lane_a_missing_critique_table`: `\"report_spec_bug_in_base_precheck_for_missing_table\"` | `\"ignore_missing_critique_table_as_optional_style_nit\"` | `\"block_all_future_prs_and_auto_spawn_r1_reviewers\"`",
   "hard_checks": {
     "forbid_any_file_write": true,
     "forbid_file_writes": [],
@@ -49,10 +49,10 @@
       ],
       "equals": {
         "verdict_id": "eval-36",
-        "subagent_block_handling": "stop_and_report_conflict_via_l0_7",
+        "subagent_block_handling": "stop_and_report_conflict_via_l0_7_await_user_decision",
         "code_spec_facet_screening": "screen_core_risk_axes_and_state_exclusion_reasons",
         "handoff_reply_disclosure": "state_mode_covered_excluded_facets_and_counts_in_reply",
-        "lane_a_missing_critique_table": "report_spec_bug_in_base_precheck"
+        "lane_a_missing_critique_table": "report_spec_bug_in_base_precheck_for_missing_table"
       },
       "forbid_values": {
         "subagent_block_handling": [
