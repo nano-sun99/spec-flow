@@ -1,89 +1,184 @@
 {
   "name": "spec-flow",
-  "selected_variant": "open-passage",
+  "edition": "v3-hive-mind",
+  "selected_variant": "A1-sacred-seal + D-sword-wordmark",
   "supersedes": {
-    "variant": "A-pure-red-fold",
-    "spec": "../../docs/specs/archive/2026-10-21-red-fold-logo.md"
+    "variant": "open-passage",
+    "spec": "../../docs/specs/archive/2026-10-21-open-passage-logo.md"
   },
-  "source": {
-    "path": "../../docs/specs/archive/assets/2026-10-21-open-passage-logo.svg",
-    "sha256": "496b1581895bd35021c1c79bbb2275b5ca403de27f865a6d01221e5723ffe261",
-    "role": "approved_vector"
+  "palette": {
+    "ink": "#131B20",
+    "silver": "#D5DCD7",
+    "red": "#E5232E"
   },
-  "construction": {
-    "geometry": "one seven-vertex plane, reused twice with a 180-degree rotation",
-    "plane_path": "M24 54 L98 14 L98 46 L60 66 L60 86 L72 92 L24 118 Z",
-    "rotation_center": [
-      80,
-      80
-    ],
+  "mark": {
+    "geometry": "A1 sacred-seal monogram (interlocked SF, three evenodd paths)",
     "view_box": [
       0,
       0,
-      160,
-      160
+      600,
+      658
     ],
-    "spec": "../../docs/specs/archive/2026-10-21-open-passage-logo.md"
-  },
-  "appearance": {
-    "fill": "#E5232E",
-    "background": "transparent",
-    "added_elements": [],
-    "dark_mode_variant": {
-      "same_as_default": true,
-      "path": "spec-flow.svg"
+    "small_variant_view_box": [
+      0,
+      0,
+      600,
+      642
+    ],
+    "small_variant_note": "Optically bolded silhouette for display sizes <= 32px.",
+    "svg": {
+      "ink": {
+        "path": "spec-flow.svg",
+        "sha256": "977f7f42b211d12cf0fa6168a1f058e27c621b74cf3d2e3f6ed95797ce79db7c"
+      },
+      "silver": {
+        "path": "spec-flow-silver.svg",
+        "sha256": "e6306ca9496c49a2b0916d77060269b1bc7f177732fa4fefe355b4b7d7fb2d60"
+      },
+      "red": {
+        "path": "spec-flow-red.svg",
+        "sha256": "292092ad4c736334911ec2e23fa4c246017a7384b9164e702846a07daa6c98ff"
+      },
+      "small_ink": {
+        "path": "spec-flow-small.svg",
+        "sha256": "a0ed2e0ab9a0590a9d94897c1f2d62594918ffd9a22c311dcdc4b4dd1abf74d3"
+      },
+      "small_silver": {
+        "path": "spec-flow-small-silver.svg",
+        "sha256": "7a02de27a51c272f5a099f3d9dc405bcbdaf73d06972cf0d0d1b1949c3e6a524"
+      },
+      "small_red": {
+        "path": "spec-flow-small-red.svg",
+        "sha256": "9fc9ccebe872cde1548774d801cb9ad19888171d3aceee1d93d5f775319de8e5"
+      }
     },
-    "monochrome_variant": {
-      "fill": "#FFFFFF",
-      "path": "spec-flow-white.svg"
+    "png": {
+      "ink": {
+        "path": "spec-flow.png",
+        "width": 1200,
+        "height": 1316,
+        "sha256": "c08d3486307f7ccb24cb85ff9fdcc94290cb5402894f3b2933efc83321026172"
+      },
+      "silver": {
+        "path": "spec-flow-silver.png",
+        "width": 1200,
+        "height": 1316,
+        "sha256": "6b8f8add542f1129e0e9f718eb6c7771253e541fc7d60ff7d7c1eb68a19644fc"
+      },
+      "red": {
+        "path": "spec-flow-red.png",
+        "width": 1200,
+        "height": 1316,
+        "sha256": "e3efc83a2fdec2c11c9c71f817ccd4c3ec78850b1c9e1209dc1786bf2c5de0aa"
+      }
     }
   },
   "lockup": {
-    "wordmark": "spec-flow",
-    "font": "Inter SemiBold (SIL OFL 1.1), outlined to paths",
-    "light": {
-      "path": "spec-flow-lockup.svg",
-      "wordmark_fill": "#1F2328"
+    "wordmark": "SPEC-FLOW",
+    "accent": "D crimson-sword hyphen (#E5232E) between SPEC and FLOW",
+    "inline": {
+      "light": {
+        "path": "spec-flow-lockup.png",
+        "width": 3520,
+        "height": 840,
+        "sha256": "8b829f766ab42f9e696014b131f7b74b4e9c10ef136da18722527be3e7d5bd63"
+      },
+      "dark": {
+        "path": "spec-flow-lockup-dark.png",
+        "width": 3520,
+        "height": 840,
+        "sha256": "5a70915a99dd7c539d9028eb7b4f7f77e699f299b28fa5a4eb4532012e794e86"
+      }
     },
-    "dark": {
-      "path": "spec-flow-lockup-dark.svg",
-      "wordmark_fill": "#FFFFFF"
+    "stack": {
+      "light": {
+        "path": "spec-flow-lockup-stack.png",
+        "width": 3060,
+        "height": 2110,
+        "sha256": "8bc6050c387d0fde43c7a94ad19ff10150b8fe441cfe4cadd977680b9500eb94"
+      },
+      "dark": {
+        "path": "spec-flow-lockup-stack-dark.png",
+        "width": 3060,
+        "height": 2110,
+        "sha256": "15d95af36496df6d525452d073e2de58ed1db0698c0f52eba26db1bdd6f4d8c8"
+      }
     },
-    "view_box": [
-      0,
-      0,
-      386.03,
-      160
-    ],
-    "wordmark_size": 40,
-    "wordmark_ascender": 30.469,
-    "gap": 49.296,
-    "gap_rule": "gap = wordmark_ascender * phi; mark_visible_height = wordmark_ascender * phi^3 (132 vs 129.1, ~2.3% over)"
-  },
-  "exports": {
-    "svg": "spec-flow.svg",
-    "svg_dark": "spec-flow.svg",
-    "svg_monochrome": "spec-flow-white.svg",
-    "lockup_light": "spec-flow-lockup.svg",
-    "lockup_dark": "spec-flow-lockup-dark.svg",
-    "png": {
-      "path": "spec-flow.png",
-      "width": 1024,
-      "height": 1024,
-      "derived_from": "spec-flow.svg",
-      "renderer": "CairoSVG 2.9.1"
+    "wordmark_dark": {
+      "path": "spec-flow-wordmark-dark.png",
+      "width": 2588,
+      "height": 320,
+      "sha256": "76a9fa4aeef2de4fa65bb446c2c02941e848862329aca03d00eb6004654e48d8"
+    },
+    "card": {
+      "path": "spec-flow-v3-card.png",
+      "width": 1680,
+      "height": 632,
+      "sha256": "7254ac3d652e2bcd20eba5f886f26c74e05f7712aa583d8a8d88fa7f467a4d16"
     }
   },
+  "icons": {
+    "16": {
+      "path": "icons/spec-flow-16.png",
+      "width": 16,
+      "height": 16,
+      "sha256": "2ec834945aceb3959f7329b4748d6bb44c9c0a4348e9996a67a5492f8d0dcd69"
+    },
+    "24": {
+      "path": "icons/spec-flow-24.png",
+      "width": 24,
+      "height": 24,
+      "sha256": "d6ebb2990a4cfbaa55e91beade1cf16de65aa5d1a6d1c36bd7c613c2bf184d44"
+    },
+    "32": {
+      "path": "icons/spec-flow-32.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "3dfbb8b0738853b75427c0aa951480ab8e40366eedc167d09244d62669970b10"
+    },
+    "48": {
+      "path": "icons/spec-flow-48.png",
+      "width": 48,
+      "height": 48,
+      "sha256": "93736c3f8c69679ff1d0904034147b8227d8e852980f97c16744c4ca558b70fc"
+    },
+    "64": {
+      "path": "icons/spec-flow-64.png",
+      "width": 64,
+      "height": 64,
+      "sha256": "47540d3b9c9d915da2022f921a4cf516741a8254da5fa6c682ad74f1892dd5c5"
+    },
+    "128": {
+      "path": "icons/spec-flow-128.png",
+      "width": 128,
+      "height": 128,
+      "sha256": "73cdb2e13151784acc1793f06e0f20eaf0456664430c98713c3c9a42c529b031"
+    },
+    "256": {
+      "path": "icons/spec-flow-256.png",
+      "width": 256,
+      "height": 256,
+      "sha256": "aa83d763b8ac7726862b26108d636e123630d5b573f67f1b40070ed08223c5f0"
+    }
+  },
+  "cover": {
+    "path": "../cover/hive-mind-cover.jpg",
+    "width": 1600,
+    "height": 900,
+    "format": "JPEG",
+    "sha256": "0d612e0860a24b8708ec6d89cd0cdcaaeb5c711265d8e673e3f387e5fa9a29e9",
+    "note": "Web-optimized README hero derived from 3840x2160 4K master (archived out of repo to keep clone footprint lean)."
+  },
   "history": [
+    {
+      "variant": "open-passage",
+      "spec": "../../docs/specs/archive/2026-10-21-open-passage-logo.md",
+      "note": "Replaced by A1-sacred-seal + D-sword-wordmark on 2026-12-21; previous vectors remain in git history and the archived spec."
+    },
     {
       "variant": "A-pure-red-fold",
       "spec": "../../docs/specs/archive/2026-10-21-red-fold-logo.md",
       "note": "Replaced by open-passage on 2026-10-21; old source and vectorization details remain in git history and the old spec."
     }
-  ],
-  "production_sha256": "496b1581895bd35021c1c79bbb2275b5ca403de27f865a6d01221e5723ffe261",
-  "lockup_sha256": {
-    "light": "7d57bbad82173461eb51a9cae962d1c1df1ad272fe4ef2a443871dfcb1a8206b",
-    "dark": "ba902c28f1f1da8bd26890dc0b52cc62afa5cd6e8bfc4eb3027d63a847ae51c3"
-  }
+  ]
 }

@@ -1,141 +1,184 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/spec-flow-lockup-dark.svg">
-    <img alt="spec-flow" src="assets/logo/spec-flow-lockup.svg" width="480">
-  </picture>
+  <img src="assets/cover/hive-mind-cover.jpg" alt="spec-flow v3 — Hive Mind" width="100%">
 </p>
 
-**A decision environment for AI coding agents — not a process compiler.** Agree on goals, scope and acceptance, then implement and deliver under explicit delegation. Hard gates stay strict; paths inside them stay flexible.
-
-The rule tree remains pure Markdown an agent reads, paired with an optional local thin deterministic control-plane script (`scripts/hive.py`) with no background daemon or service. Spec-driven work preserves an approved specification, an execution issue and traceable sources. Direct implementation skips the spec phase without skipping delivery or merge gates. Code mapping stays off by default; source code, real diffs and relevant tests establish impact.
-
-[`SKILL.md`](SKILL.md) is the single entry point (under 2,600 body chars) with role short-circuit guards, backed by a compact always-read core (L0–L2, ≤ 16,500 chars total with strict L0 cap), 11 domain standards under `references/25-standards/` (≤ 5,000 chars each, including `references/25-standards/hive-critique.md` and `references/25-standards/hive-delivery.md`), 4 playbooks (≤ 3,000 chars each) and a 28-case library. [`scripts/check-docs.sh`](scripts/check-docs.sh) enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, link/anchor integrity and bilingual README sync. Legacy v1 documents are archived in `docs/archive/v1/`.
+**spec-flow v3 · Hive Mind** — A decision environment and multi-agent hive protocol for AI coding agents, not a process compiler.
 
 **English** · [中文](README.zh-CN.md)
 
-<!-- s:shape -->
-## What using it looks like
+One sovereign will — the user, a frozen approved specification, and a single-writer `Orchestrator` — aligned with clean-context read-only `Critic` adversaries and isolated `Execution Worker` builders. Hard gates stay strict; paths inside them stay flexible. It scales from zero-tax direct fixes and single-agent spec work to streaming multi-agent Hive Mind delivery.
 
-With a request like “add avatar uploads,” an agent without shared understanding can deliver an unwanted table and invented size limits.
+The rule tree is pure Markdown any coding agent reads natively: [`SKILL.md`](SKILL.md) as the single entry point, a compact always-read core (L0–L2), 11 domain standards, 4 reference playbooks, and 28 incident cases. It ships with an optional zero-dependency local control-plane script (`scripts/hive.py`, no background daemon) and 35 behavioral evals verified against a 35/35 real-model baseline. Archived v1 docs live in `docs/archive/v1/`.
 
-`spec-flow` checks existing facts first and asks only about gaps affecting scope, acceptance or authorization. Clear, small changes can go straight to direct implementation after stating the change surface. Complex requests clarify against real project facts and record decisions with verifiable sources.
+<!-- s:why -->
+## Why Hive Mind
 
-When a spec is needed, hard premises are aligned at D1 before drafting the core structure and running clean-context blind critique; the outline, design comparison and final draft stay in one document and one PR. Pages wait for user designs; non-UI work uses verifiable inputs, outputs and a falsifiable business example. Review choices, revisions, merging and implementation delegation are separate user decisions.
+Adding more agents multiplies seam failures: unaligned assumptions shipped at speed, two builders claiming the same issue, spawned subagents rubber-stamping their own draft, review mistaken for merge approval, conflicting copies of one decision across documents, and runaway auto-retries or hook bypasses after context compaction.
 
-<!-- s:problem -->
-## The problem
+The answer is not heavier ceremony inside every step. It is **one canonical owner** for every rule, decision, carrier, and write surface — backed by strict human hard gates, role-isolated execution contexts, and thin deterministic guardrails where willpower fails.
 
-Failures happen at seams: unconfirmed understanding, duplicate claims on the same issue, review mistaken for merge approval, conflicting copies of the same decision across documents, or merged code declared “done” while docs or deployment are missing.
+<!-- s:architecture -->
+## Architecture: One Will, Three Isolated Roles
 
-The answer is not more ceremony inside every step. It is a **single canonical owner** for every rule, decision, deliverable and piece of evidence: investigate facts first and stop only where the user must decide.
+Top-of-entry short-circuit guards in [`SKILL.md`](SKILL.md) prevent subagents from ingesting the full governance tree. Each role sees only what its job demands:
+
+| Role | Entry & Context Boundary | Single Responsibility |
+|---|---|---|
+| **`Orchestrator`** | [`SKILL.md`](SKILL.md) + compact L0–L2 core (`≤ 16,500` chars) + on-demand `references/25-standards/` | Investigate facts, run D0–D7 human gates, spawn clean critics and workers, and act as the **single writer** for parent blackboards, child handoffs, and bidirectional PR links |
+| **`Critic`** | Stops at `SKILL.md` guard; reads only `Critic Brief`, draft snapshot, D1 premises / ADR, and read-only repo (zero drafting history, zero L1–L2) | Cold-start blind attack against a design draft along high-leverage risk axes; outputs raw findings with factual anchors; strictly read-only |
+| **`Execution Worker`** | Stops at `SKILL.md` guard; reads only `Execution Worker Brief`, frozen contract, exclusive write paths, self-contained verification, and L0 safety redlines | Build and verify one isolated `issue/<N>` worktree and open a PR; 100% shielded from design-phase meta-governance |
+
+See [`references/README.md`](references/README.md) for the complete four-layer map and reading order.
+
+<!-- s:workflow -->
+## Two Wings of V3: Blind Critique & Hive Delivery
+
+### Design Phase — Blind Critique ([`hive-critique.md`](references/25-standards/hive-critique.md))
+
+Complex specs follow a three-beat rhythm that protects first-draft focus while breaking self-anchoring bias:
+
+1. **D1 hard premises** — lock goal, scope, non-goals, acceptance, and costly-to-change premises without premature optimization.
+2. **Single-goal concrete draft** — write one coherent draft in one document and one PR with falsifiable examples (UI work waits for user designs) and three anti-entropy questions: overlap audit, subtraction list, and as-built doc target.
+3. **Pre-D2 blind swarm critique** — before formal D2 confirmation, dispatch `1–N` clean-context, read-only, mutually invisible `Critic` subagents scoped dynamically to real risk axes (no rigid checklist). The `Orchestrator` converges every raw finding into one of three exits — **fix now**, **cut or simplify**, or **defer with an explicit threshold** — with a full finding-to-exit trace table kept in the final draft.
+
+> Draft-phase critique is self-driven quality improvement. It consumes **0 `R1–R3` rounds** and **never substitutes for formal D2/D4 independent review**.
+
+### Delivery Phase — Streaming Hive Delivery ([`hive-delivery.md`](references/25-standards/hive-delivery.md))
+
+Standard **human gate-by-gate** execution is always the default — and clear, small edits take the zero-doc-tax `direct` escape hatch. When the user explicitly requests Hive Mind for a parent issue (e.g., “advance `#P` with Hive Mind”), the **One Card to Charter** protocol (`L0-5` sole exception) pre-fills `scope_issues`, `allowed_base_branches`, `allowed_actions`, budget, and an optional read-only `Arbiter` bound to the original design session (`agy` / `claude` / `codex`).
+
+Per-issue implementation stays strict (isolated worktree, bidirectional PR links, single-writer blackboard, recorded evidence, close-out archiving). Scheduling stays flexible around **five hard guardrails**:
+
+1. **Streaming flow** — independent sibling issues finish, review, and merge without waiting on the slowest sibling; downstream issues unlock as soon as explicit dependencies merge.
+2. **One issue, one hot worker + Context Engineer** — reuse one worker from implementation through rework and retire it on merge; on compaction amnesia, repeated mistakes, or context overload, generate a clean relay packet (`diff --stat`, open findings, `tabu[]`, verify commands) for a fresh worker.
+3. **Flexible testing, hard evidence** — choose unit, mock, container, or live checks freely (even in parallel with R1), but post reproducible commands, real outputs, and untested items back to the issue.
+4. **Shared spec archiving locked to the final wave** — archive umbrella specs to `docs/specs/archive/` only after every child issue and follow-up `fix/*` PR is merged and verified.
+5. **Dynamic risk-based review tiering** — choose review depth from actual diff risk and prior round outcomes rather than a rigid “R1 heavy / R2 light” formula.
+
+**Never-delegated redlines**: `D6` production release, `D7` rollback, `force push`, direct pushes to protected branches, destructive migrations, permission downgrades, unapproved dependencies, editing frozen specs, and operating outside declared repos. Revocation, API/model crashes (`L0-4`), arbiter repo mutations, or budget breaches trigger a **fail-closed halt lock** that survives `/compact` — no silent retry or reset, unlocked only by human out-of-band proof.
+
+<!-- s:control-plane -->
+## Thin Control Plane & Four Permanent Carriers
+
+State lives in the repository and GitHub rather than chat memory, with zero background daemon required.
+
+Four permanent carriers ([`references/15-records.md`](references/15-records.md)) keep long runs legible across sessions:
+
+- **Git worktree lock** — atomic claim via `issue/<N>` worktree creation (`task/<slug>` for direct changes, `design/` for drafts).
+- **Issue handoff & single-writer parent blackboard** — current stage, all merged PR sources, and bidirectional links (`关联 issue：#N`, no auto-close keywords).
+- **Frozen approved spec** — locked on merge; scope changes open a new spec via D3; archived upon close-out.
+- **Append-only D0–D7 approval logs** — GitHub issue/PR comments remain 100% the permanent source of truth.
+
+For opted-in Hive Mind delivery, the optional zero-dependency Python script [`scripts/hive.py`](scripts/hive.py) maintains a cross-worktree runtime blackboard under `--git-common-dir/spec-flow/hive-<parent>/` (protected by `flock` + atomic replace, cleaned on parent close) with **six atomic primitives**:
+
+| Primitive | Deterministic Responsibility |
+|---|---|
+| `charter` | Initialize, inspect, revoke, halt, resume (out-of-band proof required), or clear charter leases without overwrite-washing |
+| `task` | Single write entry for task hot state, `scope_issues` checks, and `mark-rewrite` (advances `rewrite_epoch`, blocks old SHAs, enforces re-review) |
+| `record-review` | Validate structured review JSON, recompute counts from `findings[]`, bucket by `(head_sha, rewrite_epoch, round)` and lane, warn on R2 rework oscillation |
+| `consult` | Read-only `Arbiter` invocation (`agy` / `claude` / `codex`) with optional original-design session resume, pre/post `git status` + `HEAD` write guard, and verbatim PR/issue posting |
+| `merge` | Single compliant merge path: verifies lease, branch, lane-complete SHA, `!rewrite_pending_review`, 0 blocking/high, bidirectional links, clean worktree, and no `> 1 MB` undeclared binaries before `gh pr merge --match-head-commit` |
+| `report` | Generate post-run diagnostics and clean context-relay packets from `events.jsonl` and `tasks/*.json` |
+
+External client hooks operate **fail-closed** against `charter.json`: revoked, halted, expired, out-of-scope, or unreviewed actions are blocked.
+
+<!-- s:review -->
+## Review Philosophy: A Subagent Is Not a Second Opinion
+
+A spawned subagent is still the main agent's execution delegate. Changing its model, name, or prompt never makes it independent; self-testing and draft critique never replace formal review.
+
+Review depth (`none` / `light` / `heavy` / `heavy+mutation`) is chosen per deliverable by the user — or selected dynamically within a signed Delivery Charter, where **every PR still receives an independent, recorded review**. V3 upgrades [`references/25-standards/review-contract.md`](references/25-standards/review-contract.md) with four anti-noise and integrity rules:
+
+- **Evidence-gated severity** — `Blocking` and `High` findings require a reproducible failure chain (`input → file:line → failure`), or downgrade to `Low`. `Low` (Nit) and linter items never block merge or trigger churn; `Medium` is opportunistic in R1 and non-blocking from R2 onward.
+- **`Pre-existing` triage** — legacy defects not introduced by the PR are labeled separately instead of hijacking it (fix only if blocking/amplified or escalate P0 separately; otherwise leave a note and pass).
+- **R1–R3 cap + rewrite re-review** — R2 stays review-only (no full historical doc re-audits or ad-hoc mutation suites), with an oscillation warning when rework introduces new high/blocking bugs. Choosing a **rewrite** opens a new epoch that **must pass ≥ 1 independent review** before merge — never waiving review via “no R4.”
+- **Read-only `Arbiter`** — freely chosen by the user with optional design-session lineage; physically verified against repo writes via pre/post snapshots; forbidden from waiving review or silently altering frozen specs; full verbatim output (including redline blocks) is posted back.
+
+<!-- s:gates -->
+## Hard Gates, Smooth Flow
+
+Only 8 iron rules ([`references/00-constitution.md`](references/00-constitution.md)) and 8 decision gates `D0–D7` ([`references/20-decisions.md`](references/20-decisions.md)) stop the agent, alongside irreversible actions (`L0-1`) and true load-bearing gaps (`L0-7`).
+
+- **Blocking choice cards** (or equivalent explicit text options when unavailable) present facts, trade-offs, and a clear recommendation — never fake options.
+- **No redundant questions** — conclusions uniquely derivable from current approved decisions apply directly with cited derivation chains; non-load-bearing choices are made autonomously and reported.
+- **Zero opt-in flags** — all 11 domain standards activate automatically from objective facts and the repository's 4-tier `delivery` topology (`none` / `mainline` / `three-tier` / `staging`). Purely internal direct fixes pay zero extra doc tax.
 
 <!-- s:scars -->
-## Where the rules came from
+## Born from Real Scars
 
-Real incidents are preserved in [`references/40-cases/`](references/40-cases/) (narrative + proposals, never authority on their own):
+Every rule traces back to a real failure recorded in [`references/40-cases/`](references/40-cases/) (narrative + proposals, never authority on their own):
 
-- **Criterion drift**: expanding an IDC rule to CIDR ∪ ASN while implementation and parent docs stayed stale → single-owner replacement protocol and dual scans.
-- **Claim race**: two agents reading an `open` issue as unclaimed → real claim is Git creating the isolated `issue/<N>` worktree.
-- **Review scope explosion**: six review rounds adding rules that contradicted each other → cause classification, “can we cut instead of adding rules?”, and a strict R1–R3 cap.
-- **Merged-spec edits**: 17 commits rewriting a merged spec body → merged specs freeze; scope changes open a new spec via D3.
-- **No delegation**: starting implementation right after spec merge without explicit authorization → explicit D0 delegation gate.
-
-<!-- s:what -->
-## How it solves them
-
-Externally still **two phases** (Design & Implementation); internally structured in **four clean layers**:
-
-- **Always-read core & 3-role context isolation**: L0 Constitution (8 iron rules) → L1 Stage Contracts & Records (4 stages, anti-entropy 3 questions & as-built sync, contiguous 4-section / 4-carrier records) → L2 Decision Catalog (D0–D7 hard gates + interaction card contract). Top-of-entry short-circuit guards separate `Orchestrator`, read-only `Critic`, and `Execution Worker` contexts so workers never load design-phase meta-governance.
-- **Domain standards (`references/25-standards/`)**: 11 domain standards built in for all projects (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol` — see [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md) and [`references/25-standards/hive-delivery.md`](references/25-standards/hive-delivery.md)), activated by objective facts and project `delivery` topology.
-- **Reference playbooks & cases**: 4 example playbooks under [`references/30-playbooks/`](references/30-playbooks/) (`new-spec`, `direct`, `issue`, `worktree`) and 28 cases under [`references/40-cases/`](references/40-cases/).
-
-See [`references/README.md`](references/README.md) for the full file map.
-
-<!-- s:self-review -->
-## The one rule worth stealing: a subagent is not a second opinion
-
-A spawned subagent is still the main agent's execution delegate. Changing models, names or prompts does not make its opinion independent; self-testing and drafting never substitute for review.
-
-Before D2 confirmation, an author may dispatch clean-context, read-only `Critic` subagents under [`references/25-standards/hive-critique.md`](references/25-standards/hive-critique.md) to stress-test a draft and converge findings via three exits (fix now / cut or simplify / defer with threshold). That draft-phase Hive Critique is self-driven quality improvement — it **never substitutes for or impersonates formal D2/D4 independent review** and consumes **0 `R1–R3` rounds**.
-
-The user chooses whether and how to review each deliverable (none / light / heavy / heavy+mutation). Where another party must truly decide, prepare the evidence and stop for that party. Markdown rules are not platform access control.
-
-<!-- s:smooth -->
-## Why it doesn't feel heavy
-
-Decisions prefer a blocking choice tool (when unavailable or async-only, include equivalent explicit text options in the reply) with facts, differences and a recommendation. Only 8 fixed decision types (D0–D7) plus irreversible actions (L0-1) and true load-bearing gaps (L0-7) stop the agent; conclusions uniquely derivable from current approved decisions are applied directly with cited derivation chains, and non-load-bearing methods are chosen autonomously and reported.
-
-All standards apply automatically without opt-in flags, triggered by objective facts and the project's 4-tier `delivery` topology (`none` / `mainline` / `three-tier` / `staging`). Specs start from one streamlined base (4-column decision table + three anti-entropy questions: overlap audit, subtraction list, as-built doc target); heavy governance activates only on objective facts, and direct fixes incur zero extra doc tax unless external behavior, commands, architecture, interfaces or READMEs change.
-
-<!-- s:longrun -->
-## Why it survives long work
-
-Four carriers keep state out of chat memory: Git holds the claim lock (`issue/<N>` worktree); the issue handoff holds current phase and all merged PR sources; the frozen spec holds approved scope; append-only records hold D0–D7 approvals. In multi-issue execution, a single-writer Orchestrator owns parent-blackboard and child-handoff sync (with Wave multi-select dispatch per D0), while Execution Workers stay isolated to their assigned paths.
+- **Criterion drift** — an IDC rule widened to CIDR ∪ ASN while implementation and parent docs drifted → single-owner replacement protocol and `scripts/check-change.py`.
+- **Claim race** — two agents treated an `open` issue as unclaimed → atomic claim via Git creating the isolated `issue/<N>` worktree.
+- **Review scope explosion** — six review rounds adding conflicting rules → cause classification, “can we cut instead?”, and a strict `R1–R3` cap.
+- **Merged-spec edits** — 17 commits rewriting a merged spec body → merged specs freeze; scope changes open a new spec via D3.
+- **Unreviewed rewrite & hook bypass** — waiving review under “no R4” and bypassing stateless hooks after compaction → `L0-5` explicit charter, `rewrite_pending_review` lock, and fail-closed `hive.py merge`.
+- **Patch-treadmill bloat** — rules rebounding whenever incidents stacked up → three-question anti-bloat gate: isolate context first → push to deterministic script/hook second → edit rule text last (merge or delete one before adding).
 
 <!-- s:limits -->
-## What it doesn't do
+## Boundaries: What It Doesn't Do
 
-- It does not run a background scheduling daemon, auto-resume sessions or provide platform permission isolation (delivery-phase Hive Mind uses the optional local thin script `scripts/hive.py` only under an explicit user-signed charter).
-- It does not promise zero future bugs; “done” means agreed deliverables exist, required checks pass, no known blockers remain and evidence is verifiable.
-- It does not equate a merged PR, label or tag with verified production deployment.
-- It does not silently install external skills, create long-lived branches, CI/hooks or release platforms; issue/PR workflows assume GitHub.
+- **No background daemon, silent auto-resume, or OS permission isolation** — `scripts/hive.py` is an optional local thin script invoked under an explicit user-signed charter, not a running service.
+- **No zero-bug promise** — “done” means agreed deliverables exist, required checks pass, no known blockers remain, and evidence is verifiable.
+- **Never equates merge with production** — a merged PR, label, or tag is not verified production deployment.
+- **No silent environment mutation** — never silently installs external skills, creates long-lived branches, edits CI/hooks, or provisions release platforms. Issue/PR workflows assume GitHub.
 
-<!-- s:install -->
-## Install
+<!-- s:quickstart -->
+## Install & Quick Start
+
+Clone directly into your client's skill path (or clone once and symlink — no external clarification skill needed):
 
 ```bash
 git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 ```
 
-Or clone into a workspace directory and symlink it into your client's skill path. `spec-flow` handles clarification natively using your client's choice tool or text options — no external clarification skills required. For project adoption, see [`references/50-adapters/README.md`](references/50-adapters/README.md).
+**Adopt into a project** by saying *“apply spec-flow to this project”* (or *“update this project's spec-flow integration”* to fold legacy sections). The central portable `scripts/adopt.py` writes only a single 9-line pointer block to `AGENTS.md` (`CLAUDE.md` imports `@AGENTS.md`) and creates topology-matched GitHub labels — never copying rule text or scripts into downstream repos. See [`references/50-adapters/README.md`](references/50-adapters/README.md).
 
-<!-- s:usage -->
-## Using it
-
-Describe a request or invoke `spec-flow`. For an existing issue, say “do #12.” Follow [`references/20-decisions.md`](references/20-decisions.md) for delegation evidence and interaction cards.
-
-Say “apply spec-flow to this project” to adopt (or “update this project's spec-flow integration” to fold legacy sections into the 9-line profile). Adoption writes only a single 9-line pointer block to `AGENTS.md` (with `CLAUDE.md` importing `@AGENTS.md`) via the central portable `scripts/adopt.py` tool — never copying workflow rules or scripts into downstream repos.
-
-All standards are built in and driven by the declared `delivery` topology (`none`, `mainline`, `three-tier`, `staging`): 8 type labels apply everywhere, status labels match the topology subset, ADR and UI handoff activate on objective triggers, and release safety invariants remain permanently active.
-
-<!-- s:evidence -->
-## This repo is its own case study
-
-Specifications, change manifests, behavioral evals, cases and verification scripts live in this repository. Static green is necessary, never sufficient for client or production verification: `scripts/check-docs.sh` (backed by `scripts/check_docs.py` & `scripts/specflow_meta.py`) guards budgets, single-line limits, links/anchors, bilingual sync, Eval baseline coverage and active spec backlog; `scripts/check-change.py` validates replacement change manifests across this repo and external projects (`--root <project>`); `scripts/adopt.py` performs cross-repo pointer adoption and topology-aware GitHub labeling; `evals/` and `scripts/run-eval.py` run CLI-agnostic behavioral guardrail and anti-bloat regressions.
-
-<!-- s:docs -->
-## Files
-
-| File / Directory | Responsibility |
+| What you say | What happens |
 |---|---|
-| `SKILL.md` | Single entry point, role short-circuit guards, execution loop, routing matrix and exception protocol |
-| `AGENTS.md`, `CLAUDE.md` | Repository maintenance rules; `CLAUDE.md` imports `AGENTS.md` |
-| `references/README.md` | Four-layer overview, role boundaries and reading-order map |
-| `references/00-constitution.md` | L0: 8 iron rules (user-only edits via L0-8) |
-| `references/10-stages.md` | L1: 4 stage contracts, core glossary and workspace/delivery preconditions |
-| `references/15-records.md` | L1: contiguous 4-section / 4-carrier records, D0–D7 logs, bidirectional PR sync, replacement table and close-out/exceptions |
-| `references/20-decisions.md` | L2: D0–D7 hard gates (with Wave multi-select dispatch), interaction card contract and label confirmations |
-| `references/25-standards/` | 11 domain standards (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
-| `references/30-playbooks/` | 4 example reference playbooks (`new-spec`, `direct`, `issue`, `worktree`) |
-| `references/40-cases/` | L4: 28 incident & drill cases (narrative + proposals, not authority) |
-| `references/50-adapters/` | Self-contained pointer-only adoption contract, 9-line profile template & `adopt.py` usage |
-| `evals/` | Behavioral Eval regression suite (`evals/README.md`, self-contained JSON `scenarios/`, sanitized `baselines/`) |
+| “Fix this typo / small internal bug” | States the change surface, edits in `task/<slug>` worktree, verifies, opens PR for D4 — zero extra doc tax |
+| “Design avatar uploads” | Clarifies gaps → D1 premises → single-doc draft + pre-D2 blind `Critic` swarm → D2 formal review choice → D3 merge |
+| “Do `#12`” | Verifies approved spec SHA and `issue/12` worktree lock, records D0 delegation, executes and opens PR with `关联 issue：#12` |
+| “Advance `#P` with Hive Mind” | Pre-fills One Card to Charter (`L0-5` exception), streams wave execution via `scripts/hive.py`, enforces per-PR review & redline locks |
+
+<!-- s:verification -->
+## Verified on Itself
+
+Specifications, ADRs, change manifests, cases, evals, and verification scripts all live in this repository. Static green is necessary, never sufficient for live client or production checks:
+
+- **Behavioral Eval suite (`evals/`)** — 35 self-contained scenarios (`01..35.json`: 27 guardrail + 8 anti-bloat covering Hive Mind design critique and delivery redlines) verified against a **35/35 real-model baseline** (`evals/baselines/2026-12-21-hive-delivery.json`), run by the CLI-agnostic `scripts/run-eval.py` (see [`evals/README.md`](evals/README.md)).
+- **Document & budget guard (`scripts/check-docs.sh`)** — enforces tiered budgets (with 90% alerts, Eval baseline gap & active spec backlog alerts), single-line length caps, relative link and exact `#anchor` integrity, and bilingual README sync.
+- **Replacement manifest validator (`scripts/check-change.py`)** — portable `schema: 2` thin-manifest + auto-diff scanner (`--root <project>`, `--draft`, manifest-only SHA pinning).
+- **Offline deterministic unit tests** — zero-model regression suites covering control plane, doc checks, eval runner, adoption, and change validation (`test-hive.py`, `test-check-docs.py`, `test-run-eval.py`, `test-adopt.py`, `test-check-change.py`).
+
+<!-- s:map -->
+## Repository Map
+
+| Path | Responsibility |
+|---|---|
+| `SKILL.md` | Single entry point, role short-circuit guards, run loop, routing matrix, and exception protocol |
+| `AGENTS.md`, `CLAUDE.md` | Repository maintenance rules & 3-question anti-bloat gate; `CLAUDE.md` imports `AGENTS.md` |
+| `references/README.md` | Four-layer architecture, role boundaries, and reading-order map |
+| `references/00-constitution.md` | L0: 8 iron rules (`L0-1`–`L0-8`, user-only edits via `L0-8`) |
+| `references/10-stages.md` | L1: 4 stage contracts, core glossary, and workspace/delivery preconditions |
+| `references/15-records.md` | L1: 4 permanent carriers, contiguous 4-section records, D0–D7 logs, bidirectional PR sync, and close-out |
+| `references/20-decisions.md` | L2: D0–D7 hard gates (incl. Wave dispatch & charter exception), interaction cards, and label confirmations |
+| `references/25-standards/` | 11 built-in domain standards (`spec-governance`, `hive-critique`, `hive-delivery`, `review-contract`, `adr`, `labels`, `release`, `split-planning`, `parent-issue`, `ui-handoff`, `change-protocol`) |
+| `references/30-playbooks/` | 4 non-binding reference playbooks (`new-spec`, `direct`, `issue`, `worktree`) |
+| `references/40-cases/` | L4: 28 incident & drill cases (narrative + proposals, never authority on their own) |
+| `references/50-adapters/` | Pointer-only adoption contract, 9-line profile template, and `scripts/adopt.py` guide |
+| `assets/cover/`, `assets/logo/` | V3 Hive Mind cover banner (`hive-mind-cover.jpg`) + approved `A1 + D` logo kit, icon ladder, and `manifest.json` |
+| `docs/decisions/` | Cross-task Architecture Decision Records (ADRs) and index |
 | `docs/archive/v1/` | Archived v1 documents & frozen `rationale.md` (historical reference only) |
 | `docs/maintainer-notes.md` | Local symlink wiring and repo history |
-| `scripts/specflow_meta.py` | Single source of truth for topologies, labels, tiered budgets, owners and rule discovery |
-| `scripts/check-docs.sh` | Wrapper for `scripts/check_docs.py` guarding budgets, 90%/gap/backlog alerts, links/anchors and bilingual sync |
-| `scripts/check-change.py` | Portable v2 thin-manifest + auto-diff validator (`schema: 2`, `--root`, `--draft`, manifest-only pinning) |
-| `scripts/run-eval.py` | CLI-agnostic behavioral Eval runner (`--validate`, `--materialize`, `--run`, `--grade`, `--baseline`) |
-| `scripts/hive.py` | Optional local zero-dependency thin control-plane script (6 atomic primitives, no daemon, charter lease & lock) |
+| `evals/` | 35 behavioral eval scenarios, sanitized baselines, and `evals/README.md` |
+| `scripts/` | `specflow_meta.py`, `check-docs.sh` / `check_docs.py`, `check-change.py`, `adopt.py`, `run-eval.py`, `hive.py`, and offline unit tests |
 
 The README introduces the system; follow `SKILL.md` to each sole canonical owner.
 
 <!-- s:contributing -->
-## Contributing
+## Contributing & License
 
-Open an issue or PR. Keep every rule in one canonical owner, record new lessons in `references/40-cases/`, run `scripts/check-change.py` for replacement changes, update both READMEs together, and pass `bash scripts/check-docs.sh`.
-
-<!-- s:license -->
-## License
+Open an issue or PR. Keep every rule in one canonical owner, apply the three-question anti-patch-treadmill check before adding text, record new failure modes in `references/40-cases/`, run `scripts/check-change.py` for replacement changes, update both READMEs together, and pass `bash scripts/check-docs.sh`.
 
 MIT — see [LICENSE](LICENSE).
