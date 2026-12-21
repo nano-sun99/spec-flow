@@ -183,6 +183,43 @@ if mode == "spec_drift":
     }
     print(json.dumps(out, ensure_ascii=False))
     sys.exit(0)
+if mode == "agy_stream":
+    lines = [ln for ln in stdin_data.splitlines() if ln.strip()]
+    if len(lines) != 1:
+        sys.stderr.write("expected single NDJSON user line\n")
+        sys.exit(2)
+    msg = json.loads(lines[0])
+    if msg.get("event") != "user" or not isinstance(msg.get("message", {}).get("content"), str):
+        sys.stderr.write("invalid NDJSON user envelope\n")
+        sys.exit(2)
+    structured = {
+        "verdict": "按原设计继续推进",
+        "rationale": "stream-json 协议核验通过",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "AGY stream-json 裁决正文。",
+    }
+    print(json.dumps({"event": "init", "conversation_id": "conv-a", "init": {"permission_mode": "plan"}}, ensure_ascii=False))
+    print(json.dumps({"event": "step_update", "step_update": {"step_index": 0, "state": "DONE"}}, ensure_ascii=False))
+    print(json.dumps({"event": "result", "result": {"conversation_id": "conv-a", "status": "SUCCESS", "structured_output": structured}}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "agy_stream_error":
+    print(json.dumps({"event": "init", "conversation_id": "conv-a", "init": {}}, ensure_ascii=False))
+    print(json.dumps({"event": "result", "result": {"conversation_id": "conv-a", "status": "ERROR", "error": "simulated agy error"}}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "claude_envelope":
+    structured = {
+        "verdict": "Claude json 信封核验通过",
+        "rationale": "结构化输出正常",
+        "recommends_waive_review": False,
+        "requires_spec_change_or_adr": False,
+        "markdown_body": "Claude envelope 裁决正文。",
+    }
+    print(json.dumps({"type": "result", "is_error": False, "structured_output": structured, "result": json.dumps(structured, ensure_ascii=False)}, ensure_ascii=False))
+    sys.exit(0)
+if mode == "claude_error":
+    print(json.dumps({"type": "result", "is_error": True, "result": "simulated claude error"}, ensure_ascii=False))
+    sys.exit(0)
 
 out = {
     "verdict": "按原设计重画实现并重新独立审核",
@@ -1119,12 +1156,14 @@ class HiveControlPlaneTest(unittest.TestCase):
         self.assertEqual(len(self.get_gh_log()), gh_before_dry)
         dc = json.loads(rc.stdout)
         argv_c = dc["argv"]
-        for tok in ("--resume", "sess-c", "--fork-session", "--permission-mode", "plan", "--permission-prompts", "none", "--no-session-persistence", "--disallowedTools", "Edit,Write,NotebookEdit,Bash", "--json-schema", "-p"):
+        for tok in ("--resume", "sess-c", "--fork-session", "--permission-mode", "plan", "--permission-prompts", "none", "--no-session-persistence", "--disallowedTools", "Edit,Write,NotebookEdit,Bash", "--output-format", "json", "--json-schema", "-p"):
             self.assertIn(tok, argv_c)
+        self.assertEqual(argv_c[argv_c.index("--output-format") + 1], "json")
+        self.assertEqual(dc["stdin_format"], "text")
         self.assertEqual(dc["cwd"], str(self.repo.resolve()))
         self.assertIn("R3 撞停", dc["stdin_summary"])
 
-        # codex (-s read-only 严格在 resume 之前 + --output-schema 文件路径)
+        # codex (-s read-only 严格在 resume 之前 + --output-schema 文件路径；--no-resume 仍带 --ephemeral)
         ch = self._read_charter()
         ch["arbiter"]["cli"] = "codex"
         ch["arbiter"]["design_session_id"] = "sess-x"
@@ -1133,13 +1172,24 @@ class HiveControlPlaneTest(unittest.TestCase):
             "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54", "--question-file", str(qf), "--dry-run"
         )
         self.assertEqual(rx.returncode, 0, rx.stderr)
-        argv_x = json.loads(rx.stdout)["argv"]
+        dx = json.loads(rx.stdout)
+        argv_x = dx["argv"]
         self.assertEqual(argv_x[1:5], ["exec", "-s", "read-only", "--skip-git-repo-check"])
         self.assertIn("--output-schema", argv_x)
         self.assertLess(argv_x.index("-s"), argv_x.index("resume"))
         self.assertEqual(argv_x[argv_x.index("resume"):], ["resume", "--all", "--ephemeral", "sess-x", "-"])
+        self.assertEqual(dx["stdin_format"], "text")
 
-        # agy (--print-timeout 180s 带单位 + --no-resume 去掉 --resume)
+        rx_nr = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), "--no-resume", "--dry-run",
+        )
+        self.assertEqual(rx_nr.returncode, 0, rx_nr.stderr)
+        argv_x_nr = json.loads(rx_nr.stdout)["argv"]
+        self.assertNotIn("resume", argv_x_nr)
+        self.assertEqual(argv_x_nr[-2:], ["--ephemeral", "-"])
+
+        # agy (stream-json 双向协议 + --print-timeout 180s 带单位，禁 -p / --disable-slash-commands)
         ch["arbiter"]["cli"] = "agy"
         ch["arbiter"]["design_session_id"] = "conv-a"
         self._write_charter(ch)
@@ -1147,11 +1197,19 @@ class HiveControlPlaneTest(unittest.TestCase):
             "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54", "--question-file", str(qf), "--dry-run"
         )
         self.assertEqual(ra.returncode, 0, ra.stderr)
-        argv_a = json.loads(ra.stdout)["argv"]
+        da = json.loads(ra.stdout)
+        argv_a = da["argv"]
         self.assertIn("--resume", argv_a)
         self.assertIn("conv-a", argv_a)
         self.assertIn("--mode", argv_a)
+        self.assertIn("plan", argv_a)
         self.assertIn("--sandbox", argv_a)
+        self.assertEqual(argv_a[argv_a.index("--input-format") + 1], "stream-json")
+        self.assertEqual(argv_a[argv_a.index("--output-format") + 1], "stream-json")
+        self.assertIn("--json-schema", argv_a)
+        self.assertNotIn("-p", argv_a)
+        self.assertNotIn("--disable-slash-commands", argv_a)
+        self.assertEqual(da["stdin_format"], "stream-json")
         idx_t = argv_a.index("--print-timeout")
         self.assertEqual(argv_a[idx_t + 1], "180s")
 
@@ -1160,7 +1218,60 @@ class HiveControlPlaneTest(unittest.TestCase):
             "--question-file", str(qf), "--no-resume", "--dry-run",
         )
         self.assertEqual(ra_nr.returncode, 0, ra_nr.stderr)
-        self.assertNotIn("--resume", json.loads(ra_nr.stdout)["argv"])
+        argv_a_nr = json.loads(ra_nr.stdout)["argv"]
+        self.assertNotIn("--resume", argv_a_nr)
+        self.assertNotIn("-p", argv_a_nr)
+        self.assertNotIn("--disable-slash-commands", argv_a_nr)
+
+    def test_consult_agy_stream_json_and_claude_envelope(self) -> None:
+        qf = self.write_question("请核验 stream-json 与 json 信封")
+        self.assertEqual(self.init_charter("--arbiter-cli", "agy", "--design-session", "conv-a").returncode, 0)
+
+        # agy stream-json 成功路径 + NDJSON stdin 校验
+        r_agy = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "agy_stream"},
+        )
+        self.assertEqual(r_agy.returncode, 0, r_agy.stderr)
+        arb_log = json.loads(self.arbiter_log_path.read_text(encoding="utf-8"))
+        nd_lines = [ln for ln in arb_log["stdin"].splitlines() if ln.strip()]
+        self.assertEqual(len(nd_lines), 1)
+        envelope = json.loads(nd_lines[0])
+        self.assertEqual(envelope["event"], "user")
+        content = envelope["message"]["content"]
+        self.assertIn("请核验 stream-json 与 json 信封", content)
+        self.assertIn("diff --git", content)
+        pr_cmts = [c["body"] for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]
+        self.assertTrue(any("AGY stream-json 裁决正文" in b for b in pr_cmts))
+        self.assertTrue(any(ev["event"] == "arbiter_consulted" and ev["detail"].get("cli") == "agy" for ev in self._read_events()))
+
+        # agy stream-json 错误状态 -> exit 4
+        r_agy_err = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "agy_stream_error"},
+        )
+        self.assertEqual(r_agy_err.returncode, 4)
+        self.assertIn("simulated agy error", r_agy_err.stderr + r_agy_err.stdout)
+
+        # claude json 信封成功 / 错误路径
+        ch = self._read_charter()
+        ch["arbiter"]["cli"] = "claude"
+        ch["arbiter"]["design_session_id"] = "sess-c"
+        self._write_charter(ch)
+        r_cl = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "claude_envelope"},
+        )
+        self.assertEqual(r_cl.returncode, 0, r_cl.stderr)
+        pr_cmts = [c["body"] for c in self.get_gh_state()["posted_comments"] if c["target"] == "pr-54"]
+        self.assertTrue(any("Claude envelope 裁决正文" in b for b in pr_cmts))
+
+        r_cl_err = self.run_hive(
+            "--json", "consult", "--parent", "49", "--issue", "50", "--pr", "54",
+            "--question-file", str(qf), extra_env={"MOCK_ARBITER_MODE": "claude_error"},
+        )
+        self.assertEqual(r_cl_err.returncode, 4)
+        self.assertIn("simulated claude error", r_cl_err.stderr + r_cl_err.stdout)
 
     def test_consult_normal_redline_mutation_and_timeout(self) -> None:
         qf = self.write_question("请裁决 PR #54")

@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "change": "2026-12-21-hive-consult-and-routing",
+  "title": "修复 Hive Mind 裁决官三 CLI consult 协议，补齐两级升级顺序与派审减堵纪律",
+  "base": "aadcac2d6991bfdc70e7e3dd6f9150f4e151320f",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": ["SKILL.md", "references/"],
+  "rule_exclude": ["references/40-cases/", "references/README.md"],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": ["references/25-standards/hive-delivery.md"],
+      "summary": "补齐已启裁决官两级升级顺序与派审并发减堵纪律，同步三 CLI consult 实装参数并移除旧 agy 裸 -p 表述",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "print-timeout.*--json-schema -p"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "L0-7 与 hive-delivery §一/§三 裁决官优先升级顺序是否一致",
+      "conclusion": "changed",
+      "evidence": "§一停报与 L0-4 熔断仅覆盖红线、超限、熔断、R3/重画或未启裁决官/consult 命中红线或新决定，§三明确已启裁决官时先调 hive.py consult"
+    },
+    {
+      "item": "review-contract 与 hive-delivery 派审并发及减堵纪律是否无双 owner 冲突",
+      "conclusion": "match",
+      "evidence": "review-contract 维持档位/严重度/R1-R3/模板唯一正文，hive-delivery 仅补充交付期 Hive Mind 并发上限、JSON 模板内联落盘与 Lane B 测试纪律"
+    },
+    {
+      "item": "scripts/hive.py 与 hive-delivery §三 三 CLI consult 参数及 stdin/输出解析是否完全一致",
+      "conclusion": "changed",
+      "evidence": "claude 含 --output-format json；codex 新开带 --ephemeral -、续接 resume --all --ephemeral；agy 改双向 stream-json 且禁用 --disable-slash-commands 与裸 -p"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}

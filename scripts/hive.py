@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """spec-flow 交付期极薄确定性控制面（6 条原子原语 + 跨 worktree 临时黑板）。
 
-遵循 docs/specs/2026-12-21-hive-delivery-and-control-plane.md §4.2–§4.4 冻结契约：
+遵循 docs/specs/archive/2026-12-21-hive-delivery-and-control-plane.md §4.2–§4.4 冻结契约：
 - 零外部依赖（仅 Python 3 标准库）、零常驻后台守护进程或自动调度循环；
 - 黑板位于 `<common_git_dir>/spec-flow/`（绝不写入工作树或提交进 Git）；
 - 退出码：
@@ -1756,6 +1756,8 @@ def _build_arbiter_command(
                 "--no-session-persistence",
                 "--disallowedTools",
                 "Edit,Write,NotebookEdit,Bash",
+                "--output-format",
+                "json",
                 "--json-schema",
                 schema_json_str,
                 "-p",
@@ -1776,7 +1778,7 @@ def _build_arbiter_command(
         if design_session_id and not no_resume:
             cmd.extend(["resume", "--all", "--ephemeral", design_session_id, "-"])
         else:
-            cmd.append("-")
+            cmd.extend(["--ephemeral", "-"])
         return cmd
     if cli == "agy":
         cmd = [_env_bin("HIVE_AGY_BIN", "agy")]
@@ -1789,13 +1791,22 @@ def _build_arbiter_command(
                 "--sandbox",
                 "--print-timeout",
                 f"{timeout}s",
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
                 "--json-schema",
                 schema_json_str,
-                "-p",
             ]
         )
         return cmd
     raise HiveError(EXIT_GATE, f"不支持的裁决官 CLI：{cli}")
+
+
+def _format_arbiter_stdin(cli: str, payload: str) -> str:
+    if cli == "agy":
+        return json.dumps({"event": "user", "message": {"content": payload}}, ensure_ascii=False) + "\n"
+    return payload
 
 
 def _build_consult_stdin(
@@ -1862,16 +1873,43 @@ def _build_consult_stdin(
     )
 
 
-def _extract_arbiter_structured_output(stdout: str) -> dict[str, Any]:
+def _extract_arbiter_structured_output(stdout: str, *, cli: str = "") -> dict[str, Any]:
     raw = stdout.strip()
     if not raw:
         raise HiveError(EXIT_EXTERNAL, "裁决官 CLI 输出为空")
     try:
-        obj = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 输出非合法 JSON：{exc}") from exc
-    if not isinstance(obj, dict):
-        raise HiveError(EXIT_EXTERNAL, "裁决官 CLI 输出顶层非 JSON 对象")
+        parsed_single = json.loads(raw)
+    except json.JSONDecodeError as orig_exc:
+        last_result: dict[str, Any] | None = None
+        for line in raw.splitlines():
+            s = line.strip()
+            if not s:
+                continue
+            try:
+                ev = json.loads(s)
+            except json.JSONDecodeError as line_exc:
+                raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 输出非合法 JSON：{orig_exc}（行解析失败：{line_exc}）") from line_exc
+            if isinstance(ev, dict) and ev.get("event") == "result" and isinstance(ev.get("result"), dict):
+                last_result = ev["result"]
+        if last_result is None:
+            raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 输出非合法 JSON 或缺少 result 事件：{orig_exc}") from orig_exc
+        obj = last_result
+        if isinstance(obj.get("status"), str) and obj["status"] != "SUCCESS":
+            raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 返回失败状态 {obj['status']}：{obj.get('error', '')}")
+    else:
+        if not isinstance(parsed_single, dict):
+            raise HiveError(EXIT_EXTERNAL, "裁决官 CLI 输出顶层非 JSON 对象")
+        obj = parsed_single
+        if obj.get("is_error") is True:
+            raise HiveError(
+                EXIT_EXTERNAL,
+                f"裁决官 CLI 返回错误：{obj.get('result') or obj.get('error') or 'is_error=true'}",
+            )
+        if obj.get("event") == "result" and isinstance(obj.get("result"), dict):
+            obj = obj["result"]
+        if isinstance(obj.get("status"), str) and obj["status"] != "SUCCESS" and "recommends_waive_review" not in obj:
+            raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI 返回失败状态 {obj['status']}：{obj.get('error', '')}")
+
     if isinstance(obj.get("structured_output"), dict):
         obj = obj["structured_output"]
     elif isinstance(obj.get("result"), str) and "recommends_waive_review" not in obj:
@@ -1881,10 +1919,18 @@ def _extract_arbiter_structured_output(stdout: str) -> dict[str, Any]:
                 obj = inner
         except json.JSONDecodeError:
             pass
+    elif isinstance(obj.get("response"), str) and "recommends_waive_review" not in obj:
+        try:
+            inner = json.loads(obj["response"])
+            if isinstance(inner, dict):
+                obj = inner
+        except json.JSONDecodeError:
+            pass
     required = ARBITER_OUTPUT_SCHEMA["required"]
     missing = [k for k in required if k not in obj]
     if missing:
-        raise HiveError(EXIT_EXTERNAL, f"裁决官输出缺少必填字段：{', '.join(missing)}")
+        hint = f"（cli={cli}）" if cli else ""
+        raise HiveError(EXIT_EXTERNAL, f"裁决官输出缺少必填字段{hint}：{', '.join(missing)}")
     if not isinstance(obj["recommends_waive_review"], bool):
         raise HiveError(EXIT_EXTERNAL, "裁决官输出 recommends_waive_review 必须是布尔值")
     if not isinstance(obj["requires_spec_change_or_adr"], bool):
@@ -2002,6 +2048,7 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
             question_text,
             dry_run=bool(args.dry_run),
         )
+        wire_stdin = _format_arbiter_stdin(cli, stdin_payload)
 
         if args.dry_run:
             dry_schema_path = str(hd / ".arbiter-output-schema.json")
@@ -2021,7 +2068,8 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
                 "argv": cmd,
                 "cwd": str(cwd_path),
                 "schema": ARBITER_OUTPUT_SCHEMA,
-                "stdin_bytes": len(stdin_payload.encode("utf-8")),
+                "stdin_format": "stream-json" if cli == "agy" else "text",
+                "stdin_bytes": len(wire_stdin.encode("utf-8")),
                 "stdin_summary": stdin_payload[:STDIN_PREVIEW_LIMIT],
             }
 
@@ -2050,7 +2098,7 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
             rc, out, err, timed_out = _run_arbiter_subprocess(
                 cmd,
                 cwd=cwd_path,
-                stdin_payload=stdin_payload,
+                stdin_payload=wire_stdin,
                 timeout=timeout,
             )
             after_snap = _collect_repo_snapshots(repo_root, extra_cwd=cwd_path)
@@ -2075,7 +2123,7 @@ def cmd_consult(args: argparse.Namespace) -> dict[str, Any]:
         if rc != 0:
             raise HiveError(EXIT_EXTERNAL, f"裁决官 CLI（{cli}）执行失败（exit {rc}）：{(err or out).strip()}")
 
-        parsed = _extract_arbiter_structured_output(out)
+        parsed = _extract_arbiter_structured_output(out, cli=cli)
         waive = parsed["recommends_waive_review"]
         spec_drift = parsed["requires_spec_change_or_adr"]
         blocked = waive or spec_drift
