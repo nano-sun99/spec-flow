@@ -2308,6 +2308,26 @@ def _count_issue_ref_lines(body: str, num: int) -> int:
     return sum(1 for line in body.splitlines() if pat.search(line))
 
 
+def _split_md_table_cells(inner: str) -> list[str]:
+    cells: list[str] = []
+    start = 0
+    i = 0
+    n = len(inner)
+    while i < n:
+        if inner[i] == "|":
+            bs = 0
+            j = i - 1
+            while j >= 0 and inner[j] == "\\":
+                bs += 1
+                j -= 1
+            if bs % 2 == 0:
+                cells.append(inner[start:i])
+                start = i + 1
+        i += 1
+    cells.append(inner[start:])
+    return cells
+
+
 def _update_single_line_for_pr(body: str, pr: int, short_sha: str) -> str:
     pat = _issue_ref_regex(pr)
     lines = body.splitlines()
@@ -2320,8 +2340,47 @@ def _update_single_line_for_pr(body: str, pr: int, short_sha: str) -> str:
     line = lines[idx]
     line = re.sub(r"\[\s\]", "[x]", line, count=1)
     marker = f"已合入 {short_sha}" if short_sha else "已合入"
-    if "已合入" not in line and (not short_sha or short_sha not in line):
-        line = f"{line}（{marker}）"
+    sha_pat = re.compile(rf"(?<![0-9a-fA-F]){re.escape(short_sha)}(?![0-9a-fA-F])") if short_sha else None
+    m_tbl = re.match(r"^(\s*\|)(.*)(\|\s*)$", line)
+    if m_tbl:
+        prefix, inner, suffix = m_tbl.group(1), m_tbl.group(2), m_tbl.group(3)
+        cells = _split_md_table_cells(inner)
+        merged_label = f"已合并（`{short_sha}`）" if short_sha else "已合并"
+        pending_pat = re.compile(r"^(?:待审|审修中|待合|进行中|OPEN)(?:$|[\s（(·/])")
+        merged_cell_pat = re.compile(r"^(?:已合并|已合入)(?:$|[\s（(])")
+        replaced = False
+        for ci, cell in enumerate(cells):
+            norm = cell.strip().strip("`").strip()
+            if pending_pat.match(norm):
+                cells[ci] = f" {merged_label} "
+                replaced = True
+                break
+        if replaced:
+            line = f"{prefix}{'|'.join(cells)}{suffix}"
+        else:
+            already_marked = (
+                any(merged_cell_pat.match(c.strip().strip("`").strip()) for c in cells)
+                or ("已合入" in line)
+                or (sha_pat is not None and bool(sha_pat.search(line)))
+            )
+            if not already_marked:
+                last = cells[-1]
+                rstripped = last.rstrip(" \t")
+                trail = last[len(rstripped):]
+                if not rstripped.strip():
+                    cells[-1] = f" {marker} "
+                else:
+                    cells[-1] = f"{rstripped}（{marker}）{trail}"
+                line = f"{prefix}{'|'.join(cells)}{suffix}"
+    else:
+        already_marked = (
+            ("已合入" in line)
+            or ("（已合并" in line)
+            or ("(已合并" in line)
+            or (sha_pat is not None and bool(sha_pat.search(line)))
+        )
+        if not already_marked:
+            line = f"{line}（{marker}）"
     lines[idx] = line
     trailing = "\n" if body.endswith("\n") else ""
     return "\n".join(lines) + trailing
