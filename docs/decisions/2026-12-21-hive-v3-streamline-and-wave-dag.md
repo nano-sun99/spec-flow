@@ -7,7 +7,7 @@
 - **适用范围**：`L0-7` 宪章内裁决官拍板边界、交付期 Hive Mind 极轻主控与 Park-and-Drain、工蜂直连无状态干净裁决（含 1 页备忘录）、R2/R3 审核减负、`wave-dag` 机器可读发车表与 `scripts/wave-ready.py`
 - **取代关系**：部分取代 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 中：
   - `SH-2.3` 中 R2/R3 仅复核遇资金/权限/安全/迁移升 `heavy` 条款（收敛为高危域仅管 R1 重审，R2/R3 仅复核一律默认 `light`，仅整段重画/跨多模块返修升 `heavy`）；
-  - `SH-3.1`「唯一辅助脚本」表述与默认打包 20KB 全量 diff / 最近 10 条评论及必填 `--pr` 契约（新增纯只读 `scripts/wave-ready.py`；`consult-arbiter.py` 支持无 PR 时 `--issue` 直贴、默认瘦身喂料 + `--memo-file`、无 `--session` 起全新无状态干净实例，仅显式 `--session` 才用 `/tmp` 单车道排队并拆分 `--lock-wait` 与 `--timeout`）。
+  - `SH-3.1`「唯一高杠杆脚本」表述及关联归档规格 `SH-4` 中默认打包 20KB 全量 diff / 最近 10 条评论与必填 `--pr` 契约（新增纯只读 `scripts/wave-ready.py`；`consult-arbiter.py` 支持无 PR 时 `--issue` 直贴、默认瘦身喂料 + `--memo-file`、无 `--session` 起全新无状态干净实例，仅显式 `--session` 才用 `/tmp` 单车道排队并拆分 `--lock-wait` 与 `--timeout`）。
   - **继续保留**：`SH-1` 零本地状态机与 Git + GitHub 唯一真相源、裁决官三条硬禁令与 `exit 3` 红线拦截、重画新基线全量重新独立审核与 `[hive-rewrite]` 跨 PR 去重计数、以及合前只读 5 项核对。
 
 ---

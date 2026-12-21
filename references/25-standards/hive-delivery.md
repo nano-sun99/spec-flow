@@ -8,7 +8,7 @@
 - **单卡成章（父单与单单统一）**：提「用 Hive Mind 推进 `#P`（父单）或 `#N`（单 Issue）」禁拆碎卡或口头当签。读目标预填 1 条宪章评论字段：
   - 字段：`scope_issues`、`allowed_base_branches`、`arbiter`、`memo_ref`、可选 `design_session_id`、`max_rewrites=1`、`max_wall_minutes`、`forbidden_redlines`。
   - **仅摆 1 卡**（签并开工 / 改参数 / 回逐闸）。签后发父单/单单评论为唯一授权源，自主选档返修合入，**免弹常规 D4 ①a/①b/② 卡**（每 PR 仍独立过审）；父单子单 D0 注 `wave-dispatch（依《交付宪章》）`，单单注 `issue-direct（依《交付宪章》）`，均链宪章 URL。
-- **永不代理红线**：D6/D7、force push、保护分支直推、删库/不可逆迁移、权限降级、未批依赖、改冻结 spec 核心目标/砍需求、越界他仓。
+- **永不代理红线**：D6/D7、force push、保护分支直推、删库/不可逆迁移、权限降级、未批依赖、改冻结 spec 正文/核心目标/砍需求、越界他仓。
 - **撤权/停机/恢复**：聊天撤权停机即时生效，同轮追加 `[hive-revoke]`/`[hive-halt]`/`[hive-resume]` 评论（摘原话与范围）；跨 `/compact` 或接管必先读最新状态评论。恢复须明确点名对象（禁「继续吧」）且无未解 `L0-4`。
 - **搁置抽干（Park-and-Drain）与 3 类停报底线**：单单撞红线、超 `max_rewrites` 再撞 R3、缺外部真事实或单次裁决失败**仅搁置该单**（子单贴 `[hive-parked]` 附待决项与推荐）：
   - **只要队列尚有在飞或可解锁子单，严禁结束主回合问人**，待全队列抽干后一次性汇总交卷；仅全局 `L0-4`（`gh` 鉴权、持续 `502`、宿主崩溃）或超 `max_wall_minutes` 才停全父单写 `[hive-halt]`。
@@ -25,7 +25,7 @@
   5. **动态降档（R2/R3 彻底减负）**：高危域（资金/权限/安全/迁移）决定 **R1 走 `heavy`**；**R2/R3 仅复核一律默认 `light`（1 路）**，仅整段重画或跨多模块返修才升 `heavy`；严重度见 [review-contract](review-contract.md)。
 - **派审减堵**：同仓在飞审 `≤ 2` 路；写 `/tmp/review-pr<N>-lane<A|B>.md` 调 `gh pr comment --body-file` 一次贴评；Lane B 限跑定向单测。
 - **震荡与重画**：R2+ 返修新引入非存量高/阻断 `≥ 2` 先交裁决官。决定重画须在 PR 与子单贴行首标记 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA> reason=<...>`（按 `(issue, epoch)` 去重跨 PR 累计，双贴计 1 次，**禁重开 PR 清零**）。
-  - `epoch>=1 R1` **全量 diff 独立审核**（局部重画默认 `light`，大改/跨多模块升 `heavy`）；**禁复用 `base` 及更早 SHA 报告**。
+  - `epoch>=1 R1` **全量 diff 独立审核**（局部重画默认 `light`，大改/跨多模块/高危域升 `heavy`）；**禁复用 `base` 及更早 SHA 报告**。
 
 ## 三、裁决官绑定与无状态裁决工具（规范性）
 

@@ -521,6 +521,100 @@ print(json.dumps({{"event": "result", "result": {{"status": "SUCCESS", "structur
         # Missing --memo-file returns exit 2
         p_miss = self._run("--cli", "agy", "--issue", "115", "--memo-file", str(self.tmp / "nope.md"), "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
         self.assertEqual(p_miss.returncode, 2)
+        # Non-UTF8 --memo-file returns exit 2 (no Traceback)
+        bad_memo = self.tmp / "bad_memo.md"
+        bad_memo.write_bytes(b"\xff\xfe\x00invalid")
+        p_bm = self._run("--cli", "agy", "--issue", "115", "--memo-file", str(bad_memo), "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p_bm.returncode, 2)
+        self.assertNotIn("Traceback", p_bm.stderr)
+
+    def test_subdir_repo_root_inline_backtick_and_empty_repo(self) -> None:
+        # 1) Subdirectory invocation without --cwd resolves git repo root and finds docs/specs/*.md
+        grepo = self.tmp / "subdir_repo"
+        (grepo / "docs" / "specs").mkdir(parents=True)
+        (grepo / "docs" / "specs" / "demo.md").write_text("# spec\n", encoding="utf-8")
+        sub = grepo / "apps" / "web"
+        sub.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q"], cwd=grepo, check=True)
+        p_dry = subprocess.run(
+            [sys.executable, str(SCRIPT), "--cli", "claude", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--dry-run", "--json"],
+            cwd=sub, text=True, capture_output=True, check=False, env=self.base_env,
+        )
+        self.assertEqual(p_dry.returncode, 0, msg=p_dry.stderr + p_dry.stdout)
+        self.assertEqual(Path(json.loads(p_dry.stdout)["cwd"]).resolve(), grepo.resolve())
+        fake_gh = self._write_fake_gh(
+            issue_comments=[
+                {"author": {"login": "u"}, "createdAt": "t0", "body": "```[hive-rewrite]``` 按规矩登记：\n[hive-rewrite] issue=#115 epoch=1 base=abcdef1 reason=r3"},
+            ],
+            comment_url="https://github.com/o/r/issues/115#issuecomment-100",
+        )
+        fake_claude = self._write_fake_cli(
+            "claude_sub",
+            f"""import json, os, pathlib, sys
+pathlib.Path(os.environ["TEST_LOG_DIR"], "sub_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")
+print(json.dumps({{"structured_output": {VALID_PAYLOAD!r}}}))
+""",
+        )
+        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
+        p_live = subprocess.run(
+            [sys.executable, str(SCRIPT), "--cli", "claude", "--issue", "115", "--max-rewrites", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--json"],
+            cwd=sub, text=True, capture_output=True, check=False, env=env,
+        )
+        self.assertEqual(p_live.returncode, 0, msg=p_live.stderr + p_live.stdout)
+        out = json.loads(p_live.stdout)
+        # Inline triple-backtick on line 1 must NOT swallow real [hive-rewrite] on line 2
+        self.assertEqual(out["rewrite_count"], 1)
+        self.assertTrue(out["rewrite_limit_reached"])
+        self.assertIn("docs/specs/demo.md", (self.log_dir / "sub_stdin.txt").read_text(encoding="utf-8"))
+        # 2) Explicit empty --repo "" must return exit 2 (not fallback to origin)
+        subprocess.run(["git", "remote", "add", "origin", "https://github.com/o/r.git"], cwd=grepo, check=True)
+        p_empty = self._run("--cli", "claude", "--issue", "115", "--repo", "", "--question-file", str(self.qfile), "--cwd", str(grepo), "--dry-run")
+        self.assertEqual(p_empty.returncode, 2)
+
+    def test_issue_only_redline_codex_lock_and_lock_wait_gt_timeout(self) -> None:
+        # 1) --issue-only hitting redline posts [红线拦截·已阻断] to issue and exits 3
+        fake_gh = self._write_fake_gh(comment_url="https://github.com/o/r/issues/115#issuecomment-101")
+        red_payload = {**VALID_PAYLOAD, "requires_spec_change_or_adr": True}
+        fake_codex_red = self._write_fake_cli("codex_red", f"import json\nprint(json.dumps({red_payload!r}, ensure_ascii=False))\n")
+        env_red = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CODEX_BIN": str(fake_codex_red)}
+        p_red = self._run("--cli", "codex", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env=env_red)
+        self.assertEqual(p_red.returncode, 3, msg=p_red.stderr + p_red.stdout)
+        self.assertEqual((self.log_dir / "posted_kind.txt").read_text(encoding="utf-8"), "issue")
+        self.assertTrue((self.log_dir / "posted_body.md").read_text(encoding="utf-8").startswith("## [红线拦截·已阻断] [hive-arbiter] Issue #115 | CLI codex"))
+
+        # 2) codex --session creates codex-*.lock AND lock wait > --timeout succeeds within --lock-wait
+        import hashlib
+        codex_lock_dir = self.tmp / "codex_locks"
+        codex_lock_dir.mkdir(mode=0o700)
+        sess = "codex-wait-s"
+        lock_file = codex_lock_dir / f"codex-{hashlib.sha256(sess.encode('utf-8')).hexdigest()[:16]}.lock"
+        lock_file.write_text("", encoding="utf-8")
+        fake_codex_ok = self._write_fake_cli("codex_ok", f"import json\nprint(json.dumps({VALID_PAYLOAD!r}, ensure_ascii=False))\n")
+        env_wait = {
+            **self.base_env,
+            "CONSULT_ARBITER_LOCK_DIR": str(codex_lock_dir),
+            "CONSULT_ARBITER_GH_BIN": str(fake_gh),
+            "CONSULT_ARBITER_CODEX_BIN": str(fake_codex_ok),
+        }
+        held = threading.Event()
+
+        def hold_lock() -> None:
+            with open(lock_file, "r+") as lf:
+                fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+                held.set()
+                time.sleep(1.2)
+
+        t = threading.Thread(target=hold_lock)
+        t.start()
+        held.wait(timeout=3)
+        p_wait = self._run(
+            "--cli", "codex", "--session", sess, "--issue", "115", "--repo", "o/r",
+            "--timeout", "1", "--lock-wait", "5", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json",
+            env=env_wait,
+        )
+        t.join()
+        self.assertEqual(p_wait.returncode, 0, msg=p_wait.stderr + p_wait.stdout)
+        self.assertEqual(len(list(codex_lock_dir.glob("codex-*.lock"))), 1)
 
 
 if __name__ == "__main__":

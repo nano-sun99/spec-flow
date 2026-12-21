@@ -13,7 +13,7 @@ LOCKFILES = frozenset({"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "Carg
 REPO_RE = re.compile(r"^(?!\.\.?/)(?!.*/\.\.?$)[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 REWRITE_RE = re.compile(r"^\[hive-rewrite\]\s+issue=#(\d+)\s+epoch=(\d+)\s+base=([0-9a-fA-F]{7,64})\b", re.MULTILINE)
-FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 REMOTE_RE = re.compile(r"^(?:(?:https?|ssh|git)://[^/\s]+/|git@[^:\s]+:)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?$")
 STR_KEYS = ("verdict", "rationale", "markdown_body")
 BOOL_KEYS = ("recommends_waive_review", "requires_spec_change_or_adr")
@@ -51,23 +51,20 @@ def _run_proc(cmd: list[str], cwd: Path, stdin_data: str | None, timeout: int) -
         out, err = proc.communicate(input=stdin_data, timeout=timeout)
         return (proc.returncode if proc.returncode is not None else -1), out, err, False
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
-            pass
-        try:
-            out, err = proc.communicate(timeout=5)
+        try: os.killpg(proc.pid, signal.SIGKILL)
+        except OSError: pass
+        try: out, err = proc.communicate(timeout=5)
         except subprocess.TimeoutExpired:
+            for s in (proc.stdin, proc.stdout, proc.stderr):
+                if s: s.close()
             out, err = "", ""
         return -1, out, err, True
 
 
 def _run_gh(args: list[str], cwd: Path, label: str) -> str:
     rc, out, err, timed_out = _run_proc([_env_bin("CONSULT_ARBITER_GH_BIN", "gh"), *args], cwd, None, GH_TIMEOUT)
-    if timed_out:
-        raise ConsultError(EXIT_EXTERNAL, f"{label} 超时（{GH_TIMEOUT}s）")
-    if rc != 0:
-        raise ConsultError(EXIT_EXTERNAL, f"{label} 失败（exit {rc}）：{(err or out).strip()}")
+    if timed_out: raise ConsultError(EXIT_EXTERNAL, f"{label} 超时（{GH_TIMEOUT}s）")
+    if rc != 0: raise ConsultError(EXIT_EXTERNAL, f"{label} 失败（exit {rc}）：{(err or out).strip()}")
     return out
 
 
@@ -78,8 +75,17 @@ def _gh_json_obj(args: list[str], cwd: Path, label: str) -> dict[str, Any]:
     return val
 
 
+def _resolve_cwd(explicit: str | None) -> Path:
+    if explicit is not None:
+        if not explicit.strip() or not (cwd := Path(explicit).resolve()).is_dir():
+            raise ConsultError(EXIT_ARG, f"--cwd 不存在或非目录：{explicit}")
+        return cwd
+    rc, out, _, to = _run_proc(["git", "rev-parse", "--show-toplevel"], Path.cwd(), None, 10)
+    return Path(out.strip()).resolve() if not to and rc == 0 and out.strip() else Path.cwd()
+
+
 def _resolve_repo(explicit: str | None, cwd: Path, dry_run: bool) -> str:
-    if explicit:
+    if explicit is not None:
         repo = explicit.strip()
         if not REPO_RE.fullmatch(repo):
             raise ConsultError(EXIT_ARG, f"--repo 格式非法（须为 owner/repo）：{repo}")
@@ -117,8 +123,7 @@ def _build_cmd(cli: str, session: str, timeout: int, schema_json: str, schema_fi
 
 def _diff_path(sec: str, lines: list[str]) -> str:
     m = re.search(r"^\+\+\+ b/(.+)$", sec, re.MULTILINE)
-    if m and m.group(1) != "/dev/null":
-        return m.group(1).strip('"')
+    if m and m.group(1) != "/dev/null": return m.group(1).strip('"')
     m = re.match(r'^diff --git "?a/.*?"? "?b/([^"\n]+)"?$', lines[0] if lines else "")
     return m.group(1) if m else "(unknown)"
 
@@ -126,28 +131,21 @@ def _diff_path(sec: str, lines: list[str]) -> str:
 def _filter_diff(raw_diff: str, include_body: bool) -> str:
     sections, cur = [], []
     for line in raw_diff.splitlines(keepends=True):
-        if line.startswith("diff --git ") and cur:
-            sections.append("".join(cur)); cur = [line]
-        else:
-            cur.append(line)
-    if cur:
-        sections.append("".join(cur))
+        if line.startswith("diff --git ") and cur: sections.append("".join(cur)); cur = [line]
+        else: cur.append(line)
+    if cur: sections.append("".join(cur))
     stats, kept, dropped = [], [], []
     for sec in sections:
         lines = sec.splitlines(); fname = _diff_path(sec, lines)
         in_body, adds, dels = False, 0, 0
         for ln in lines:
-            if not in_body:
-                in_body = ln.startswith(("+++ ", "@@ "))
-            elif not ln.startswith("@@ "):
-                adds += ln.startswith("+"); dels += ln.startswith("-")
+            if not in_body: in_body = ln.startswith(("+++ ", "@@ "))
+            elif not ln.startswith("@@ "): adds += ln.startswith("+"); dels += ln.startswith("-")
         is_lock = os.path.basename(fname) in LOCKFILES and not any(ln.startswith("rename from ") for ln in lines[:6])
         stats.append(f"- {fname} (+{adds}/-{dels})"); (dropped if is_lock else kept).append(fname if is_lock else sec)
     summary = "### 文件变更摘要\n" + ("\n".join(stats) if stats else "- (空 diff)")
-    if dropped:
-        summary += "\n(已过滤 lockfile: " + ", ".join(dropped) + ")"
-    if not include_body:
-        return summary + "\n(默认瘦身模式不附完整 diff；如需代码细节请只读自查仓内对应文件或传 --include-diff)"
+    if dropped: summary += "\n(已过滤 lockfile: " + ", ".join(dropped) + ")"
+    if not include_body: return summary + "\n(默认瘦身模式不附完整 diff；如需代码细节请只读自查仓内对应文件或传 --include-diff)"
     body = "".join(kept)
     return summary + "\n\n" + (body[:DIFF_LIMIT] + "\n... [diff truncated]" if len(body) > DIFF_LIMIT else body)
 
@@ -159,12 +157,11 @@ def _count_rewrites(comments: list[dict[str, Any]], issue: int | None) -> int:
         for ln in (c.get("body", "") if isinstance(c.get("body"), str) else "").splitlines():
             fm = FENCE_RE.match(ln)
             if fm:
-                tok = fm.group(1)
-                if fence is None:
-                    fence = (tok[0], len(tok))
-                elif tok[0] == fence[0] and len(tok) >= fence[1] and not ln[fm.end():].strip():
-                    fence = None
-                continue
+                tok, rest = fm.group(1), fm.group(2)
+                if fence is None and not (tok[0] == "`" and "`" in rest):
+                    fence = (tok[0], len(tok)); continue
+                if fence is not None and tok[0] == fence[0] and len(tok) >= fence[1] and not rest.strip():
+                    fence = None; continue
             m = REWRITE_RE.match(ln) if fence is None else None
             if m and (issue is None or int(m.group(1)) == issue):
                 seen.add((int(m.group(1)), int(m.group(2))))
@@ -355,9 +352,7 @@ def _execute(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     session = (args.session or "").strip()
     if session and not SESSION_RE.fullmatch(session):
         raise ConsultError(EXIT_ARG, f"--session 格式非法：{session}")
-    cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd()
-    if not cwd.is_dir():
-        raise ConsultError(EXIT_ARG, f"--cwd 不存在或非目录：{cwd}")
+    cwd = _resolve_cwd(args.cwd)
     question = _read_utf8_arg(args.question_file, "--question-file").strip()
     if not question:
         raise ConsultError(EXIT_ARG, f"--question-file 内容为空：{args.question_file}")
@@ -382,8 +377,7 @@ def _execute(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             lock_fd = _acquire_session_lock(args.cli, session, args.lock_wait)
         rc, out, err, timed_out = _run_proc(cmd, cwd, wire, args.timeout)
     finally:
-        if lock_fd is not None:
-            os.close(lock_fd)
+        if lock_fd is not None: os.close(lock_fd)
         _unlink_quiet(schema_tmp)
     if timed_out:
         raise ConsultError(EXIT_EXTERNAL, f"裁决官 CLI（{args.cli}）超时（{args.timeout}s），已强杀进程组")
@@ -432,12 +426,9 @@ def main(argv: list[str] | None = None) -> int:
         return int(exc.code) if isinstance(exc.code, int) else EXIT_ARG
     except ConsultError as exc:
         code, result = exc.code, {"ok": False, "exit_code": exc.code, "error": exc.message}
-    if as_json:
-        print(json.dumps(result, ensure_ascii=False))
-    elif code == EXIT_OK:
-        print(result.get("comment_url") or json.dumps(result, ensure_ascii=False))
-    else:
-        print(f"ERROR ({code}): {result.get('error', '')}", file=sys.stderr)
+    if as_json: print(json.dumps(result, ensure_ascii=False))
+    elif code == EXIT_OK: print(result.get("comment_url") or json.dumps(result, ensure_ascii=False))
+    else: print(f"ERROR ({code}): {result.get('error', '')}", file=sys.stderr)
     return code
 
 

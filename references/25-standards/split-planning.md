@@ -16,7 +16,7 @@
 
 - **1 项只归 1 单与双表一致（D2 阻断）**：有盘点表时，每行（源码/前端/测试/脚本/文档）唯一归 1 张子单（禁 `W1–W4` 区间与重认领），且与切分表回指 **100% 一致**（[spec-governance](spec-governance.md) §三）。
 - **同波次写入面真互斥（D2 阻断）**：切分表「写入路径」列写**真实文件路径或 glob**（含测试/脚本/文档，禁虚拟业务词）；同波任意两张并发子单零文件重叠。**开工就绪 ≠ 合入就绪 ≠ 发布就绪**，不以发布顺序或可隔离骨架误标全串行。
-- **粗桶先拆细与巨文件三选一**：按正交交付物切块，禁按阶段横切，并将共享类型/契约压扁进 Wave 0 以减少超长串行链；多域粗桶先拆细再 1 块归 1 单（测试/夹具随业务单）。巨文件/紧耦合模块三选一：
+- **粗桶先拆细与巨文件三选一**：按正交交付物切块，禁按阶段横切，共享类型/契约压扁进 Wave 0 减串行链；多域粗桶先拆细再 1 块归 1 单（测试/夹具随业务单）。巨文件/紧耦合模块三选一：
   1. 改动大且值并发 → **Wave 0 纯结构薄拆文件/抽挂点**（不混业务），Wave 1 写独立新文件；
   2. 不值提前重构但单 PR 过大 → **纵向错波（Wave 1 → Wave 2）**，前波合入后再开后波，每单仍一次闭环；
   3. 强耦合拆开不可独立验收 → **诚实留成 1 张单**，不伪装并行。
@@ -43,16 +43,16 @@
 
 覆盖全部已委托子单（[parent-issue](parent-issue.md) 与 [issue](../30-playbooks/issue.md) 仅留指针）；正文 `≤ 500` 字，含 5 要素：
 1. **单号、锁与短路**：锁 `issue/<N>` worktree 与远端基线；停在 `SKILL.md` 守卫，**100% 禁加载** `spec-governance`/`change-protocol`/`hive-critique`/`hive-delivery`/全量 L1–L2。
-2. **独占路径、并行模式与契约**：引盘点表独占路径、冻结接口与模式（`real` / `contract_mock`）；`contract_mock` 单按冻结契约+Mock 自足验收，**严禁因并行后端未合入假停工**，仅缺已声明 `blocked_by` 底座件才熔断停报。
+2. **独占路径、模式与契约**：引独占路径、冻结接口与模式（`real`/`contract_mock`/`integration`）；`contract_mock` 凭契约+Mock 自足验收，**禁因并行后端未合假停工**，仅缺 `blocked_by` 底座件熔断。
 3. **自足验收**：列明单内可独立证真命令/测试/截图。
-4. **内嵌 L0、单写者与可选裁决直连**：守 `L0-1/3/4/6/7`；**禁写父单、子单交接区或他单**；托管期疑义先通读攒成 1 份问题单直跑 `consult-arbiter.py`（单轮 `≤ 2` 次，`exit 3` 即停报主控）。
+4. **内嵌 L0、单写者与可选直连裁决**：守 `L0-1/3/4/6/7`；**禁写父单/子单交接区或他单**；托管期疑义攒 1 份问题单直跑 `consult-arbiter.py`（`≤ 2` 次/轮，`exit 3` 停报主控）。
 5. **PR 出口**：贴证建 PR（写 `关联 issue：#N`、禁自动关单词），停等 `Orchestrator` 挂载与 D4。
 
 ```text
-你是单单 Execution Worker（#N，worktree：{wt_path}，分支：issue/{N}，基线：{base_sha}，mode：{real|contract_mock}）。
+你是单单 Execution Worker（#N，worktree：{wt_path}，分支：issue/{N}，基线：{base_sha}，mode：{real|contract_mock|integration}）。
 守卫：停在 SKILL.md 顶部守卫，禁加载 spec-governance / change-protocol / hive-critique / hive-delivery 与全量 L1/L2。
-写入与契约：仅改 {write_paths}；冻结契约 {contract_refs}（contract_mock 按契约+Mock 先行禁因并行后端未合停工；缺已声明前置底座才熔断）。
+写入与契约：仅改 {write_paths}；契约 {contract_refs}（contract_mock 凭契约+Mock 先行禁等并行后端；缺声明前置底座才熔断）。
 底线（按需查 00-constitution）：守 L0-1/3/4/6/7；禁写父单或子单交接区（单写者归 Orchestrator）。
-托管可选：疑义攒 1 份问题单直跑 consult-arbiter.py（单轮 ≤2 次；exit 3 或缺外部真事实立即停报主控）。
+托管可选：疑义攒 1 份问题单直跑 {consult_cmd}（附 {spec_ref}/{memo_ref}，≤2 次/轮；exit 3 或缺外部事实停报主控）。
 自足验收：{verify_cmds}。出口：贴证提交并建 PR（写「关联 issue：#N」，禁自动关单词），停等统筹者挂载与 D4。
 ```

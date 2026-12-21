@@ -11,15 +11,30 @@ GH_TIMEOUT = 30
 VALID_MODES = frozenset({"real", "contract_mock", "integration"})
 REPO_RE = re.compile(r"^(?!\.\.?/)(?!.*/\.\.?$)[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 REMOTE_RE = re.compile(r"^(?:(?:https?|ssh|git)://[^/\s]+/|git@[^:\s]+:)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?$")
-FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})([A-Za-z0-9_-]*)\s*$")
-STATUS_RE = re.compile(r"^\[(hive-parked|hive-resume)\](?:\s|$)")
-LINK_ISSUE_RE = re.compile(r"关联\s*issue[：:]\s*#(\d+)", re.IGNORECASE)
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+STATUS_RE = re.compile(r"^\[(hive-parked|hive-resume)\](?:[\s:：]|$)")
+LINK_ISSUE_RE = re.compile(r"^\s*(?:[-*]\s*)?关联\s*issue[：:]\s*#(\d+)\b", re.IGNORECASE)
 BRANCH_ISSUE_RE = re.compile(r"^issue/(\d+)$")
+WT_PATH_ISSUE_RE = re.compile(r"(?:^|[-_/\\])issue[-_/\\](\d+)$")
 
 
 class WaveError(Exception):
     def __init__(self, code: int, message: str) -> None:
         super().__init__(message); self.code, self.message = code, message
+
+
+def _next_fence(ln: str, fence: tuple[str, int] | None) -> tuple[tuple[str, int] | None, bool]:
+    fm = FENCE_RE.match(ln)
+    if not fm:
+        return fence, False
+    tok, rest = fm.group(1), fm.group(2)
+    if fence is None:
+        if tok[0] == "`" and "`" in rest:
+            return None, False
+        return (tok[0], len(tok)), True
+    if tok[0] == fence[0] and len(tok) >= fence[1] and not rest.strip():
+        return None, True
+    return fence, False
 
 
 def _run(cmd: list[str], cwd: Path, label: str, timeout: int = GH_TIMEOUT) -> str:
@@ -41,7 +56,7 @@ def _gh_json(args: list[str], cwd: Path, label: str) -> Any:
 
 
 def _resolve_repo(explicit: str | None, cwd: Path) -> str:
-    if explicit:
+    if explicit is not None:
         repo = explicit.strip()
         if not REPO_RE.fullmatch(repo):
             raise WaveError(EXIT_ARG, f"--repo 格式非法（须为 owner/repo）：{repo}")
@@ -60,8 +75,74 @@ def _resolve_repo(explicit: str | None, cwd: Path) -> str:
     return nwo
 
 
+def _strip_yaml_comment(raw: str) -> str:
+    q: str | None = None
+    i, n = 0, len(raw)
+    while i < n:
+        ch = raw[i]
+        if q == '"':
+            if ch == "\\" and i + 1 < n:
+                i += 2; continue
+            if ch == '"':
+                q = None
+        elif q == "'":
+            if ch == "'":
+                if i + 1 < n and raw[i + 1] == "'":
+                    i += 2; continue
+                q = None
+        else:
+            if ch in "\"'":
+                q = ch
+            elif ch == "#" and (i == 0 or raw[i - 1] in " \t"):
+                return raw[:i].rstrip()
+        i += 1
+    return raw.rstrip()
+
+
+def _parse_quoted(s: str, i: int, raw: str) -> tuple[str, int]:
+    q, i, n, buf = s[i], i + 1, len(s), []
+    while i < n:
+        ch = s[i]
+        if q == "'":
+            if ch == "'":
+                if i + 1 < n and s[i + 1] == "'":
+                    buf.append("'"); i += 2; continue
+                return "".join(buf), i + 1
+            buf.append(ch); i += 1
+        else:
+            if ch == "\\" and i + 1 < n:
+                i += 1; buf.append(s[i]); i += 1; continue
+            if ch == '"':
+                return "".join(buf), i + 1
+            buf.append(ch); i += 1
+    raise WaveError(EXIT_ARG, f"wave-dag 字符串未闭合：{raw}")
+
+
+def _parse_flow_array(s: str, i: int, raw: str) -> tuple[list[Any], int]:
+    i += 1; n = len(s); items: list[Any] = []
+    while i < n:
+        while i < n and s[i] in " ,\t":
+            i += 1
+        if i >= n:
+            break
+        if s[i] == "]":
+            return items, i + 1
+        if s[i] in "\"'":
+            val, i = _parse_quoted(s, i, raw)
+            items.append(val)
+        else:
+            v0 = i
+            while i < n and s[i] not in ",]":
+                i += 1
+            tok = s[v0:i].strip()
+            if tok:
+                items.append(int(tok.lstrip("#")) if re.fullmatch(r"#?-?\d+", tok) else tok)
+    raise WaveError(EXIT_ARG, f"wave-dag 数组未闭合：{raw}")
+
+
 def _parse_flow_item(raw: str) -> dict[str, Any]:
-    s = raw.strip()[2:].strip() if raw.strip().startswith("- ") else raw.strip()
+    s = _strip_yaml_comment(raw).strip()
+    s = s[2:].strip() if s.startswith("- ") else s
     if not (s.startswith("{") and s.endswith("}")):
         raise WaveError(EXIT_ARG, f"wave-dag 行格式非法（须为 '- {{ ... }}' 或 JSON 数组）：{raw}")
     inner, out, i, n = s[1:-1], {}, 0, len(s) - 2
@@ -70,10 +151,17 @@ def _parse_flow_item(raw: str) -> dict[str, Any]:
             i += 1
         if i >= n:
             break
-        k0 = i
-        while i < n and inner[i] not in ": \t":
-            i += 1
-        key = inner[k0:i].strip().strip("\"'")
+        if inner[i] in "\"'":
+            key, i = _parse_quoted(inner, i, raw)
+        else:
+            k0 = i
+            while i < n and inner[i] not in ": \t":
+                i += 1
+            key = inner[k0:i].strip()
+        if not key:
+            raise WaveError(EXIT_ARG, f"wave-dag 键名为空：{raw}")
+        if key in out:
+            raise WaveError(EXIT_ARG, f"wave-dag 存在重复键 {key!r}：{raw}")
         while i < n and inner[i] in " \t":
             i += 1
         if i >= n or inner[i] != ":":
@@ -84,58 +172,67 @@ def _parse_flow_item(raw: str) -> dict[str, Any]:
         if i >= n:
             raise WaveError(EXIT_ARG, f"wave-dag 字段 {key} 缺值：{raw}")
         if inner[i] == "[":
-            end = inner.find("]", i)
-            if end == -1:
-                raise WaveError(EXIT_ARG, f"wave-dag 数组未闭合：{raw}")
-            try:
-                out[key] = [int(x.strip().lstrip("#")) for x in inner[i + 1:end].split(",") if x.strip()]
-            except ValueError as exc:
-                raise WaveError(EXIT_ARG, f"wave-dag {key} 须为正整数列表：{raw}") from exc
-            i = end + 1
+            out[key], i = _parse_flow_array(inner, i, raw)
         elif inner[i] in "\"'":
-            q, i, buf = inner[i], i + 1, []
-            while i < n and inner[i] != q:
-                if inner[i] == "\\" and i + 1 < n:
-                    i += 1
-                buf.append(inner[i]); i += 1
-            if i >= n:
-                raise WaveError(EXIT_ARG, f"wave-dag 字符串未闭合：{raw}")
-            out[key] = "".join(buf); i += 1
+            out[key], i = _parse_quoted(inner, i, raw)
         else:
             v0 = i
             while i < n and inner[i] != ",":
                 i += 1
             val = inner[v0:i].strip()
             out[key] = int(val) if re.fullmatch(r"-?\d+", val) else val
+        while i < n and inner[i] in " \t":
+            i += 1
+        if i < n and inner[i] != ",":
+            raise WaveError(EXIT_ARG, f"wave-dag 字段缺少 ',' 分隔：{raw}")
+    return out
+
+
+def _no_dup_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in out:
+            raise WaveError(EXIT_ARG, f"wave-dag JSON 存在重复键：{k!r}")
+        out[k] = v
     return out
 
 
 def parse_wave_dag(body: str) -> list[dict[str, Any]]:
-    blocks, fence, cur = [], None, []
+    blocks: list[list[str]] = []
+    fence: tuple[str, int] | None = None
+    cur: list[str] = []
     for ln in body.splitlines():
-        fm = FENCE_RE.match(ln)
-        if fm:
-            tok = fm.group(1)
-            if fence is None:
-                fence, cur = (tok[0], len(tok)), []
-            elif tok[0] == fence[0] and len(tok) >= fence[1] and not fm.group(2):
-                blocks.append(cur); fence = None
+        new_fence, is_fence = _next_fence(ln, fence)
+        if is_fence:
+            if fence is None and new_fence is not None:
+                cur = []
+            elif fence is not None and new_fence is None:
+                blocks.append(cur)
+            fence = new_fence
             continue
         if fence is not None:
             cur.append(ln)
-    dag_lines = next(([x for x in b if x.strip()][1:] for b in blocks if [x for x in b if x.strip()] and [x for x in b if x.strip()][0].strip().lower() in ("# wave-dag", "wave-dag:")), None)
+    dag_lines: list[str] | None = None
+    for b in blocks:
+        non_empty = [x for x in b if x.strip()]
+        if non_empty and non_empty[0].strip().lower() in ("# wave-dag", "wave-dag:"):
+            rest = non_empty[1:]
+            while rest and (rest[0].strip().lower() in ("# wave-dag", "wave-dag:") or rest[0].strip().startswith("#")):
+                rest = rest[1:]
+            dag_lines = rest
+            break
     if dag_lines is None:
         raise WaveError(EXIT_ARG, "父单正文未找到含 '# wave-dag' 标记的代码块")
     raw_text = "\n".join(dag_lines).strip()
     if raw_text.startswith("["):
         try:
-            items = json.loads(raw_text)
+            items = json.loads(raw_text, object_pairs_hook=_no_dup_pairs)
         except json.JSONDecodeError as exc:
             raise WaveError(EXIT_ARG, f"wave-dag JSON 解析失败：{exc}") from exc
         if not isinstance(items, list):
             raise WaveError(EXIT_ARG, "wave-dag JSON 须为数组")
     else:
-        items = [_parse_flow_item(ln) for ln in dag_lines if ln.strip() and not ln.strip().startswith("#")]
+        items = [_parse_flow_item(ln) for ln in dag_lines if _strip_yaml_comment(ln).strip()]
     if not items:
         raise WaveError(EXIT_ARG, "wave-dag 为空")
     tasks: list[dict[str, Any]] = []
@@ -175,58 +272,113 @@ def parse_wave_dag(body: str) -> list[dict[str, Any]]:
     return sorted(tasks, key=lambda x: (x["wave"], x["id"]))
 
 
-def _is_parked(comments: list[Any]) -> bool:
-    last = ""
+def _last_status(comments: list[Any]) -> tuple[str, str]:
+    last, last_ts = "", ""
     for c in comments:
         body = c.get("body", "") if isinstance(c, dict) and isinstance(c.get("body"), str) else ""
+        ts = str(c.get("createdAt") or "") if isinstance(c, dict) else ""
         fence: tuple[str, int] | None = None
         for ln in body.splitlines():
-            fm = FENCE_RE.match(ln)
-            if fm:
-                tok = fm.group(1)
-                if fence is None:
-                    fence = (tok[0], len(tok))
-                elif tok[0] == fence[0] and len(tok) >= fence[1] and not fm.group(2):
-                    fence = None
+            fence, is_fence = _next_fence(ln, fence)
+            if is_fence or fence is not None:
                 continue
-            if fence is None:
-                m = STATUS_RE.match(ln)
-                if m:
-                    last = m.group(1)
-    return last == "hive-parked"
+            m = STATUS_RE.match(ln)
+            if m:
+                last, last_ts = m.group(1), ts
+    return last, last_ts
 
 
-def _pr_issues_for_state(repo: str, state: str, cwd: Path) -> set[int]:
-    prs = _gh_json(["pr", "list", "--repo", repo, "--state", state, "--limit", "100", "--json", "number,headRefName,body"], cwd, f"gh pr list ({state})")
+def _is_parked(comments: list[Any]) -> bool:
+    return _last_status(comments)[0] == "hive-parked"
+
+
+def _extract_linked_issues(body: str) -> set[int]:
     found: set[int] = set()
-    if isinstance(prs, list):
-        for pr in prs:
-            if not isinstance(pr, dict):
-                continue
-            bm = BRANCH_ISSUE_RE.match(str(pr.get("headRefName", "")))
-            if bm:
-                found.add(int(bm.group(1)))
-            for lm in LINK_ISSUE_RE.finditer(str(pr.get("body", ""))):
-                found.add(int(lm.group(1)))
+    fence: tuple[str, int] | None = None
+    for ln in body.splitlines():
+        fence, is_fence = _next_fence(ln, fence)
+        if is_fence or fence is not None:
+            continue
+        m = LINK_ISSUE_RE.match(ln)
+        if m:
+            found.add(int(m.group(1)))
     return found
 
 
-def _active_worktree_issues(cwd: Path) -> set[int]:
+def _pr_issues_for_state(repo: str, state: str, cwd: Path) -> dict[int, str]:
+    prs = _gh_json(
+        ["pr", "list", "--repo", repo, "--state", state, "--limit", "200", "--json", "number,headRefName,baseRefName,body,mergedAt"],
+        cwd, f"gh pr list ({state})",
+    )
+    if not isinstance(prs, list):
+        raise WaveError(EXIT_EXTERNAL, f"gh pr list ({state}) 返回结构非 JSON 数组")
+    found: dict[int, str] = {}
+    for pr in prs:
+        if not isinstance(pr, dict):
+            raise WaveError(EXIT_EXTERNAL, f"gh pr list ({state}) 含非对象条目")
+        base_ref = str(pr.get("baseRefName") or "")
+        if state == "merged" and base_ref.startswith("issue/"):
+            continue
+        ts = str(pr.get("mergedAt") or "")
+        ids: set[int] = set()
+        bm = BRANCH_ISSUE_RE.match(str(pr.get("headRefName") or ""))
+        if bm:
+            ids.add(int(bm.group(1)))
+        body = pr.get("body")
+        if isinstance(body, str):
+            ids.update(_extract_linked_issues(body))
+        for iid in ids:
+            if iid not in found or ts > found[iid]:
+                found[iid] = ts
+    return found
+
+
+def _active_worktree_issues(cwd: Path, allow_non_git: bool = False) -> set[int]:
     git_bin = os.environ.get("WAVE_READY_GIT_BIN", "").strip() or "git"
-    out = _run([git_bin, "worktree", "list", "--porcelain"], cwd, "git worktree list", timeout=10)
-    return {
-        int(m.group(1))
-        for ln in out.splitlines() if ln.startswith("branch refs/heads/")
-        for m in [BRANCH_ISSUE_RE.match(ln[len("branch refs/heads/"):].strip())] if m
-    }
+    try:
+        out = _run([git_bin, "worktree", "list", "--porcelain"], cwd, "git worktree list", timeout=10)
+    except WaveError as exc:
+        if allow_non_git and "not a git repository" in exc.message.lower():
+            return set()
+        raise
+    found: set[int] = set()
+    stanzas: list[list[str]] = []
+    cur: list[str] = []
+    for ln in out.splitlines():
+        if not ln.strip():
+            if cur:
+                stanzas.append(cur); cur = []
+        else:
+            cur.append(ln.strip())
+    if cur:
+        stanzas.append(cur)
+    for st in stanzas:
+        if any(ln == "prunable" or ln.startswith("prunable ") for ln in st):
+            continue
+        wt_path, branch_ref, detached = "", "", False
+        for ln in st:
+            if ln.startswith("worktree "):
+                wt_path = ln[len("worktree "):].strip()
+            elif ln.startswith("branch refs/heads/"):
+                branch_ref = ln[len("branch refs/heads/"):].strip()
+            elif ln == "detached":
+                detached = True
+        bm = BRANCH_ISSUE_RE.match(branch_ref) if branch_ref else None
+        if bm:
+            found.add(int(bm.group(1)))
+        elif detached and wt_path:
+            pm = WT_PATH_ISSUE_RE.search(wt_path.rstrip("/\\"))
+            if pm:
+                found.add(int(pm.group(1)))
+    return found
 
 
-def compute_queue(parent: int, repo: str, cwd: Path) -> dict[str, Any]:
+def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False) -> dict[str, Any]:
     parent_obj = _gh_json(["issue", "view", str(parent), "--repo", repo, "--json", "number,title,body,state"], cwd, "gh issue view parent")
     if not isinstance(parent_obj, dict) or not isinstance(parent_obj.get("body"), str):
         raise WaveError(EXIT_EXTERNAL, f"无法读取父单 #{parent} 正文")
     tasks = parse_wave_dag(parent_obj["body"])
-    wt_issues = _active_worktree_issues(cwd)
+    wt_issues = _active_worktree_issues(cwd, allow_non_git=allow_non_git)
     open_pr_issues = _pr_issues_for_state(repo, "open", cwd)
     merged_pr_issues = _pr_issues_for_state(repo, "merged", cwd)
     all_ids = sorted({t["id"] for t in tasks} | {d for t in tasks for d in t["blocked_by"]})
@@ -238,13 +390,24 @@ def compute_queue(parent: int, repo: str, cwd: Path) -> dict[str, Any]:
     for iid, iv in states.items():
         if not isinstance(iv, dict):
             raise WaveError(EXIT_EXTERNAL, f"无法读取子单 #{iid}")
-        st, reason = str(iv.get("state", "")).upper(), str(iv.get("stateReason") or "").upper()
+        st = str(iv.get("state") or "").upper()
+        if st not in ("OPEN", "CLOSED"):
+            raise WaveError(EXIT_EXTERNAL, f"子单 #{iid} 状态非法或缺失：{iv.get('state')!r}")
+        raw_cmts = iv.get("comments", [])
+        if not isinstance(raw_cmts, list):
+            raise WaveError(EXIT_EXTERNAL, f"子单 #{iid} comments 字段非数组")
+        reason = str(iv.get("stateReason") or "").upper()
+        status, status_ts = _last_status(raw_cmts)
         if st == "CLOSED" and reason == "NOT_PLANNED":
             cancelled_ids.add(iid)
-        elif st == "CLOSED" or (iid in merged_pr_issues and iid not in open_pr_issues):
+        elif st == "CLOSED":
             done_ids.add(iid)
-        elif _is_parked(iv.get("comments", []) if isinstance(iv.get("comments"), list) else []):
+        elif status == "hive-parked":
             parked_ids.add(iid)
+        elif iid in merged_pr_issues and iid not in open_pr_issues and iid not in wt_issues:
+            merged_ts = merged_pr_issues[iid]
+            if not (status == "hive-resume" and status_ts and merged_ts and status_ts > merged_ts):
+                done_ids.add(iid)
     done, cancelled, parked, running, ready, blocked = [], [], [], [], [], []
     for t in tasks:
         tid = t["id"]
@@ -293,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
         cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd()
         if not cwd.is_dir():
             raise WaveError(EXIT_ARG, f"--cwd 不存在或非目录：{cwd}")
-        res = compute_queue(args.parent, _resolve_repo(args.repo, cwd), cwd)
+        res = compute_queue(args.parent, _resolve_repo(args.repo, cwd), cwd, allow_non_git=args.repo is not None)
     except SystemExit as exc:
         return int(exc.code) if isinstance(exc.code, int) else EXIT_ARG
     except WaveError as exc:
