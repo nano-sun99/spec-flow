@@ -1,3 +1,5 @@
+> 历史快照（2026-12-21）：本总纲规格已全部实施收口，现状以 [ADR-20261221](../../decisions/2026-12-21-hive-delivery-and-thin-control-plane.md) 与 [hive-delivery.md](../../../references/25-standards/hive-delivery.md) 为准。
+
 # 规格：交付期 Hive Mind 灵活调度、L0-5 宪章例外与极薄确定性控制面
 
 - **日期**：2026-12-21（PR #246 合并后 D3 改旧：补齐 D0 宪章例外、`dispatch_issue` 与单卡成章开启协议）
