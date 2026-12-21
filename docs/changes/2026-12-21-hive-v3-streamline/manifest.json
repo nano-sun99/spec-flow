@@ -3,8 +3,16 @@
   "change": "2026-12-21-hive-v3-streamline",
   "title": "交付期 Hive Mind 减法松绑：L0-7 治本拍板例外、1 页备忘录与工蜂直连干净裁决、Park-and-Drain 及 wave-dag 流式发车",
   "base": "87f23644162893ae6494f4d95c02dbcee1b51a2a",
-  "head": "HEAD",
+  "head": "d182a246305b31a264fdf5ec17ecd25239bd8e38",
   "classification": "replace",
+  "approval": {
+    "user_quote": "先按照原始需求合并，我们继续研究如何进行agent之间的交互",
+    "timestamp": "2026-12-21T22:46:00+08:00",
+    "scope": "PR #265（task/hive-v3-streamline -> main）：交付期 Hive Mind 减法松绑（L0-7 治本拍板、1 页备忘录、工蜂直连无状态裁决、Park-and-Drain 与 wave-dag 流式发车）",
+    "base": "87f23644162893ae6494f4d95c02dbcee1b51a2a",
+    "head": "d182a246305b31a264fdf5ec17ecd25239bd8e38",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/265#issuecomment-7915704844"
+  },
   "rule_paths": [
     "SKILL.md",
     "references/"
