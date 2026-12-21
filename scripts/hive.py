@@ -2320,8 +2320,31 @@ def _update_single_line_for_pr(body: str, pr: int, short_sha: str) -> str:
     line = lines[idx]
     line = re.sub(r"\[\s\]", "[x]", line, count=1)
     marker = f"已合入 {short_sha}" if short_sha else "已合入"
-    if "已合入" not in line and (not short_sha or short_sha not in line):
-        line = f"{line}（{marker}）"
+    already_marked = ("已合入" in line) or ("已合并" in line) or (bool(short_sha) and short_sha in line)
+    if not already_marked:
+        m_tbl = re.match(r"^(\s*\|)(.*)(\|\s*)$", line)
+        if m_tbl:
+            prefix, inner, suffix = m_tbl.group(1), m_tbl.group(2), m_tbl.group(3)
+            cells = re.split(r"(?<!\\)\|", inner)
+            pending_tokens = ("待审", "审修中", "待合", "OPEN", "进行中")
+            merged_label = f"已合并（`{short_sha}`）" if short_sha else "已合并"
+            replaced = False
+            for ci, cell in enumerate(cells):
+                if any(tok in cell for tok in pending_tokens):
+                    cells[ci] = f" {merged_label} "
+                    replaced = True
+                    break
+            if not replaced:
+                last = cells[-1]
+                rstripped = last.rstrip(" \t")
+                trail = last[len(rstripped):]
+                if not rstripped.strip():
+                    cells[-1] = f" {marker}{trail or ' '}"
+                else:
+                    cells[-1] = f"{rstripped}（{marker}）{trail}"
+            line = f"{prefix}{'|'.join(cells)}{suffix}"
+        else:
+            line = f"{line}（{marker}）"
     lines[idx] = line
     trailing = "\n" if body.endswith("\n") else ""
     return "\n".join(lines) + trailing

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -1684,6 +1685,54 @@ class HiveControlPlaneTest(unittest.TestCase):
             rcs.append(p.returncode)
         self.assertEqual(rcs.count(0), 1, f"rcs={rcs}")
         self.assertEqual(rcs.count(3), 3, f"rcs={rcs}")
+
+    # ------------------------------------------------------------------
+    # 10. Markdown 表格行分拣表回写与幂等性回归测试
+    # ------------------------------------------------------------------
+    def test_update_single_line_for_pr_markdown_table_and_checklist(self) -> None:
+        spec = importlib.util.spec_from_file_location("hive_mod", HIVE_SCRIPT)
+        assert spec is not None and spec.loader is not None
+        hive_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hive_mod)
+        fn = hive_mod._update_single_line_for_pr
+
+        # 1) Markdown 表格行含待合状态词：就地替换状态单元格，严禁在尾 '|' 后追加
+        parent_md = (
+            "| PR # | 类 | 归属 | 态 | 源自 |\n"
+            "|---|---|---|---|---|\n"
+            "| `#255` | 子单 PR（测试/Eval） | `#250`（`W2-1`） | 审修中（真自举） | — |\n"
+        )
+        updated_parent = fn(parent_md, 255, "0c85027")
+        self.assertIn(
+            "| `#255` | 子单 PR（测试/Eval） | `#250`（`W2-1`） | 已合并（`0c85027`） | — |\n",
+            updated_parent,
+        )
+        self.assertFalse(updated_parent.rstrip("\n").splitlines()[-1].endswith("）"))
+        # 幂等二次调用零变化
+        self.assertEqual(fn(updated_parent, 255, "0c85027"), updated_parent)
+
+        # 2) 无待合状态词的 Markdown 表格行：追加在尾 '|' 之前的最后一个数据单元格内
+        no_status_md = "| `#256` | 白名单 `fix/*` | `#247` | 备注 |\n"
+        updated_no_status = fn(no_status_md, 256, "abcdef1")
+        self.assertEqual(
+            updated_no_status,
+            "| `#256` | 白名单 `fix/*` | `#247` | 备注（已合入 abcdef1） |\n",
+        )
+        self.assertEqual(fn(updated_no_status, 256, "abcdef1"), updated_no_status)
+
+        # 3) 空末尾单元格且无 short_sha / 含转义管道符
+        escaped_md = "| `#257` | foo\\|bar | 待审 |  |\n"
+        self.assertEqual(fn(escaped_md, 257, ""), "| `#257` | foo\\|bar | 已合并 |  |\n")
+        empty_last_md = "| `#258` | foo | — |  |\n"
+        self.assertEqual(fn(empty_last_md, 258, "1234567"), "| `#258` | foo | — | 已合入 1234567  |\n")
+
+        # 4) Checklist 行保持既有格式且幂等（兼容已合并）
+        checklist_md = "- [ ] #54 子单 #50\n"
+        updated_ck = fn(checklist_md, 54, "abcdef1")
+        self.assertEqual(updated_ck, "- [x] #54 子单 #50（已合入 abcdef1）\n")
+        self.assertEqual(fn(updated_ck, 54, "abcdef1"), updated_ck)
+        already_merged_ck = "- [x] #54 子单 #50（已合并）\n"
+        self.assertEqual(fn(already_merged_ck, 54, "abcdef1"), already_merged_ck)
 
 
 if __name__ == "__main__":
