@@ -10,15 +10,19 @@
   - 部分取代 [ADR-20261221-hive-v3-streamline](2026-12-21-hive-v3-streamline-and-wave-dag.md) 中：
     - `SL-1.2`（强制《1 页原设计意图备忘录》与 `--memo-file`）；
     - `SL-1.3`（工具机检 `exit 3` 与单轮 `≤ 2` 次硬数字，改为纯 Markdown 直答 + 默认 1 轮终裁/连续追问无解熔断大原则）；
+    - `SL-2.1`（主控「①按 `wave-dag` 并发发车」改为原生 `subIssues`/`blockedBy` 并发发车）与 `SL-2.4`（原「资金/权限/安全/迁移四高危域管 R1、R2/R3 跨多模块返修升 `heavy`」升级为三轴风险选档且 R2/R3 仅复核一律默认 `light`、仅 `epoch >= 1 R1` 按三轴重评）；
     - `SL-3`（父单内嵌 `# wave-dag` YAML、`mode: real|contract_mock|integration` 枚举与 200+ 行手写 YAML 解析器，改为 GitHub 原生 `subIssues` + `blockedBy` GraphQL 查询）。
-    - **继续保留**：`L0-7` 宪章内裁决官按治本最优解拍板例外、工蜂直连裁决官、极轻主控、Park-and-Drain 不熄火、父/单单宪章统一、R2/R3 恒默认 `light`、并行子单凭冻结契约+Mock 先行防假停工。
+    - **继续保留**：`L0-7` 宪章内裁决官按治本最优解拍板例外、工蜂直连裁决官、极轻主控、Park-and-Drain 不熄火、父/单单宪章统一、R2/R3 仅复核恒默认 `light`、并行子单凭冻结契约+Mock 先行防假停工。
   - 部分取代 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 中：
-    - `SH-2.2` / `SH-3.1` 与关联归档规格 `SH-4` 中残留的 `--json-schema` 假机检套娃（含 `recommends_waive_review` / `requires_spec_change_or_adr` 自勾布尔、`exit 3` 退出码、`[红线拦截·已阻断]` 机检标记与嵌套拆包）、搬家车式 20KB diff / 评论预装及 `codex exec resume`（升级为原生 `codex exec fork`）。
+    - `SH-2.2` / `SH-3.1` / `SH-3.4` 与关联归档规格 `SH-4` 中残留的 `--json-schema` 假机检套娃（含 `recommends_waive_review` / `requires_spec_change_or_adr` 自勾布尔、`exit 3` 退出码、`[红线拦截·已阻断]` 机检标记与嵌套拆包）、搬家车式 20KB diff / 评论预装及 `codex exec resume`（升级为原生 `codex exec fork --ephemeral`）；
+    - `SH-3.3` 中对 `codex --session` 加 `/tmp` 文件锁条款（`/tmp` 锁集合收敛为仅原地续接非分叉会话：`agy` 传 `--session`/`--resume-session` 或 `claude`/`codex` 传 `--resume-session`，`codex --session` 改 `fork --ephemeral` 零锁并发）。
     - **继续保留**：`SH-1` 零本地状态机与 Git + GitHub 唯一真相源、裁决官三条硬禁令与原文必回评、重画新基线全量重新独立审核与 `[hive-rewrite]` 跨 PR 去重计数、以及合前只读 5 核。
   - 部分取代 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 中：
     - `HD-1.3` 中「双向挂载、单写者黑板」表述与 `HD-3.3` 中机检红线拦截标记表述（改按本 ADR `JN-1`/`JN-2`/`JN-3` 归口；`L0-5` 宪章例外与核心骨头持续有效）。
   - 部分取代 [ADR-20261218](2026-12-18-hive-mind-and-role-context-isolation.md) 中：
-    - `HM-4.2` 中「子单交接区全部由 `Orchestrator` 单写者回写、运行期手改子单 PR 表与父单分拣表及 `D4 ①a` 前双向挂载」条款，以及 `HM-4.3` 中对应 `OWNER_CHECKS` 守卫词 `"双向挂载"` / `"单写者"`（改为单内自治/跨单隔离与原生 PR 关联；**继续保留** `HM-4.1` 连续 4 节 `15-records`、`HM-4.2` Wave 多选派工与三角色上下文隔离及方案期蜂群盲审打靶）。
+    - `HM-3.2` 中 `Execution Worker Brief` 第 4/5 要素「单写者」与「停等统筹者完成双向挂载」条款（改为单内自治与停等 D4）；
+    - `HM-4.1` 中 `§三` 标题「PR 双向挂载」措辞（改为「PR 原生关联」，连续 4 节结构继续保留）；
+    - `HM-4.2` 中「子单交接区全部由 `Orchestrator` 单写者回写、运行期手改子单 PR 表与父单分拣表及 `D4 ①a` 前双向挂载」条款，以及 `HM-4.3` 中对应 `OWNER_CHECKS` 守卫词 `"双向挂载"` / `"单写者"`（改为单内自治/跨单隔离与原生 PR 关联；**继续保留** `HM-4.1` 连续 4 节结构、`HM-4.2` Wave 多选派工、`HM-4.3` `"Wave"` 守卫词、三角色上下文隔离及方案期蜂群盲审打靶）。
 
 ---
 
@@ -40,11 +44,11 @@
 
 ### `JN-1` JIT 指针裁决、纯 Markdown 直答与零本地信箱
 
-1. **默认 Fresh + 彻底砍除强制 1 页备忘录**：默认每次咨询拉起干净无状态裁决实例，权威输入固定为「冻结 spec + 实时代码」；彻底废除 `spec-governance.md` 中强制 `## 原设计意图备忘录` 与 `--memo-file`。可选 `--session <design_id>` 仅作逃生口，`codex` 改用原生 `codex exec fork` 避免污染原设计会话。
-2. **纯正 JIT Pointers + 自动切对 `--cwd`（严禁常态搬家车预装）**：常态（本机已有目标 worktree）彻底取消预塞 20KB diff、整份 spec 全文或历史评论全文——工蜂直调默认落自身 worktree，主控按同仓非 Fork 分支自动定位本机 worktree 切 `--cwd`（`--session` 跨目录逃生口保留原仓根并配只读目录挂载），起手只递极短坐标指针卡与工蜂客观问题单，由裁决官凭只读文件工具自主通盘查源码与冻结 spec；**仅本机无对应 worktree（或跨仓 Fork PR）这一罕见兜底情形**，为避免只读无 shell 沙箱内出现死命令指针，由脚本自行只读拉取过滤 lockfile 的受控 diff 摘要塞入不可信块，绝不向无 shell 裁决官递不可执行的 `gh pr diff` 命令。
+1. **默认 Fresh + 彻底砍除强制 1 页备忘录**：默认每次咨询拉起干净无状态裁决实例，权威输入固定为「冻结 spec + 实时代码」；彻底废除 `spec-governance.md` 中强制 `## 原设计意图备忘录` 与 `--memo-file`。可选 `--session <design_id>` 仅作一次性只读分叉逃生口，`claude` 配 `--fork-session --no-session-persistence`、`codex` 改用原生 `codex exec fork --ephemeral`（不污染原设计会话，亦不产生跨目录不可续接的孤儿会话）。
+2. **纯正 JIT Pointers + 自动切对 `--cwd`（严禁常态搬家车预装）**：常态（本机已有目标 worktree）彻底取消预塞 20KB diff、整份 spec 全文或历史评论全文——工蜂直调默认落自身 worktree，主控按同仓非 Fork 分支自动定位本机 worktree 切 `--cwd`（`--session` 跨目录逃生口以主仓根 `main_root` 启动并配只读目录挂载），起手只递极短坐标指针卡与工蜂客观问题单，由裁决官凭只读文件工具自主通盘查源码与冻结 spec；**仅本机无对应 worktree（或跨仓 Fork PR）这一罕见兜底情形**，为避免只读无 shell 沙箱内出现死命令指针，由脚本自行只读拉取过滤 lockfile 的受控 diff 摘要塞入不可信块，绝不向无 shell 裁决官递不可执行的 `gh pr diff` 命令。
 3. **自动探测 PR/Issue、探活、幂等单次重试与纯 Markdown 直答**：
    - 未显式传 `--pr` 时仅在当前分支为 `issue/<N>` 或开放 PR 正文非围栏行含 `关联 issue：#N` 时自动锁定回评该 PR，否则直贴 `--issue`（消灭强推 WIP Draft PR 且防跨单误贴评）；
-   - `agy` 统一双向 `stream-json`，开局发车前支持 1 次轻量 `--preflight` 探活（默认 `15s`、不落盘垃圾会话），非原地写模式（Fresh / `fork` / `--preflight`）遇明确瞬时传输/限流错误自动退避重试 1 次（鉴权/参数硬错立即报出，原地续接禁超时盲重放）；
+   - `agy` 统一双向 `stream-json`，开局发车前支持 1 次轻量 `--preflight` 探活（默认 `15s`，`claude`/`codex` 不落盘垃圾会话、`agy` 因无原生 ephemeral 标志除外），非原地写模式（Fresh / `fork` / `--preflight`）遇明确瞬时传输/限流错误或超时自动退避重试 1 次（鉴权/参数硬错立即报出，原地续接禁任何超时盲重放）；
    - **彻底砍除 `--json-schema` 假机检套娃**（删 `SCHEMA`、自勾布尔 `recommends_waive_review` / `requires_spec_change_or_adr`、`exit 3` 工具机检、`[红线拦截·已阻断]` 与嵌套拆包），回归三家 CLI 干净 Markdown 原文直答与 `--body-file` 完整回评；免审与改冻结 spec 红线由 `L0-5`、工蜂读评停工规则与合前只读 5 核守底（合前第 ② 核明确校验最新 `[hive-arbiter]` 评论无未走 D3/人工确认的冻结 spec 变更、免审建议或待决项）。
 4. **零本地信箱 + 议题专属短命原生 `--resume-session` + 防锚定大原则**：
    - 严禁自建 `/tmp` 本地文件信箱、`roster.json` 或跨 CLI Hook 胶水（同构原生协作按宿主原生能力使用），一切结论回评 GitHub；
