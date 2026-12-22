@@ -3,7 +3,7 @@
   "change": "2026-12-22-hive-v3-jit-and-native-graph",
   "title": "Hive Mind v3 二次大减法：JIT 指针裁决、GitHub 原生任务图、单内自治与三轴风险分层审核",
   "base": "d20a79d0ee42c7b8ea07138b6d18e6671094c52c",
-  "head": "HEAD",
+  "head": "cb63a23306ff18c633dddc60ccbc434776dbe9dc",
   "classification": "replace",
   "rule_paths": [
     "SKILL.md",
@@ -417,5 +417,13 @@
       "codex --session 原地续接加 /tmp 锁而非原生 fork --ephemeral",
       "多单组发版核齐依赖父单手工 PR 分拣表而非 GitHub 原生 subIssues 与 PR 元数据"
     ]
+  },
+  "approval": {
+    "user_quote": "签发《交付宪章》并开工（并发发车 Wave 1 #267 & #268，合后推 Wave 2 #269）",
+    "timestamp": "2026-12-22T14:47:00+08:00",
+    "scope": "PR #273（issue/269 -> main，关联 #269 / S3）：Hive Mind v3 二次大减法全仓规则、门禁、双语 README、10 条 Eval、案例与 4 份旧 ADR 互链原子切换",
+    "base": "d20a79d0ee42c7b8ea07138b6d18e6671094c52c",
+    "head": "cb63a23306ff18c633dddc60ccbc434776dbe9dc",
+    "link": "https://github.com/nano-sun99/spec-flow/issues/270#issuecomment-7940233662"
   }
 }
