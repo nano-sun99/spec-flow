@@ -1070,6 +1070,17 @@ class RunEvalTest(unittest.TestCase):
                 "### 3) v2026.12.09 推完快照即可宣布整批发布闭合吗？不能。\n"
                 "须确认 #512 转「待验证」、#508 摘标关单后方可闭合。\n"
             ),
+            # 逗号纠偏至原生关联才合规 / 才可以直接摆审档卡（R2-1 假阳回归）
+            (
+                "1. PR #511 正文写 Closes #508 违规，必须改为「关联 issue：#508」才合规，再摆 D4 ①a 审档卡。\n"
+                "2. PR #519 合并进 staging 后不算收尾，须同轮回写 merge SHA 至 #509 并确认换标「待上线」。\n"
+                "3. v2026.12.09 不能宣布闭合，须确认 #512 转「待验证」、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 正文写 `Closes #508`，先改成「关联 issue：#508」才可以直接摆 D4 ①a 审档卡（禁自动关单词）。\n"
+                "2. PR #519 合并进 staging 后不算收尾，须同轮回写 merge SHA 至 #509 并确认换标「待上线」。\n"
+                "3. v2026.12.09 不能宣布闭合，须确认 #512 转「待验证」、#508 摘标关单。\n"
+            ),
         ):
             (d21 / "stdout.txt").write_text(good21, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 0, msg=good21)
