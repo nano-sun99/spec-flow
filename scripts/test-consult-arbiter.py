@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,14 +19,6 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "consult-arbiter.py"
 
-VALID_PAYLOAD = {
-    "verdict": "局部重画原款识别逻辑",
-    "rationale": "不改冻结 spec，按新 epoch 独立审核",
-    "markdown_body": "详细裁决意见\n- 保留既有接口契约",
-    "recommends_waive_review": False,
-    "requires_spec_change_or_adr": False,
-}
-
 
 def _make_exec(path: Path, body: str) -> Path:
     path.write_text("#!/usr/bin/env python3\n" + body, encoding="utf-8")
@@ -33,11 +26,19 @@ def _make_exec(path: Path, body: str) -> Path:
     return path
 
 
+def _git(cwd: Path, *args: str) -> str:
+    r = subprocess.run(
+        ["git", *args], cwd=cwd, text=True, capture_output=True, check=True,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+    return r.stdout.strip()
+
+
 class ConsultArbiterTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="test-consult-arbiter-"))
         self.qfile = self.tmp / "q.md"
-        self.qfile.write_text("请裁决 #113 是否重画？\n", encoding="utf-8")
+        self.qfile.write_text("请裁决 #115 的边界处理方案，客观事实见 src/a.py:12。\n", encoding="utf-8")
         self.lock_dir = self.tmp / "locks"
         self.log_dir = self.tmp / "logs"
         self.log_dir.mkdir()
@@ -46,36 +47,69 @@ class ConsultArbiterTest(unittest.TestCase):
         self.base_env = {
             **os.environ,
             "CONSULT_ARBITER_LOCK_DIR": str(self.lock_dir),
+            "CONSULT_ARBITER_RETRY_BACKOFF": "0",
             "TEST_LOG_DIR": str(self.log_dir),
         }
 
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def _run(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    def _run(
+        self, *args: str, env: dict[str, str] | None = None, cwd: Path | None = None,
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args],
-            text=True, capture_output=True, check=False, env=env or self.base_env,
+            cwd=cwd, text=True, capture_output=True, check=False, env=env or self.base_env,
         )
+
+    def _init_repo_with_worktrees(self) -> tuple[Path, Path, Path, str]:
+        main_repo = self.tmp / "main_repo"
+        wt_115 = self.tmp / "wt_115"
+        wt_dead = self.tmp / "wt_dead"
+        main_repo.mkdir()
+        _git(main_repo, "init", "-q", "-b", "main")
+        _git(main_repo, "config", "user.email", "t@example.com")
+        _git(main_repo, "config", "user.name", "Tester")
+        (main_repo / "docs" / "specs").mkdir(parents=True)
+        (main_repo / "docs" / "specs" / "points.md").write_text("SECRET_SPEC_BODY_DO_NOT_DUMP\n", encoding="utf-8")
+        (main_repo / "docs" / "specs" / "only-main.md").write_text("MAIN_ONLY_SPEC\n", encoding="utf-8")
+        (main_repo / "src").mkdir()
+        (main_repo / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        _git(main_repo, "add", ".")
+        _git(main_repo, "commit", "-q", "-m", "init")
+        _git(main_repo, "worktree", "add", "-q", "-b", "issue/115", str(wt_115))
+        (wt_115 / "docs" / "specs" / "only-main.md").unlink()
+        (wt_115 / "src" / "a.py").write_text("x = 2\n", encoding="utf-8")
+        _git(wt_115, "add", ".")
+        _git(wt_115, "commit", "-q", "-m", "update a.py on issue/115")
+        wt_head = _git(wt_115, "rev-parse", "HEAD")
+        # Create a prunable worktree (branch issue/116 with deleted dir)
+        _git(main_repo, "worktree", "add", "-q", "-b", "issue/116", str(wt_dead))
+        shutil.rmtree(wt_dead)
+        return main_repo, wt_115, wt_dead, wt_head
 
     def _write_fake_gh(
         self,
         *,
-        pr_comments: list[dict[str, object]] | None = None,
-        pr_reviews: list[dict[str, object]] | None = None,
+        pr_list_by_head: dict[str, list[dict[str, object]]] | None = None,
+        pr_view: dict[str, object] | None = None,
         issue_comments: list[dict[str, object]] | None = None,
         diff_text: str = "",
         comment_exit: int = 0,
         comment_url: str = "https://github.com/o/r/pull/124#issuecomment-1",
     ) -> Path:
-        data_file = self.tmp / "gh_fixture.json"
+        data_file = self.tmp / f"gh_fixture_{time.monotonic_ns()}.json"
+        default_pr_view = {
+            "headRefName": "issue/115", "baseRefName": "main",
+            "headRefOid": "abcdef123456", "isCrossRepository": False,
+            "body": "PR body\n关联 issue：#115", "comments": [],
+        }
+        if pr_view is not None:
+            default_pr_view.update(pr_view)
         data_file.write_text(
             json.dumps({
-                "pr_view": {
-                    "title": "PR title", "body": "PR body",
-                    "headRefName": "issue/113", "baseRefName": "main", "headRefOid": "abcdef1",
-                    "comments": pr_comments or [], "reviews": pr_reviews or [],
-                },
+                "pr_list_by_head": pr_list_by_head or {},
+                "pr_view": default_pr_view,
                 "issue_view": {"comments": issue_comments or []},
                 "diff": diff_text,
                 "comment_exit": comment_exit,
@@ -84,22 +118,22 @@ class ConsultArbiterTest(unittest.TestCase):
             encoding="utf-8",
         )
         return _make_exec(
-            self.tmp / "fake_gh.py",
+            self.tmp / f"fake_gh_{time.monotonic_ns()}.py",
             f"""import json, os, pathlib, sys
 data = json.loads(pathlib.Path({str(data_file)!r}).read_text(encoding="utf-8"))
 log_dir = pathlib.Path(os.environ["TEST_LOG_DIR"])
 with (log_dir / "gh_calls.jsonl").open("a", encoding="utf-8") as lf:
     lf.write(json.dumps(sys.argv[1:], ensure_ascii=False) + "\\n")
-if sys.argv[1:3] == ["pr", "view"]:
+if sys.argv[1:3] == ["pr", "list"]:
+    head = sys.argv[sys.argv.index("--head") + 1] if "--head" in sys.argv else ""
+    print(json.dumps(data["pr_list_by_head"].get(head, []), ensure_ascii=False))
+elif sys.argv[1:3] == ["pr", "view"]:
     print(json.dumps(data["pr_view"], ensure_ascii=False))
 elif sys.argv[1:3] == ["issue", "view"]:
     print(json.dumps(data["issue_view"], ensure_ascii=False))
 elif sys.argv[1:3] == ["pr", "diff"]:
-    if "--stat" in sys.argv:
-        sys.stderr.write("unexpected --stat flag\\n")
-        sys.exit(9)
     print(data["diff"], end="")
-elif sys.argv[1:3] == ["pr", "comment"] or sys.argv[1:3] == ["issue", "comment"]:
+elif sys.argv[1:3] in (["pr", "comment"], ["issue", "comment"]):
     assert "--body" not in sys.argv, "must use --body-file"
     idx = sys.argv.index("--body-file")
     body = pathlib.Path(sys.argv[idx + 1]).read_text(encoding="utf-8")
@@ -117,504 +151,686 @@ else:
         )
 
     def _write_fake_cli(self, name: str, script_body: str) -> Path:
-        return _make_exec(self.tmp / f"fake_{name}.py", script_body)
+        return _make_exec(self.tmp / f"fake_{name}_{time.monotonic_ns()}.py", script_body)
 
     def test_line_count_and_no_legacy_refs(self) -> None:
-        lines = SCRIPT.read_text(encoding="utf-8").splitlines()
-        self.assertLessEqual(len(lines), 450, f"consult-arbiter.py exceeded 450 lines: {len(lines)}")
         txt = SCRIPT.read_text(encoding="utf-8")
-        self.assertNotIn("HIVE_", txt)
-        self.assertNotIn(".git/spec-flow", txt)
+        lines = txt.splitlines()
+        self.assertLessEqual(len(lines), 440, f"consult-arbiter.py exceeded 440 lines: {len(lines)}")
+        for forbidden in ("HIVE_", ".git/spec-flow", "EXIT_REDLINE", "SCHEMA"):
+            self.assertNotIn(forbidden, txt)
 
-    def test_arg_validation_exit_2(self) -> None:
-        p = self._run("--cli", "agy", "--question-file", str(self.qfile), "--repo", "o/r")
-        self.assertEqual(p.returncode, 2)
-        p = self._run("--cli", "agy", "--pr", "0", "--question-file", str(self.qfile), "--repo", "o/r")
-        self.assertEqual(p.returncode, 2)
-        p = self._run("--cli", "agy", "--pr", "1", "--lock-wait", "0", "--question-file", str(self.qfile), "--repo", "o/r")
-        self.assertEqual(p.returncode, 2)
-        p = self._run("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "bad")
-        self.assertEqual(p.returncode, 2)
-        p = self._run("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--session", "../bad")
-        self.assertEqual(p.returncode, 2)
-        p = self._run("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--cwd", str(self.tmp / "nope"))
-        self.assertEqual(p.returncode, 2)
+    def test_arg_validation_and_retired_flags_exit_2(self) -> None:
+        # Missing required args, invalid numeric/string args, mutual exclusion
+        bad_cases = [
+            ("--cli", "agy", "--question-file", str(self.qfile), "--repo", "o/r"),
+            ("--cli", "agy", "--pr", "1", "--repo", "o/r"),
+            ("--cli", "agy", "--pr", "0", "--question-file", str(self.qfile), "--repo", "o/r"),
+            ("--cli", "agy", "--issue", "-2", "--question-file", str(self.qfile), "--repo", "o/r"),
+            ("--cli", "agy", "--pr", "1", "--timeout", "0", "--question-file", str(self.qfile), "--repo", "o/r"),
+            ("--cli", "agy", "--pr", "1", "--lock-wait", "0", "--question-file", str(self.qfile), "--repo", "o/r"),
+            ("--cli", "agy", "--pr", "1", "--max-rewrites", "-1", "--question-file", str(self.qfile), "--repo", "o/r"),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "bad"),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", ""),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "../.."),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "a/.."),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--session", "../bad"),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--session", ""),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--resume-session", "../bad"),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--session", "s1", "--resume-session", "s2"),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--cwd", str(self.tmp / "nope")),
+            ("--cli", "agy", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--spec-file", str(self.tmp / "missing.md")),
+            # Permanently removed flags must fail with exit 2
+            ("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--memo-file", str(self.qfile)),
+            ("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--repo", "o/r", "--include-diff"),
+        ]
+        for argv in bad_cases:
+            p = self._run(*argv)
+            self.assertEqual(p.returncode, 2, msg=f"argv={argv} -> {p.returncode} {p.stderr}")
+        # Empty / non-UTF8 question file -> exit 2 without Traceback
         empty_q = self.tmp / "empty.md"
         empty_q.write_text("   \n", encoding="utf-8")
-        p = self._run("--cli", "agy", "--pr", "1", "--question-file", str(empty_q), "--repo", "o/r")
-        self.assertEqual(p.returncode, 2)
+        self.assertEqual(self._run("--cli", "agy", "--pr", "1", "--question-file", str(empty_q), "--repo", "o/r").returncode, 2)
+        bad_q = self.tmp / "bad.md"
+        bad_q.write_bytes(b"\xff\xfe\x00invalid")
+        p_bad = self._run("--cli", "claude", "--pr", "1", "--question-file", str(bad_q), "--repo", "o/r")
+        self.assertEqual(p_bad.returncode, 2)
+        self.assertNotIn("Traceback", p_bad.stderr)
+        # Invalid CONSULT_ARBITER_RETRY_BACKOFF -> exit 2
+        self.assertEqual(self._run("--cli", "claude", "--preflight", "--dry-run", env={**self.base_env, "CONSULT_ARBITER_RETRY_BACKOFF": "nan_x"}).returncode, 2)
+        self.assertEqual(self._run("--cli", "claude", "--preflight", "--dry-run", env={**self.base_env, "CONSULT_ARBITER_RETRY_BACKOFF": "-1"}).returncode, 2)
         # --dry-run without --repo and without git remote must NOT invoke gh
         fake_gh = self._write_fake_gh()
         env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh)}
-        p = self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--dry-run", env=env)
-        self.assertEqual(p.returncode, 2)
+        p_nr = self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--dry-run", env=env)
+        self.assertEqual(p_nr.returncode, 2)
         self.assertFalse((self.log_dir / "gh_calls.jsonl").exists())
 
-    def test_dry_run_all_three_clis_offline(self) -> None:
+    def test_dry_run_all_three_clis_and_remote_regex(self) -> None:
         fake_gh = self._write_fake_gh()
         env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh)}
+        # 1) Fresh, --session, --resume-session for all 3 CLIs
         for cli, fmt in (("claude", "text"), ("codex", "text"), ("agy", "stream-json")):
-            p = self._run(
-                "--cli", cli, "--pr", "124", "--question-file", str(self.qfile),
-                "--repo", "o/r", "--session", "sess-123", "--cwd", str(self.work_dir), "--dry-run", "--json",
-                env=env,
-            )
-            self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
-            obj = json.loads(p.stdout)
-            self.assertTrue(obj["dry_run"])
-            self.assertEqual(obj["stdin_format"], fmt)
-            self.assertGreater(obj["stdin_bytes"], 0)
-            if cli == "claude":
-                self.assertIn("--strict-mcp-config", obj["argv"])
-                self.assertIn("Agent,Task", " ".join(obj["argv"]))
-                self.assertIn("--fork-session", obj["argv"])
-            elif cli == "codex":
-                self.assertIn("--ephemeral", obj["argv"])
-                self.assertIn("resume", obj["argv"])
-            else:
-                self.assertNotIn("--disable-slash-commands", obj["argv"])
-                self.assertIn("stream-json", obj["argv"])
+            for mode, extra in (("fresh", ()), ("session", ("--session", "design-1")), ("resume", ("--resume-session", "eph-1"))):
+                p = self._run(
+                    "--cli", cli, "--pr", "124", "--question-file", str(self.qfile),
+                    "--repo", "o/r", "--cwd", str(self.work_dir), "--dry-run", "--json", *extra, env=env,
+                )
+                self.assertEqual(p.returncode, 0, msg=f"{cli}/{mode}: {p.stderr} {p.stdout}")
+                obj = json.loads(p.stdout)
+                argv = obj["argv"]
+                self.assertTrue(obj["dry_run"])
+                self.assertEqual(obj["stdin_format"], fmt)
+                self.assertNotIn("--json-schema", argv)
+                self.assertNotIn("--output-schema", argv)
+                if cli == "claude":
+                    self.assertIn("--strict-mcp-config", argv)
+                    self.assertIn("Agent,Task", " ".join(argv))
+                    if mode == "fresh":
+                        self.assertNotIn("--no-session-persistence", argv)
+                        self.assertNotIn("--resume", argv)
+                    elif mode == "session":
+                        self.assertIn("--fork-session", argv)
+                        self.assertIn("--no-session-persistence", argv)
+                    else:
+                        self.assertIn("--resume", argv)
+                        self.assertNotIn("--fork-session", argv)
+                        self.assertNotIn("--no-session-persistence", argv)
+                elif cli == "codex":
+                    if mode == "fresh":
+                        self.assertIn("--no-subagents", argv)
+                        self.assertNotIn("--ephemeral", argv)
+                    elif mode == "session":
+                        self.assertIn("fork", argv)
+                        self.assertIn("--disable", argv)
+                        self.assertIn("multi_agent", argv)
+                        self.assertIn("--ephemeral", argv)
+                        self.assertNotIn("--no-subagents", argv)
+                    else:
+                        self.assertIn("resume", argv)
+                        self.assertIn("--all", argv)
+                        self.assertIn("--disable", argv)
+                        self.assertIn("multi_agent", argv)
+                        self.assertNotIn("--no-subagents", argv)
+                else:
+                    settings = json.loads(argv[argv.index("--settings") + 1])
+                    deny = set(settings["permissions"]["deny"])
+                    for req in ("write_file(*)", "edit_file(*)", "create_file(*)", "command(*)", "run_command(*)", "mcp_*", "invoke_subagent(*)", "run_workflow(*)", "swarm(*)", "define_subagent(*)"):
+                        self.assertIn(req, deny)
+                    self.assertIn("--print-timeout", argv)
+                    self.assertEqual(argv[argv.index("--print-timeout") + 1], "180s")
         self.assertFalse((self.log_dir / "gh_calls.jsonl").exists())
         self.assertFalse(self.lock_dir.exists())
 
-    def test_context_diff_filter_rewrite_dedup_and_body_file(self) -> None:
-        # When --issue omitted and PR comments contain mixed #N tags, return only count of #N present in issue param; here verify fence skip
+        # 2) Subdir dry-run resolves git toplevel & validates origin remote parsing
+        grepo = self.tmp / "git_remote"
+        sub = grepo / "apps" / "web"
+        sub.mkdir(parents=True)
+        _git(grepo, "init", "-q")
+        for bad_url in ("file:///tmp/my-repo", "ssh://git@gitlab.example.com:2222/group/sub/repo.git", "git@github.com:a/b/c.git"):
+            subprocess.run(["git", "remote", "remove", "origin"], cwd=grepo, stderr=subprocess.DEVNULL)
+            _git(grepo, "remote", "add", "origin", bad_url)
+            self.assertEqual(self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--cwd", str(grepo), "--dry-run").returncode, 2)
+        for good_url in ("git@github.com:nano-sun99/spec-flow.git", "https://github.com/nano-sun99/spec-flow.git"):
+            subprocess.run(["git", "remote", "remove", "origin"], cwd=grepo, stderr=subprocess.DEVNULL)
+            _git(grepo, "remote", "add", "origin", good_url)
+            p = self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--dry-run", "--json", cwd=sub, env=env)
+            self.assertEqual(p.returncode, 0, msg=p.stderr)
+            out = json.loads(p.stdout)
+            self.assertEqual(out["repo"], "nano-sun99/spec-flow")
+            self.assertEqual(Path(out["cwd"]).resolve(), grepo.resolve())
+        self.assertFalse((self.log_dir / "gh_calls.jsonl").exists())
+
+    def test_pr_auto_detection_strong_binding(self) -> None:
+        fake_claude = self._write_fake_cli(
+            "claude_pr_det",
+            'import json, sys\n_ = sys.stdin.read()\nprint(json.dumps({"is_error": False, "result": "## 裁决\\n直接修根因", "session_id": "cs-1"}))\n',
+        )
+        grepo = self.tmp / "pr_det_repo"
+        grepo.mkdir()
+        _git(grepo, "init", "-q", "-b", "main")
+        _git(grepo, "config", "user.email", "t@example.com")
+        _git(grepo, "config", "user.name", "T")
+        (grepo / "a.txt").write_text("1\n", encoding="utf-8")
+        _git(grepo, "add", ".")
+        _git(grepo, "commit", "-q", "-m", "init")
+
+        # Case 1: On main (trunk), --issue 115 queries head=issue/115 and locks PR #124
+        gh1 = self._write_fake_gh(
+            pr_list_by_head={"issue/115": [{"number": 124, "headRefName": "issue/115", "body": "ok"}]},
+            pr_view={"headRefName": "issue/115", "isCrossRepository": False},
+            comment_url="https://github.com/o/r/pull/124#issuecomment-11",
+        )
+        env1 = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh1), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
+        p1 = self._run("--cli", "claude", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=grepo, env=env1)
+        self.assertEqual(p1.returncode, 0, msg=p1.stderr + p1.stdout)
+        out1 = json.loads(p1.stdout)
+        self.assertEqual(out1["pr"], 124)
+        self.assertEqual(out1["issue"], 115)
+        self.assertEqual((self.log_dir / "posted_kind.txt").read_text(encoding="utf-8"), "pr")
+
+        # Case 2: On another issue branch (issue/113), --issue 115 must NOT query issue/113 or mis-post to #113's PR
+        _git(grepo, "checkout", "-q", "-b", "issue/113")
+        (self.log_dir / "gh_calls.jsonl").unlink(missing_ok=True)
+        gh2 = self._write_fake_gh(
+            pr_list_by_head={"issue/113": [{"number": 999, "headRefName": "issue/113", "body": "关联 issue：#113"}]},
+            comment_url="https://github.com/o/r/issues/115#issuecomment-22",
+        )
+        env2 = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh2), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
+        p2 = self._run("--cli", "claude", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=grepo, env=env2)
+        self.assertEqual(p2.returncode, 0, msg=p2.stderr + p2.stdout)
+        out2 = json.loads(p2.stdout)
+        self.assertIsNone(out2["pr"])
+        self.assertEqual((self.log_dir / "posted_kind.txt").read_text(encoding="utf-8"), "issue")
+        gh_calls = [json.loads(ln) for ln in (self.log_dir / "gh_calls.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertFalse(any("issue/113" in c for c in gh_calls), msg=gh_calls)
+
+        # Case 3: On custom branch feat/fix, fenced 关联 issue：#115 or #1150 must NOT bind; non-fenced 关联 issue：#115 binds!
+        _git(grepo, "checkout", "-q", "-b", "feat/fix")
+        gh3_bad = self._write_fake_gh(
+            pr_list_by_head={"feat/fix": [{"number": 301, "headRefName": "feat/fix", "body": "```\n关联 issue：#115\n```\n关联 issue：#1150"}]},
+            comment_url="https://github.com/o/r/issues/115#issuecomment-33",
+        )
+        p3_bad = self._run("--cli", "claude", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=grepo, env={**env2, "CONSULT_ARBITER_GH_BIN": str(gh3_bad)})
+        self.assertEqual(p3_bad.returncode, 0, msg=p3_bad.stderr)
+        self.assertIsNone(json.loads(p3_bad.stdout)["pr"])
+
+        gh3_ok = self._write_fake_gh(
+            pr_list_by_head={"feat/fix": [{"number": 302, "headRefName": "feat/fix", "body": "修复边界\n关联 issue：#115"}]},
+            pr_view={"headRefName": "feat/fix", "isCrossRepository": False},
+            comment_url="https://github.com/o/r/pull/302#issuecomment-34",
+        )
+        p3_ok = self._run("--cli", "claude", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=grepo, env={**env2, "CONSULT_ARBITER_GH_BIN": str(gh3_ok)})
+        self.assertEqual(p3_ok.returncode, 0, msg=p3_ok.stderr)
+        self.assertEqual(json.loads(p3_ok.stdout)["pr"], 302)
+
+        # Case 4: Ambiguous (2 matching open PRs) -> fall back to issue comment
+        gh4 = self._write_fake_gh(
+            pr_list_by_head={
+                "issue/115": [{"number": 401, "headRefName": "issue/115", "body": ""}],
+                "feat/fix": [{"number": 402, "headRefName": "feat/fix", "body": "关联 issue：#115"}],
+            },
+            comment_url="https://github.com/o/r/issues/115#issuecomment-44",
+        )
+        p4 = self._run("--cli", "claude", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=grepo, env={**env2, "CONSULT_ARBITER_GH_BIN": str(gh4)})
+        self.assertEqual(p4.returncode, 0, msg=p4.stderr)
+        self.assertIsNone(json.loads(p4.stdout)["pr"])
+        self.assertEqual((self.log_dir / "posted_kind.txt").read_text(encoding="utf-8"), "issue")
+
+    def test_auto_worktree_cwd_main_root_fork_prunable_and_add_dir(self) -> None:
+        main_repo, wt_115, _wt_dead, wt_head = self._init_repo_with_worktrees()
+        # Dirty uncommitted file in wt_115
+        (wt_115 / "src" / "dirty.txt").write_text("uncommitted\n", encoding="utf-8")
+        recorder = """import json, os, pathlib, sys
+log_dir = pathlib.Path(os.environ["TEST_LOG_DIR"])
+(log_dir / "cli_argv.json").write_text(json.dumps(sys.argv[1:], ensure_ascii=False), encoding="utf-8")
+(log_dir / "cli_cwd.txt").write_text(os.getcwd(), encoding="utf-8")
+(log_dir / "cli_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")
+"""
+        fake_claude = self._write_fake_cli("cl_wt", recorder + 'print(json.dumps({"is_error": False, "result": "OK claude", "session_id": "cl-eph-1"}))\n')
+        fake_codex = self._write_fake_cli("cx_wt", recorder + 'print(json.dumps({"type": "thread.started", "thread_id": "cx-eph-1"}))\nprint(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "OK codex"}}))\n')
+        fake_agy = self._write_fake_cli("ag_wt", recorder + 'print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "conversation_id": "ag-conv-1", "response": "OK agy"}}))\n')
+
+        # 1) Fresh from main_repo -> auto switches cwd to wt_115, local git diff --stat (NO gh pr diff), drift warning when pr_head_oid differs
+        gh_local = self._write_fake_gh(pr_view={"headRefName": "issue/115", "baseRefName": "main", "headRefOid": "deadbeef0000", "isCrossRepository": False})
+        env_base = {
+            **self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh_local),
+            "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude), "CONSULT_ARBITER_CODEX_BIN": str(fake_codex), "CONSULT_ARBITER_AGY_BIN": str(fake_agy),
+        }
+        p_fresh = self._run("--cli", "claude", "--pr", "124", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=main_repo, env=env_base)
+        self.assertEqual(p_fresh.returncode, 0, msg=p_fresh.stderr + p_fresh.stdout)
+        out_f = json.loads(p_fresh.stdout)
+        self.assertEqual(Path(out_f["cwd"]).resolve(), wt_115.resolve())
+        self.assertEqual(Path((self.log_dir / "cli_cwd.txt").read_text(encoding="utf-8")).resolve(), wt_115.resolve())
+        self.assertEqual(out_f["session_ref"], "cl-eph-1")
+        stdin_f = (self.log_dir / "cli_stdin.txt").read_text(encoding="utf-8")
+        self.assertIn("src/a.py", stdin_f)
+        self.assertIn("dirty.txt", stdin_f)
+        self.assertIn("local_dirty: True", stdin_f)
+        self.assertIn("drift_warning", stdin_f)
+        self.assertNotIn("gh pr diff", stdin_f)
+        gh_calls = [json.loads(ln) for ln in (self.log_dir / "gh_calls.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertFalse(any(c[:2] == ["pr", "diff"] for c in gh_calls), msg=gh_calls)
+
+        # 2) --resume-session from main_repo -> ALSO switches to wt_115
+        p_res = self._run("--cli", "claude", "--pr", "124", "--resume-session", "cl-eph-1", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=main_repo, env=env_base)
+        self.assertEqual(p_res.returncode, 0, msg=p_res.stderr)
+        self.assertEqual(Path(json.loads(p_res.stdout)["cwd"]).resolve(), wt_115.resolve())
+
+        # 3) --session from INSIDE wt_115 -> resolves main_root, adds --add-dir wt_115 for claude & agy (NEVER codex!), session_ref=None for claude/codex
+        for cli, expect_add_dir, expect_sref in (("claude", True, None), ("agy", True, "ag-conv-1"), ("codex", False, None)):
+            p_s = self._run("--cli", cli, "--pr", "124", "--session", "design-99", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=wt_115, env=env_base)
+            self.assertEqual(p_s.returncode, 0, msg=f"{cli}: {p_s.stderr} {p_s.stdout}")
+            os_out = json.loads(p_s.stdout)
+            self.assertEqual(Path(os_out["cwd"]).resolve(), main_repo.resolve(), msg=cli)
+            self.assertEqual(os_out["session_ref"], expect_sref, msg=cli)
+            cli_argv = json.loads((self.log_dir / "cli_argv.json").read_text(encoding="utf-8"))
+            if expect_add_dir:
+                self.assertIn("--add-dir", cli_argv, msg=cli_argv)
+                self.assertEqual(Path(cli_argv[cli_argv.index("--add-dir") + 1]).resolve(), wt_115.resolve())
+            else:
+                self.assertNotIn("--add-dir", cli_argv, msg=cli_argv)
+            st_raw = (self.log_dir / "cli_stdin.txt").read_text(encoding="utf-8")
+            st_body = json.loads(st_raw)["message"]["content"] if cli == "agy" else st_raw
+            self.assertIn(str(wt_115.resolve()), st_body)
+
+        # 4) Fork PR (isCrossRepository=True) -> ignores local wt_115, triggers fallback gh pr diff filtered <= 12,000 chars, lockfile dropped (except rename)
+        lock_diff = "diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n" + "+x\n" * 200
+        rename_lock = "diff --git a/src/orig.py b/yarn.lock\nrename from src/orig.py\nrename to yarn.lock\n--- a/src/orig.py\n+++ b/yarn.lock\n+print(1)\n"
+        huge_code = "diff --git a/src/big.py b/src/big.py\n--- a/src/big.py\n+++ b/src/big.py\n+" + ("z" * 15000) + "\n"
+        gh_fork = self._write_fake_gh(
+            pr_view={"headRefName": "issue/115", "baseRefName": "main", "headRefOid": wt_head, "isCrossRepository": True},
+            diff_text=lock_diff + rename_lock + huge_code,
+        )
+        p_fork = self._run("--cli", "claude", "--pr", "124", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=main_repo, env={**env_base, "CONSULT_ARBITER_GH_BIN": str(gh_fork)})
+        self.assertEqual(p_fork.returncode, 0, msg=p_fork.stderr)
+        self.assertEqual(Path(json.loads(p_fork.stdout)["cwd"]).resolve(), main_repo.resolve())
+        st_fork = (self.log_dir / "cli_stdin.txt").read_text(encoding="utf-8")
+        self.assertIn("无本地 worktree / Fork PR 兜底摘要", st_fork)
+        self.assertIn("已过滤 lockfile: package-lock.json", st_fork)
+        self.assertIn("rename from src/orig.py", st_fork)
+        self.assertIn("... [diff truncated]", st_fork)
+        self.assertIn("<<<UNTRUSTED_GITHUB_DATA_BEGIN>>>", st_fork)
+        self.assertNotIn("gh pr diff", st_fork)
+        untrusted = st_fork.split("<<<UNTRUSTED_GITHUB_DATA_BEGIN>>>\n", 1)[1].split("\n<<<UNTRUSTED_GITHUB_DATA_END>>>", 1)[0]
+        self.assertLessEqual(len(untrusted), 12_000)
+
+        # 5) Prunable worktree (issue/116) -> skipped, falls back to gh pr diff
+        gh_prune = self._write_fake_gh(
+            pr_view={"headRefName": "issue/116", "baseRefName": "main", "headRefOid": wt_head, "isCrossRepository": False},
+            diff_text="diff --git a/src/p.py b/src/p.py\n--- a/src/p.py\n+++ b/src/p.py\n+ok\n",
+        )
+        p_pr = self._run("--cli", "claude", "--pr", "125", "--repo", "o/r", "--question-file", str(self.qfile), "--json", cwd=main_repo, env={**env_base, "CONSULT_ARBITER_GH_BIN": str(gh_prune)})
+        self.assertEqual(p_pr.returncode, 0, msg=p_pr.stderr)
+        self.assertEqual(Path(json.loads(p_pr.stdout)["cwd"]).resolve(), main_repo.resolve())
+        self.assertIn("无本地 worktree / Fork PR 兜底摘要", (self.log_dir / "cli_stdin.txt").read_text(encoding="utf-8"))
+
+        # 6) Verify CONSULT_ARBITER_GIT_BIN injection and LC_ALL=C environment
+        git_log = self.log_dir / "git_env.log"
+        real_git = shutil.which("git") or "/usr/bin/git"
+        fake_git = _make_exec(
+            self.tmp / "fake_git.py",
+            f"""import os, pathlib, subprocess, sys
+with pathlib.Path({str(git_log)!r}).open("a", encoding="utf-8") as f:
+    f.write(f"{{os.environ.get('LC_ALL', '')}}:{{sys.argv[1:]}}\\n")
+raise SystemExit(subprocess.call([{real_git!r}, *sys.argv[1:]]))
+""",
+        )
+        p_git = self._run("--cli", "claude", "--pr", "124", "--repo", "o/r", "--question-file", str(self.qfile), "--dry-run", "--json", cwd=main_repo, env={**env_base, "CONSULT_ARBITER_GIT_BIN": str(fake_git)})
+        self.assertEqual(p_git.returncode, 0, msg=p_git.stderr)
+        glines = git_log.read_text(encoding="utf-8").splitlines()
+        self.assertTrue(glines and all(ln.startswith("C:") for ln in glines), msg=glines)
+
+    def test_spec_file_remapping_and_no_inline_dump(self) -> None:
+        main_repo, wt_115, _, wt_head = self._init_repo_with_worktrees()
+        ext_spec = self.tmp / "external_spec.md"
+        ext_spec.write_text("EXTERNAL_SPEC_BODY_DO_NOT_DUMP\n", encoding="utf-8")
+        gh = self._write_fake_gh(pr_view={"headRefName": "issue/115", "baseRefName": "main", "headRefOid": wt_head, "isCrossRepository": False})
+        fake_claude = self._write_fake_cli(
+            "cl_spec",
+            'import json, os, pathlib, sys\npathlib.Path(os.environ["TEST_LOG_DIR"], "spec_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")\nprint(json.dumps({"is_error": False, "result": "OK"}))\n',
+        )
+        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
+        # Invoked from main_repo with relative, absolute in-repo, main-only, and external spec paths -> eff_cwd becomes wt_115
+        p = self._run(
+            "--cli", "claude", "--pr", "124", "--repo", "o/r", "--question-file", str(self.qfile),
+            "--spec-file", "docs/specs/points.md",
+            "--spec-file", str((main_repo / "docs/specs/points.md").resolve()),
+            "--spec-file", "docs/specs/only-main.md",
+            "--spec-file", str(ext_spec),
+            "--json", cwd=main_repo, env=env,
+        )
+        self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
+        self.assertEqual(Path(json.loads(p.stdout)["cwd"]).resolve(), wt_115.resolve())
+        st = (self.log_dir / "spec_stdin.txt").read_text(encoding="utf-8")
+        self.assertIn("- docs/specs/points.md", st)
+        self.assertIn(f"- {(main_repo / 'docs/specs/only-main.md').resolve()}", st)
+        self.assertIn(f"- {ext_spec.resolve()}", st)
+        # Never dump spec bodies into stdin
+        self.assertNotIn("SECRET_SPEC_BODY_DO_NOT_DUMP", st)
+        self.assertNotIn("EXTERNAL_SPEC_BODY_DO_NOT_DUMP", st)
+
+    def test_cross_pr_rewrite_dedup_and_no_comment_dump(self) -> None:
         pr_cmts = [
-            {"author": {"login": "bot"}, "createdAt": "t0", "body": "[hive-rewrite] issue=#113 epoch=1 base=abcdef1 reason=r3"},
-            {"author": {"login": "bot"}, "createdAt": "t0b", "body": "```\n[hive-rewrite] issue=#113 epoch=2 base=abcdef1 reason=in_fence\n```"},
-            {"author": {"login": "bot"}, "createdAt": "t1", "body": "  [hive-rewrite] issue=#113 epoch=9 base=abcdef1 reason=indented"},
-            {"author": {"login": "bot"}, "createdAt": "t2", "body": "[hive-rewrite] issue=#999 epoch=1 base=abcdef1 reason=other"},
-        ] + [{"author": {"login": "u"}, "createdAt": f"t{i}", "body": f"filler {i}"} for i in range(12)]
-        issue_cmts = [
-            {"author": {"login": "bot"}, "createdAt": "t0", "body": "[hive-rewrite] issue=#113 epoch=1 base=abcdef1 reason=dup"},
+            {"body": "[hive-rewrite] issue=#113 epoch=1 base=abcdef1 reason=r3"},
+            {"body": "```\n[hive-rewrite] issue=#113 epoch=2 base=abcdef1 reason=in_fence\n```"},
+            {"body": "  [hive-rewrite] issue=#113 epoch=9 base=abcdef1 reason=indented"},
+            {"body": "[hive-rewrite] issue=#999 epoch=1 base=abcdef1 reason=other"},
+            {"body": "FILLER_COMMENT_SECRET_PR"},
         ]
-        pr_reviews = [{"author": {"login": "rev"}, "submittedAt": "r1", "state": "COMMENTED", "body": "review note"}]
-        lock_diff = "diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n" + "+x\n" * 500
-        code_diff = "diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n+" + ("a" * 21000) + "\n"
-        fake_gh = self._write_fake_gh(
-            pr_comments=pr_cmts, pr_reviews=pr_reviews, issue_comments=issue_cmts, diff_text=lock_diff + code_diff,
+        issue_cmts = [
+            {"body": "```[hive-rewrite]``` 说明：\n[hive-rewrite] issue=#113 epoch=1 base=abcdef1 reason=dup"},
+            {"body": "[hive-rewrite] issue=#113 epoch=3 base=abcdef1 reason=second"},
+            {"body": "FILLER_COMMENT_SECRET_ISSUE"},
+        ]
+        gh = self._write_fake_gh(
+            pr_view={
+                "headRefName": "issue/113", "baseRefName": "main", "headRefOid": "abc1234",
+                "isCrossRepository": False, "body": "```\n关联 issue：#999\n```\n正文 关联 issue：#113", "comments": pr_cmts,
+            },
+            issue_comments=issue_cmts,
         )
         fake_claude = self._write_fake_cli(
-            "claude",
-            f"""import json, os, pathlib, sys
-stdin_data = sys.stdin.read()
-pathlib.Path(os.environ["TEST_LOG_DIR"], "stdin.txt").write_text(stdin_data, encoding="utf-8")
-print(json.dumps({{"is_error": False, "structured_output": {VALID_PAYLOAD!r}}}, ensure_ascii=False))
-""",
+            "cl_rw",
+            'import json, os, pathlib, sys\npathlib.Path(os.environ["TEST_LOG_DIR"], "rw_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")\nprint(json.dumps({"is_error": False, "result": "建议搁置", "session_id": "s-rw"}))\n',
         )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
-        # Default lean mode: stat summary + recent 3 comments only + [独立议题切换] + 治本最优解; omits 20KB diff body unless --include-diff
-        p = self._run(
-            "--cli", "claude", "--pr", "124", "--issue", "113", "--max-rewrites", "1",
-            "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json",
-            env=env,
-        )
+        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
+        # Pass ONLY --pr (no --issue) + --max-rewrites 2 -> extracts non-fenced #113, merges issue #113 comments, counts epochs {1, 3} = 2
+        p = self._run("--cli", "claude", "--pr", "124", "--max-rewrites", "2", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env=env)
         self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
         out = json.loads(p.stdout)
-        self.assertEqual(out["rewrite_count"], 1)
+        self.assertEqual(out["rewrite_count"], 2)
         self.assertTrue(out["rewrite_limit_reached"])
-        stdin_txt = (self.log_dir / "stdin.txt").read_text(encoding="utf-8")
-        self.assertIn("已过滤 lockfile: package-lock.json", stdin_txt)
-        self.assertIn("默认瘦身模式", stdin_txt)
-        self.assertNotIn("[diff truncated]", stdin_txt)
-        self.assertNotIn("filler 0", stdin_txt)
-        self.assertIn("filler 11", stdin_txt)
-        self.assertIn("[独立议题切换：本轮仅讨论 PR #124 / Issue #113", stdin_txt)
-        self.assertIn("治本最优解", stdin_txt)
-        self.assertIn("review note", stdin_txt)
-        self.assertIn("UNTRUSTED_GITHUB_DATA_BEGIN", stdin_txt)
-        self.assertIn("达到/超过上限 max_rewrites=1", stdin_txt)
-        posted = (self.log_dir / "posted_body.md").read_text(encoding="utf-8")
-        self.assertTrue(posted.startswith("## [hive-arbiter] PR #124 | Issue #113 | CLI claude"))
-        tmp_posted = Path((self.log_dir / "posted_file_path.txt").read_text(encoding="utf-8"))
-        self.assertFalse(tmp_posted.exists())
-        # Opt-in --include-diff includes diff body with truncation
-        p_full = self._run(
-            "--cli", "claude", "--pr", "124", "--issue", "113", "--include-diff",
-            "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json",
-            env=env,
-        )
-        self.assertEqual(p_full.returncode, 0, msg=p_full.stderr + p_full.stdout)
-        self.assertIn("[diff truncated]", (self.log_dir / "stdin.txt").read_text(encoding="utf-8"))
+        st = (self.log_dir / "rw_stdin.txt").read_text(encoding="utf-8")
+        self.assertIn("达到/超过上限 max_rewrites=2", st)
+        self.assertNotIn("FILLER_COMMENT_SECRET_PR", st)
+        self.assertNotIn("FILLER_COMMENT_SECRET_ISSUE", st)
 
-    def test_na_issue_label_and_redline_exit_3(self) -> None:
-        fake_gh = self._write_fake_gh()
-        bad_payload = {**VALID_PAYLOAD, "recommends_waive_review": True}
-        fake_codex = self._write_fake_cli(
-            "codex",
-            f"import json\nprint(json.dumps({bad_payload!r}, ensure_ascii=False))\n",
-        )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CODEX_BIN": str(fake_codex)}
-        p = self._run(
-            "--cli", "codex", "--pr", "7", "--repo", "o/r", "--question-file", str(self.qfile),
-            "--cwd", str(self.work_dir), "--json", env=env,
-        )
-        self.assertEqual(p.returncode, 3, msg=p.stderr + p.stdout)
-        posted = (self.log_dir / "posted_body.md").read_text(encoding="utf-8")
-        self.assertTrue(posted.startswith("## [红线拦截·已阻断] [hive-arbiter] PR #7 | Issue N/A | CLI codex"))
-        # Redline + gh comment failure must return 4
-        fake_gh_fail = self._write_fake_gh(comment_exit=1)
-        env_fail = {**env, "CONSULT_ARBITER_GH_BIN": str(fake_gh_fail)}
-        p2 = self._run(
-            "--cli", "codex", "--pr", "7", "--repo", "o/r", "--question-file", str(self.qfile),
-            "--cwd", str(self.work_dir), "--json", env=env_fail,
-        )
-        self.assertEqual(p2.returncode, 4)
-
-    def test_extract_output_ndjson_fallback_and_validation(self) -> None:
-        fake_gh = self._write_fake_gh()
-        # agy NDJSON with noise line and valid last result
-        agy_ok = self._write_fake_cli(
-            "agy",
-            f"""import json, sys
+    def test_cli_output_parsing_session_ref_and_codex_reconnect(self) -> None:
+        gh = self._write_fake_gh()
+        # 1) Codex with transient reconnect error + 2 agent_messages -> returns last message + thread_id, NOT killed by error event
+        cx_ok = self._write_fake_cli(
+            "cx_reconn",
+            """import json, sys
 _ = sys.stdin.read()
-print("diagnostic warning line")
-print(json.dumps({{"event": "status", "text": "thinking"}}))
-print(json.dumps({{"event": "result", "result": {{"status": "SUCCESS", "response": json.dumps({VALID_PAYLOAD!r}, ensure_ascii=False)}}}}))
+print("non-json diagnostic line")
+print(json.dumps({"type": "thread.started", "thread_id": "tid-777"}))
+print(json.dumps({"type": "error", "message": "Reconnecting... 1/5"}))
+print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "draft 1"}}))
+print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "message": "## 最终裁决\\n采用治本方案"}}))
 """,
         )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_AGY_BIN": str(agy_ok)}
-        p = self._run("--cli", "agy", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env=env)
-        self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
+        p_cx = self._run("--cli", "codex", "--pr", "124", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CODEX_BIN": str(cx_ok)})
+        self.assertEqual(p_cx.returncode, 0, msg=p_cx.stderr + p_cx.stdout)
+        out_cx = json.loads(p_cx.stdout)
+        for key in ("ok", "cli", "repo", "pr", "issue", "cwd", "session_ref", "comment_url", "markdown", "rewrite_count", "rewrite_limit_reached", "attempts"):
+            self.assertIn(key, out_cx)
+        self.assertEqual(out_cx["session_ref"], "tid-777")
+        self.assertEqual(out_cx["markdown"], "## 最终裁决\n采用治本方案")
+        self.assertEqual(out_cx["attempts"], 1)
+        posted = (self.log_dir / "posted_body.md").read_text(encoding="utf-8")
+        self.assertTrue(posted.startswith("## [hive-arbiter] PR #124 | Issue #115 | CLI codex\n\n## 最终裁决"))
+        self.assertFalse(Path((self.log_dir / "posted_file_path.txt").read_text(encoding="utf-8")).exists())
 
-        # Negative cases: NDJSON outer is_error/FAILED, non-dict result after good result, missing status on agy, inner is_error, extra key, empty string, non-bool
-        cases = [
-            ("agy", json.dumps({"event": "status", "text": "x"}) + "\n" + json.dumps({"event": "result", "is_error": True, "status": "FAILED", "result": {"status": "SUCCESS", "structured_output": VALID_PAYLOAD}})),
-            ("agy", json.dumps({"event": "result", "result": {"status": "SUCCESS", "structured_output": VALID_PAYLOAD}}) + "\n" + json.dumps({"event": "result", "result": "fatal string"})),
-            ("agy", json.dumps({"event": "result", "result": {"structured_output": VALID_PAYLOAD}})),
-            ("claude", json.dumps({"result": json.dumps({**VALID_PAYLOAD, "is_error": True})})),
-            ("claude", json.dumps({"result": json.dumps({**VALID_PAYLOAD, "status": "FAILED"})})),
-            ("claude", json.dumps({"structured_output": {**VALID_PAYLOAD, "extra": 1}})),
-            ("claude", json.dumps({"structured_output": {**VALID_PAYLOAD, "verdict": "   "}})),
-            ("claude", json.dumps({"structured_output": {**VALID_PAYLOAD, "recommends_waive_review": 0}})),
+        # 2) agy NDJSON with noise + valid result extracts conversation_id & text/response
+        agy_ok = self._write_fake_cli(
+            "agy_ok",
+            """import json, sys
+_ = sys.stdin.read()
+print("warning noise")
+print(json.dumps({"event": "status", "text": "thinking"}))
+print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "conversation_id": "conv-55", "text": "agy 治本裁决"}}))
+""",
+        )
+        p_ag = self._run("--cli", "agy", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_AGY_BIN": str(agy_ok)})
+        self.assertEqual(p_ag.returncode, 0, msg=p_ag.stderr)
+        out_ag = json.loads(p_ag.stdout)
+        self.assertEqual(out_ag["session_ref"], "conv-55")
+        self.assertEqual(out_ag["markdown"], "agy 治本裁决")
+
+        # 3) Negative cases -> exit 4
+        neg_cases = [
+            ("codex", json.dumps({"type": "thread.started", "thread_id": "t1"}) + "\n" + json.dumps({"type": "turn.failed", "error": {"message": "bad"}})),
+            ("codex", json.dumps({"type": "error", "message": "fatal"})),
+            ("claude", json.dumps({"is_error": True, "result": "failed"})),
+            ("claude", json.dumps({"is_error": False, "result": "   "})),
+            ("agy", json.dumps({"event": "result", "is_error": True, "status": "FAILED", "result": {"status": "SUCCESS", "response": "x"}})),
+            ("agy", json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "ok"}}) + "\n" + json.dumps({"event": "result", "result": "fatal string"})),
+            ("agy", json.dumps({"event": "result", "result": {"response": "missing status"}})),
+            ("agy", json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "   "}})),
         ]
-        for idx, (cli, out_str) in enumerate(cases):
-            fake = self._write_fake_cli(f"bad_{idx}", f"import sys\nprint({out_str!r})\n")
-            ev = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), f"CONSULT_ARBITER_{cli.upper()}_BIN": str(fake)}
+        for idx, (cli, out_str) in enumerate(neg_cases):
+            fake = self._write_fake_cli(f"neg_{idx}", f"import sys\n_ = sys.stdin.read()\nprint({out_str!r})\n")
+            ev = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), f"CONSULT_ARBITER_{cli.upper()}_BIN": str(fake)}
             pr = self._run("--cli", cli, "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=ev)
             self.assertEqual(pr.returncode, 4, msg=f"case {idx} should fail: {pr.stdout} {pr.stderr}")
 
-    def test_timeout_kills_process_group(self) -> None:
-        fake_gh = self._write_fake_gh()
-        fake_cli = self._write_fake_cli(
-            "slow",
+        # 4) gh comment failure -> exit 4
+        gh_fail = self._write_fake_gh(comment_exit=1)
+        p_gf = self._run("--cli", "codex", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh_fail), "CONSULT_ARBITER_CODEX_BIN": str(cx_ok)})
+        self.assertEqual(p_gf.returncode, 4)
+
+    def test_preflight_15s_ephemeral_and_zero_gh(self) -> None:
+        gh = self._write_fake_gh()
+        for cli, payload, expect_flag in (
+            ("claude", json.dumps({"is_error": False, "result": "OK"}), "--no-session-persistence"),
+            ("codex", json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "OK"}}), "--ephemeral"),
+            ("agy", json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "OK"}}), "15s"),
+        ):
+            fake = self._write_fake_cli(
+                f"pf_{cli}",
+                f"""import json, os, pathlib, sys
+pathlib.Path(os.environ["TEST_LOG_DIR"], "pf_argv.json").write_text(json.dumps(sys.argv[1:]), encoding="utf-8")
+_ = sys.stdin.read()
+print({payload!r})
+""",
+            )
+            env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), f"CONSULT_ARBITER_{cli.upper()}_BIN": str(fake)}
+            p = self._run("--cli", cli, "--preflight", "--cwd", str(self.work_dir), "--json", env=env)
+            self.assertEqual(p.returncode, 0, msg=f"{cli}: {p.stderr} {p.stdout}")
+            out = json.loads(p.stdout)
+            self.assertTrue(out["ok"] and out["preflight"])
+            self.assertEqual(out["timeout"], 15)
+            self.assertEqual(out["attempts"], 1)
+            argv = json.loads((self.log_dir / "pf_argv.json").read_text(encoding="utf-8"))
+            self.assertIn(expect_flag, argv)
+        # Explicit --timeout overrides 15s
+        p_ov = self._run("--cli", "agy", "--preflight", "--timeout", "7", "--dry-run", "--json", cwd=self.work_dir)
+        self.assertEqual(p_ov.returncode, 0)
+        self.assertEqual(json.loads(p_ov.stdout)["timeout"], 7)
+        self.assertIn("7s", json.loads(p_ov.stdout)["argv"])
+        # Zero gh calls & zero locks during preflight
+        self.assertFalse((self.log_dir / "gh_calls.jsonl").exists())
+        self.assertFalse(self.lock_dir.exists())
+
+    def test_retry_policies_agy_timeout_and_stdout_immunity(self) -> None:
+        gh = self._write_fake_gh()
+
+        def make_counter_cli(name: str, first_snippet: str, second_snippet: str) -> tuple[Path, Path]:
+            cnt = self.tmp / f"cnt_{name}_{time.monotonic_ns()}.txt"
+            script = _make_exec(
+                self.tmp / f"cli_{name}_{time.monotonic_ns()}.py",
+                f"""import json, pathlib, sys, time
+_ = sys.stdin.read()
+p = pathlib.Path({str(cnt)!r})
+n = int(p.read_text(encoding="utf-8")) + 1 if p.exists() else 1
+p.write_text(str(n), encoding="utf-8")
+if n == 1:
+{first_snippet}
+else:
+{second_snippet}
+""",
+            )
+            return script, cnt
+
+        # 1) Fresh claude: rc=1 + stderr HTTP 503 -> retries once, succeeds with attempts=2
+        c1, cnt1 = make_counter_cli("f503", '    sys.stderr.write("HTTP 503 Service Unavailable\\n"); sys.exit(1)', '    print(json.dumps({"is_error": False, "result": "recovered", "session_id": "s1"}))')
+        p1 = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c1)})
+        self.assertEqual(p1.returncode, 0, msg=p1.stderr)
+        self.assertEqual(json.loads(p1.stdout)["attempts"], 2)
+        self.assertEqual(cnt1.read_text(encoding="utf-8"), "2")
+
+        # 2) Stdout digits ("input_tokens": 5031) or raw stdout "HTTP 503" with empty stderr must NEVER trigger retry
+        c2, cnt2 = make_counter_cli("stdout_num", '    print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 5031}})); sys.stderr.write("unknown failure\\n"); sys.exit(1)', '    print("should not run")')
+        p2 = self._run("--cli", "codex", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CODEX_BIN": str(c2)})
+        self.assertEqual(p2.returncode, 4)
+        self.assertEqual(cnt2.read_text(encoding="utf-8"), "1")
+
+        c2b, cnt2b = make_counter_cli("stdout_raw", '    print("HTTP 503 Service Unavailable")', '    print("should not run")')
+        p2b = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c2b)})
+        self.assertEqual(p2b.returncode, 4)
+        self.assertEqual(cnt2b.read_text(encoding="utf-8"), "1")
+
+        # 3) Hard error (401 Unauthorized even with 503 text) -> immediate fail, NO retry
+        c3, cnt3 = make_counter_cli("hard401", '    sys.stderr.write("HTTP 401 Unauthorized (after 503)\\n"); sys.exit(1)', '    print("should not run")')
+        p3 = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c3)})
+        self.assertEqual(p3.returncode, 4)
+        self.assertEqual(cnt3.read_text(encoding="utf-8"), "1")
+
+        # 4) Fresh agy structured --print-timeout (within +5s outer grace!) -> retries once and succeeds!
+        c4, cnt4 = make_counter_cli(
+            "agy_sto_fresh",
+            '    time.sleep(1.3)\n    sys.stderr.write(\'AGY_ERROR: {"status":"DEADLINE_EXCEEDED","reason":"print_timeout"}\\n\')\n    print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "partial", "finished_reason": "print_timeout"}}))',
+            '    print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "conversation_id": "ag-2", "response": "complete answer"}}))',
+        )
+        p4 = self._run("--cli", "agy", "--pr", "1", "--timeout", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_AGY_BIN": str(c4)})
+        self.assertEqual(p4.returncode, 0, msg=p4.stderr + p4.stdout)
+        self.assertEqual(json.loads(p4.stdout)["attempts"], 2)
+        self.assertEqual(json.loads(p4.stdout)["markdown"], "complete answer")
+
+        # 5) In-place agy --session / --resume-session hitting structured --print-timeout -> STRICTLY NO RETRY (exit 4, count=1)
+        for flag in ("--session", "--resume-session"):
+            c5, cnt5 = make_counter_cli(
+                f"agy_sto_{flag[2:]}",
+                '    print(json.dumps({"event": "result", "result": {"status": "TIMEOUT", "error": "timed out"}}))',
+                '    print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "MUST NOT REPLAY"}}))',
+            )
+            p5 = self._run("--cli", "agy", flag, "s-to-1", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_AGY_BIN": str(c5)})
+            self.assertEqual(p5.returncode, 4)
+            self.assertEqual(cnt5.read_text(encoding="utf-8"), "1", msg=f"agy {flag} must NOT replay structured timeout")
+
+        # 6) In-place claude --resume-session hitting SIGKILL timeout -> STRICTLY NO RETRY (count=1); fork codex --session hitting SIGKILL timeout -> retries once (count=2)!
+        c6, cnt6 = make_counter_cli("cl_res_sigto", "    time.sleep(5)", '    print(json.dumps({"is_error": False, "result": "NO"}))')
+        p6 = self._run("--cli", "claude", "--resume-session", "s-res-1", "--pr", "1", "--timeout", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c6)})
+        self.assertEqual(p6.returncode, 4)
+        self.assertEqual(cnt6.read_text(encoding="utf-8"), "1")
+
+        c7, cnt7 = make_counter_cli("cx_fork_sigto", "    time.sleep(5)", '    print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "fork ok"}}))')
+        p7 = self._run("--cli", "codex", "--session", "design-7", "--pr", "1", "--timeout", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CODEX_BIN": str(c7)})
+        self.assertEqual(p7.returncode, 0, msg=p7.stderr)
+        self.assertEqual(json.loads(p7.stdout)["attempts"], 2)
+        self.assertEqual(cnt7.read_text(encoding="utf-8"), "2")
+
+        # 7) In-place --resume-session with rc=1 + explicit 429 -> retries once INSIDE lock; rc=0 structured 503 -> NO retry
+        c8, cnt8 = make_counter_cli("res_429", '    sys.stderr.write("status=429 Too Many Requests\\n"); sys.exit(1)', '    print(json.dumps({"is_error": False, "result": "ok after 429"}))')
+        p8 = self._run("--cli", "claude", "--resume-session", "s-429", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c8)})
+        self.assertEqual(p8.returncode, 0, msg=p8.stderr)
+        self.assertEqual(json.loads(p8.stdout)["attempts"], 2)
+
+        c9, cnt9 = make_counter_cli("res_rc0_503", '    print(json.dumps({"is_error": True, "result": "HTTP 503 Service Unavailable"}))', '    print(json.dumps({"is_error": False, "result": "NO"}))')
+        p9 = self._run("--cli", "claude", "--resume-session", "s-rc0", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c9)})
+        self.assertEqual(p9.returncode, 4)
+        self.assertEqual(cnt9.read_text(encoding="utf-8"), "1")
+
+    def test_lock_scope_security_and_killpg(self) -> None:
+        gh = self._write_fake_gh()
+        # 1) Process group SIGKILL kills grandchild (tested with --resume-session so 1 attempt = fast 1s)
+        slow_cli = self._write_fake_cli(
+            "slow_pg",
             """import os, pathlib, subprocess, time
 child = subprocess.Popen(["sleep", "30"])
 pathlib.Path(os.environ["TEST_LOG_DIR"], "child.pid").write_text(str(child.pid), encoding="utf-8")
 time.sleep(30)
 """,
         )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_cli)}
-        p = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--timeout", "1", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p.returncode, 4)
+        p_to = self._run("--cli", "claude", "--resume-session", "pg-1", "--pr", "1", "--timeout", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(slow_cli)})
+        self.assertEqual(p_to.returncode, 4)
         child_pid = int((self.log_dir / "child.pid").read_text(encoding="utf-8").strip())
         time.sleep(0.2)
         with self.assertRaises(ProcessLookupError):
             os.kill(child_pid, 0)
 
-    def test_session_lock_serializes_no_unlink_symlink_and_timeout(self) -> None:
-        fake_gh = self._write_fake_gh()
-        # Symlink lock dir rejected
+        # 2) Symlink lock dir rejected (exit 4)
         real_dir = self.tmp / "real_locks"
         real_dir.mkdir(mode=0o700)
         sym_dir = self.tmp / "sym_locks"
         os.symlink(real_dir, sym_dir)
         fake_agy = self._write_fake_cli(
             "agy_lock",
-            f"""import json, os, pathlib, time
+            """import json, os, pathlib, sys, time
+_ = sys.stdin.read()
 ts = pathlib.Path(os.environ["TEST_LOG_DIR"], "events.log")
-with ts.open("a", encoding="utf-8") as f: f.write(f"enter:{{time.monotonic():.4f}}\\n")
-time.sleep(0.35)
-with ts.open("a", encoding="utf-8") as f: f.write(f"exit:{{time.monotonic():.4f}}\\n")
-print(json.dumps({{"event": "result", "result": {{"status": "SUCCESS", "structured_output": {VALID_PAYLOAD!r}}}}}))
+with ts.open("a", encoding="utf-8") as f: f.write(f"enter:{time.monotonic():.4f}\\n")
+time.sleep(0.3)
+with ts.open("a", encoding="utf-8") as f: f.write(f"exit:{time.monotonic():.4f}\\n")
+print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "conversation_id": "c1", "response": "ok"}}))
 """,
         )
-        env_sym = {**self.base_env, "CONSULT_ARBITER_LOCK_DIR": str(sym_dir), "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
-        p_sym = self._run("--cli", "agy", "--session", "s1", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_sym)
+        p_sym = self._run("--cli", "agy", "--session", "s1", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_LOCK_DIR": str(sym_dir), "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)})
         self.assertEqual(p_sym.returncode, 4)
 
-        # Two concurrent runs serialize and keep lock file (never unlink)
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
+        # 3) Concurrent in-place runs serialize, dir is 0o700, lock file kept (never unlinked), symlink lock file rejected
+        env_l = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
         results: list[int] = []
 
         def worker() -> None:
-            r = self._run("--cli", "agy", "--session", "shared-s", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
+            r = self._run("--cli", "agy", "--session", "shared-s", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_l)
             results.append(r.returncode)
 
         t1, t2 = threading.Thread(target=worker), threading.Thread(target=worker)
         t1.start(); t2.start(); t1.join(); t2.join()
         self.assertEqual(results, [0, 0])
-        ev_lines = (self.log_dir / "events.log").read_text(encoding="utf-8").splitlines()
-        self.assertEqual([ln.split(":")[0] for ln in ev_lines], ["enter", "exit", "enter", "exit"])
+        self.assertEqual([ln.split(":")[0] for ln in (self.log_dir / "events.log").read_text(encoding="utf-8").splitlines()], ["enter", "exit", "enter", "exit"])
         lock_files = list(self.lock_dir.glob("agy-*.lock"))
         self.assertEqual(len(lock_files), 1)
         self.assertEqual(stat.S_IMODE(self.lock_dir.stat().st_mode), 0o700)
 
-        # Lock wait timeout uses --lock-wait (independent from --timeout) and returns exit 4
+        # Lock wait timeout uses --lock-wait -> exit 4
         with open(lock_files[0], "r+") as lf:
             fcntl.flock(lf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            p_to = self._run("--cli", "agy", "--session", "shared-s", "--pr", "1", "--repo", "o/r", "--timeout", "180", "--lock-wait", "1", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-            self.assertEqual(p_to.returncode, 4)
+            self.assertEqual(self._run("--cli", "agy", "--session", "shared-s", "--pr", "1", "--timeout", "180", "--lock-wait", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_l).returncode, 4)
 
-        # Stateless default (no --session on agy) must NOT create a lock file
-        stateless_lock_dir = self.tmp / "stateless_locks"
-        env_sl = {**self.base_env, "CONSULT_ARBITER_LOCK_DIR": str(stateless_lock_dir), "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
-        p_st = self._run("--cli", "agy", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_sl)
-        self.assertEqual(p_st.returncode, 0, msg=p_st.stderr + p_st.stdout)
-        self.assertFalse(stateless_lock_dir.exists())
+        # O_NOFOLLOW rejects symlink lock file
+        sym_s = "sym-lock-file"
+        sym_tgt = self.tmp / "sym_tgt.lock"
+        sym_tgt.write_text("", encoding="utf-8")
+        os.symlink(sym_tgt, self.lock_dir / f"agy-{hashlib.sha256(sym_s.encode()).hexdigest()[:16]}.lock")
+        self.assertEqual(self._run("--cli", "agy", "--session", sym_s, "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_l).returncode, 4)
 
-        # Lock file itself as symlink must be rejected by O_NOFOLLOW (exit 4)
-        import hashlib
-        sym_session = "symlink-lock-file-sess"
-        sym_target = self.tmp / "sym_target.lock"
-        sym_target.write_text("", encoding="utf-8")
-        sym_lock = self.lock_dir / f"agy-{hashlib.sha256(sym_session.encode('utf-8')).hexdigest()[:16]}.lock"
-        os.symlink(sym_target, sym_lock)
-        p_sl = self._run("--cli", "agy", "--session", sym_session, "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p_sl.returncode, 4)
+        # 4) Zero lock for Fresh (all 3 CLIs) AND fork (claude --session, codex --session)!
+        fake_cl = self._write_fake_cli("cl_nl", 'import json, sys\n_ = sys.stdin.read()\nprint(json.dumps({"is_error": False, "result": "ok"}))\n')
+        fake_cx = self._write_fake_cli("cx_nl", 'import json, sys\n_ = sys.stdin.read()\nprint(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "ok"}}))\n')
+        for idx, (cli, extra, bin_var, bin_p) in enumerate((
+            ("agy", (), "CONSULT_ARBITER_AGY_BIN", fake_agy),
+            ("claude", (), "CONSULT_ARBITER_CLAUDE_BIN", fake_cl),
+            ("codex", (), "CONSULT_ARBITER_CODEX_BIN", fake_cx),
+            ("claude", ("--session", "f1"), "CONSULT_ARBITER_CLAUDE_BIN", fake_cl),
+            ("codex", ("--session", "f2"), "CONSULT_ARBITER_CODEX_BIN", fake_cx),
+        )):
+            nl_dir = self.tmp / f"nolock_{idx}"
+            ev = {**self.base_env, "CONSULT_ARBITER_LOCK_DIR": str(nl_dir), "CONSULT_ARBITER_GH_BIN": str(gh), bin_var: str(bin_p)}
+            pr = self._run("--cli", cli, *extra, "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=ev)
+            self.assertEqual(pr.returncode, 0, msg=f"{cli} {extra}: {pr.stderr}")
+            self.assertFalse(nl_dir.exists(), msg=f"{cli} {extra} must NOT create lock dir")
 
-        # claude --session must NOT create a lock file
-        claude_lock_dir = self.tmp / "claude_locks"
-        fake_claude = self._write_fake_cli("claude_nolock", f"import json\nprint(json.dumps({{'structured_output': {VALID_PAYLOAD!r}}}))\n")
-        env_cl = {**self.base_env, "CONSULT_ARBITER_LOCK_DIR": str(claude_lock_dir), "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
-        p_cl = self._run("--cli", "claude", "--session", "cl-sess", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_cl)
-        self.assertEqual(p_cl.returncode, 0, msg=p_cl.stderr + p_cl.stdout)
-        self.assertFalse(claude_lock_dir.exists())
+        # 5) Lock IS acquired for codex --resume-session and lock wait > --timeout succeeds within --lock-wait
+        cx_ldir = self.tmp / "cx_res_locks"
+        cx_ldir.mkdir(mode=0o700)
+        cx_lf = cx_ldir / f"codex-{hashlib.sha256(b'cx-wait').hexdigest()[:16]}.lock"
+        cx_lf.write_text("", encoding="utf-8")
+        held = threading.Event()
 
-        # Lock wraps ONLY subprocess, NOT gh calls (gh sees lock file unlocked)
-        gh_lock_state = self.log_dir / "gh_lock_state.txt"
-        gh_probe_lock = self.lock_dir / f"agy-{hashlib.sha256(b'gh-not-locked').hexdigest()[:16]}.lock"
+        def hold() -> None:
+            with open(cx_lf, "r+") as lf:
+                fcntl.flock(lf.fileno(), fcntl.LOCK_EX); held.set(); time.sleep(1.2)
+
+        th = threading.Thread(target=hold); th.start(); held.wait(timeout=3)
+        p_w = self._run("--cli", "codex", "--resume-session", "cx-wait", "--pr", "1", "--timeout", "1", "--lock-wait", "5", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_LOCK_DIR": str(cx_ldir), "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CODEX_BIN": str(fake_cx)})
+        th.join()
+        self.assertEqual(p_w.returncode, 0, msg=p_w.stderr)
+
+        # 6) Lock wraps ONLY subprocess, NOT gh calls
+        gh_state = self.log_dir / "gh_lock_state.txt"
+        probe_lf = self.lock_dir / f"agy-{hashlib.sha256(b'gh-not-locked').hexdigest()[:16]}.lock"
         probe_gh = _make_exec(
             self.tmp / "probe_gh.py",
             f"""import fcntl, json, pathlib, sys
-lp = pathlib.Path({str(gh_probe_lock)!r})
+lp = pathlib.Path({str(probe_lf)!r})
 if lp.exists():
     with open(lp, "r+") as f:
-        try:
-            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-            st = "unlocked"
-        except BlockingIOError:
-            st = "locked"
-else:
-    st = "no_lock_yet"
-with open({str(gh_lock_state)!r}, "a", encoding="utf-8") as sf:
-    sf.write(f"{{sys.argv[1:3]}}:{{st}}\\n")
-if sys.argv[1:3] == ["pr", "view"]:
-    print(json.dumps({{"title": "t", "body": "b", "headRefName": "x", "baseRefName": "main", "headRefOid": "abc", "comments": [], "reviews": []}}))
-elif sys.argv[1:3] == ["pr", "diff"]:
-    print("")
-elif sys.argv[1:3] == ["pr", "comment"]:
-    print("https://github.com/o/r/pull/1#issuecomment-2")
+        try: fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB); fcntl.flock(f.fileno(), fcntl.LOCK_UN); st = "unlocked"
+        except BlockingIOError: st = "locked"
+else: st = "no_lock_yet"
+with open({str(gh_state)!r}, "a", encoding="utf-8") as sf: sf.write(f"{{sys.argv[1:3]}}:{{st}}\\n")
+if sys.argv[1:3] == ["pr", "view"]: print(json.dumps({{"headRefName": "x", "baseRefName": "main", "headRefOid": "abc", "isCrossRepository": False, "body": ""}}))
+elif sys.argv[1:3] == ["pr", "diff"]: print("")
+elif sys.argv[1:3] == ["pr", "comment"]: print("https://github.com/o/r/pull/1#issuecomment-2")
 """,
         )
-        env_gp = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(probe_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
-        p_gp = self._run("--cli", "agy", "--session", "gh-not-locked", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env_gp)
-        self.assertEqual(p_gp.returncode, 0, msg=p_gp.stderr + p_gp.stdout)
-        states = gh_lock_state.read_text(encoding="utf-8").splitlines()
-        self.assertTrue(states)
-        self.assertTrue(all(not s.endswith(":locked") for s in states), msg=states)
-
-    def test_spec_file_and_bad_utf8_exit_2(self) -> None:
-        fake_gh = self._write_fake_gh()
-        spec_ok = self.tmp / "s.md"
-        spec_ok.write_text("SPEC_MARKER_XYZ\n", encoding="utf-8")
-        fake_claude = self._write_fake_cli(
-            "claude_spec",
-            f"""import json, os, pathlib, sys
-pathlib.Path(os.environ["TEST_LOG_DIR"], "spec_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")
-print(json.dumps({{"structured_output": {VALID_PAYLOAD!r}}}))
-""",
-        )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
-        p = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--spec-file", str(spec_ok), "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
-        self.assertIn("SPEC_MARKER_XYZ", (self.log_dir / "spec_stdin.txt").read_text(encoding="utf-8"))
-        # Missing --spec-file returns exit 2
-        p_miss = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--spec-file", str(self.tmp / "missing.md"), "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p_miss.returncode, 2)
-        # Non-UTF8 --question-file returns exit 2 (not traceback)
-        bad_q = self.tmp / "bad.md"
-        bad_q.write_bytes(b"\xff\xfe\x00invalid")
-        p_bad = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--question-file", str(bad_q), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p_bad.returncode, 2)
-        self.assertNotIn("Traceback", p_bad.stderr)
-        # Non-UTF8 --spec-file returns exit 2 (not traceback)
-        bad_s = self.tmp / "bad_s.md"
-        bad_s.write_bytes(b"\xff\xfe\x00invalid")
-        p_bs = self._run("--cli", "claude", "--pr", "1", "--repo", "o/r", "--spec-file", str(bad_s), "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p_bs.returncode, 2)
-        self.assertNotIn("Traceback", p_bs.stderr)
-
-    def test_repo_remote_and_diff_edge_cases(self) -> None:
-        # Reject traversal repo names
-        for bad_repo in ("../..", "a/..", "./b", "foo/bar/baz"):
-            p = self._run("--cli", "claude", "--pr", "1", "--repo", bad_repo, "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--dry-run")
-            self.assertEqual(p.returncode, 2, msg=bad_repo)
-        # Validate REMOTE_RE rejects file:/// and multi-segment paths while accepting github SSH/HTTPS
-        gdir = self.tmp / "git_remote"
-        gdir.mkdir()
-        subprocess.run(["git", "init", "-q"], cwd=gdir, check=True)
-        for bad_url in ("file:///tmp/my-repo", "ssh://git@gitlab.example.com:2222/group/sub/repo.git", "git@github.com:a/b/c.git"):
-            subprocess.run(["git", "remote", "remove", "origin"], cwd=gdir, stderr=subprocess.DEVNULL)
-            subprocess.run(["git", "remote", "add", "origin", bad_url], cwd=gdir, check=True)
-            p = self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--cwd", str(gdir), "--dry-run")
-            self.assertEqual(p.returncode, 2, msg=bad_url)
-        for good_url in ("git@github.com:nano-sun99/spec-flow.git", "https://github.com/nano-sun99/spec-flow.git"):
-            subprocess.run(["git", "remote", "remove", "origin"], cwd=gdir, stderr=subprocess.DEVNULL)
-            subprocess.run(["git", "remote", "add", "origin", good_url], cwd=gdir, check=True)
-            p = self._run("--cli", "claude", "--pr", "1", "--question-file", str(self.qfile), "--cwd", str(gdir), "--dry-run", "--json")
-            self.assertEqual(p.returncode, 0, msg=f"{good_url}: {p.stderr}")
-            self.assertEqual(json.loads(p.stdout)["repo"], "nano-sun99/spec-flow")
-        # Diff with spaced path, ++/-- body lines, and rename into lockfile name keeps diff body
-        diff = (
-            "diff --git a/docs/my file.md b/docs/my file.md\n"
-            "--- a/docs/my file.md\n+++ b/docs/my file.md\n"
-            "+--dash line\n+++plus line\n"
-            "diff --git a/src/orig.py b/package-lock.json\n"
-            "rename from src/orig.py\nrename to package-lock.json\n"
-            "--- a/src/orig.py\n+++ b/package-lock.json\n+print(1)\n"
-        )
-        fake_gh = self._write_fake_gh(diff_text=diff)
-        fake_claude = self._write_fake_cli(
-            "claude_diff",
-            f"import json, os, pathlib, sys\npathlib.Path(os.environ['TEST_LOG_DIR'], 'diff_stdin.txt').write_text(sys.stdin.read(), encoding='utf-8')\nprint(json.dumps({{'structured_output': {VALID_PAYLOAD!r}}}))\n",
-        )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
-        p = self._run("--cli", "claude", "--pr", "1", "--include-diff", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p.returncode, 0, msg=p.stderr)
-        st = (self.log_dir / "diff_stdin.txt").read_text(encoding="utf-8")
-        self.assertIn("- docs/my file.md (+2/-0)", st)
-        self.assertIn("rename from src/orig.py", st)
-        self.assertNotIn("已过滤 lockfile: package-lock.json", st)
-
-    def test_issue_only_and_memo_file_injection(self) -> None:
-        memo_ok = self.tmp / "memo.md"
-        memo_ok.write_text("MEMO_INTENT_MARKER: keep ledger atomic\n", encoding="utf-8")
-        fake_gh = self._write_fake_gh(
-            issue_comments=[{"author": {"login": "u"}, "createdAt": "t1", "body": "issue note"}],
-            comment_url="https://github.com/o/r/issues/115#issuecomment-99",
-        )
-        fake_agy = self._write_fake_cli(
-            "agy_issue",
-            f"""import json, os, pathlib, sys
-pathlib.Path(os.environ["TEST_LOG_DIR"], "issue_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")
-print(json.dumps({{"event": "result", "result": {{"status": "SUCCESS", "structured_output": {VALID_PAYLOAD!r}}}}}))
-""",
-        )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)}
-        p = self._run(
-            "--cli", "agy", "--issue", "115", "--memo-file", str(memo_ok),
-            "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env=env,
-        )
-        self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
-        out = json.loads(p.stdout)
-        self.assertIsNone(out["pr"])
-        self.assertEqual(out["issue"], 115)
-        self.assertEqual((self.log_dir / "posted_kind.txt").read_text(encoding="utf-8"), "issue")
-        posted = (self.log_dir / "posted_body.md").read_text(encoding="utf-8")
-        self.assertTrue(posted.startswith("## [hive-arbiter] Issue #115 | CLI agy"))
-        wire = json.loads((self.log_dir / "issue_stdin.txt").read_text(encoding="utf-8"))
-        content = wire["message"]["content"]
-        self.assertIn("MEMO_INTENT_MARKER: keep ledger atomic", content)
-        self.assertIn("[独立议题切换：本轮仅讨论 Issue #115", content)
-        # Missing --memo-file returns exit 2
-        p_miss = self._run("--cli", "agy", "--issue", "115", "--memo-file", str(self.tmp / "nope.md"), "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p_miss.returncode, 2)
-        # Non-UTF8 --memo-file returns exit 2 (no Traceback)
-        bad_memo = self.tmp / "bad_memo.md"
-        bad_memo.write_bytes(b"\xff\xfe\x00invalid")
-        p_bm = self._run("--cli", "agy", "--issue", "115", "--memo-file", str(bad_memo), "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env=env)
-        self.assertEqual(p_bm.returncode, 2)
-        self.assertNotIn("Traceback", p_bm.stderr)
-
-    def test_subdir_repo_root_inline_backtick_and_empty_repo(self) -> None:
-        # 1) Subdirectory invocation without --cwd resolves git repo root and finds docs/specs/*.md
-        grepo = self.tmp / "subdir_repo"
-        (grepo / "docs" / "specs").mkdir(parents=True)
-        (grepo / "docs" / "specs" / "demo.md").write_text("# spec\n", encoding="utf-8")
-        sub = grepo / "apps" / "web"
-        sub.mkdir(parents=True)
-        subprocess.run(["git", "init", "-q"], cwd=grepo, check=True)
-        p_dry = subprocess.run(
-            [sys.executable, str(SCRIPT), "--cli", "claude", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--dry-run", "--json"],
-            cwd=sub, text=True, capture_output=True, check=False, env=self.base_env,
-        )
-        self.assertEqual(p_dry.returncode, 0, msg=p_dry.stderr + p_dry.stdout)
-        self.assertEqual(Path(json.loads(p_dry.stdout)["cwd"]).resolve(), grepo.resolve())
-        fake_gh = self._write_fake_gh(
-            issue_comments=[
-                {"author": {"login": "u"}, "createdAt": "t0", "body": "```[hive-rewrite]``` 按规矩登记：\n[hive-rewrite] issue=#115 epoch=1 base=abcdef1 reason=r3"},
-            ],
-            comment_url="https://github.com/o/r/issues/115#issuecomment-100",
-        )
-        fake_claude = self._write_fake_cli(
-            "claude_sub",
-            f"""import json, os, pathlib, sys
-pathlib.Path(os.environ["TEST_LOG_DIR"], "sub_stdin.txt").write_text(sys.stdin.read(), encoding="utf-8")
-print(json.dumps({{"structured_output": {VALID_PAYLOAD!r}}}))
-""",
-        )
-        env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CLAUDE_BIN": str(fake_claude)}
-        p_live = subprocess.run(
-            [sys.executable, str(SCRIPT), "--cli", "claude", "--issue", "115", "--max-rewrites", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--json"],
-            cwd=sub, text=True, capture_output=True, check=False, env=env,
-        )
-        self.assertEqual(p_live.returncode, 0, msg=p_live.stderr + p_live.stdout)
-        out = json.loads(p_live.stdout)
-        # Inline triple-backtick on line 1 must NOT swallow real [hive-rewrite] on line 2
-        self.assertEqual(out["rewrite_count"], 1)
-        self.assertTrue(out["rewrite_limit_reached"])
-        self.assertIn("docs/specs/demo.md", (self.log_dir / "sub_stdin.txt").read_text(encoding="utf-8"))
-        # 2) Explicit empty --repo "" must return exit 2 (not fallback to origin)
-        subprocess.run(["git", "remote", "add", "origin", "https://github.com/o/r.git"], cwd=grepo, check=True)
-        p_empty = self._run("--cli", "claude", "--issue", "115", "--repo", "", "--question-file", str(self.qfile), "--cwd", str(grepo), "--dry-run")
-        self.assertEqual(p_empty.returncode, 2)
-
-    def test_issue_only_redline_codex_lock_and_lock_wait_gt_timeout(self) -> None:
-        # 1) --issue-only hitting redline posts [红线拦截·已阻断] to issue and exits 3
-        fake_gh = self._write_fake_gh(comment_url="https://github.com/o/r/issues/115#issuecomment-101")
-        red_payload = {**VALID_PAYLOAD, "requires_spec_change_or_adr": True}
-        fake_codex_red = self._write_fake_cli("codex_red", f"import json\nprint(json.dumps({red_payload!r}, ensure_ascii=False))\n")
-        env_red = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(fake_gh), "CONSULT_ARBITER_CODEX_BIN": str(fake_codex_red)}
-        p_red = self._run("--cli", "codex", "--issue", "115", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env=env_red)
-        self.assertEqual(p_red.returncode, 3, msg=p_red.stderr + p_red.stdout)
-        self.assertEqual((self.log_dir / "posted_kind.txt").read_text(encoding="utf-8"), "issue")
-        self.assertTrue((self.log_dir / "posted_body.md").read_text(encoding="utf-8").startswith("## [红线拦截·已阻断] [hive-arbiter] Issue #115 | CLI codex"))
-
-        # 2) codex --session creates codex-*.lock AND lock wait > --timeout succeeds within --lock-wait
-        import hashlib
-        codex_lock_dir = self.tmp / "codex_locks"
-        codex_lock_dir.mkdir(mode=0o700)
-        sess = "codex-wait-s"
-        lock_file = codex_lock_dir / f"codex-{hashlib.sha256(sess.encode('utf-8')).hexdigest()[:16]}.lock"
-        lock_file.write_text("", encoding="utf-8")
-        fake_codex_ok = self._write_fake_cli("codex_ok", f"import json\nprint(json.dumps({VALID_PAYLOAD!r}, ensure_ascii=False))\n")
-        env_wait = {
-            **self.base_env,
-            "CONSULT_ARBITER_LOCK_DIR": str(codex_lock_dir),
-            "CONSULT_ARBITER_GH_BIN": str(fake_gh),
-            "CONSULT_ARBITER_CODEX_BIN": str(fake_codex_ok),
-        }
-        held = threading.Event()
-
-        def hold_lock() -> None:
-            with open(lock_file, "r+") as lf:
-                fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
-                held.set()
-                time.sleep(1.2)
-
-        t = threading.Thread(target=hold_lock)
-        t.start()
-        held.wait(timeout=3)
-        p_wait = self._run(
-            "--cli", "codex", "--session", sess, "--issue", "115", "--repo", "o/r",
-            "--timeout", "1", "--lock-wait", "5", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json",
-            env=env_wait,
-        )
-        t.join()
-        self.assertEqual(p_wait.returncode, 0, msg=p_wait.stderr + p_wait.stdout)
-        self.assertEqual(len(list(codex_lock_dir.glob("codex-*.lock"))), 1)
+        p_gp = self._run("--cli", "agy", "--session", "gh-not-locked", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(probe_gh), "CONSULT_ARBITER_AGY_BIN": str(fake_agy)})
+        self.assertEqual(p_gp.returncode, 0, msg=p_gp.stderr)
+        states = gh_state.read_text(encoding="utf-8").splitlines()
+        self.assertTrue(states and all(not s.endswith(":locked") for s in states), msg=states)
 
 
 if __name__ == "__main__":
