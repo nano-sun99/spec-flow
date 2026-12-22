@@ -72,7 +72,7 @@
 开启交付期 Hive Mind 时，**Git + GitHub 为唯一真相源**（零本地黑板、零后台守护进程）。1 条《交付宪章》评论承载唯一托管授权；轻量 `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` / `[hive-parked]` 与行首 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA>` 评论抗 `/compact` 留痕并跨 PR 累计重画次数。
 
 两份零依赖、无状态辅助脚本协同收口：
-- [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py)（`≤ 440` 行）：默认起**全新无状态只读裁决实例**，递 **JIT 坐标指针卡** + 本地 `git diff --stat` + 客观问题单（无常态搬家车 diff 预装，自动定位目标 worktree `--cwd` 与强绑定 PR/Issue 探测；`15s` `--preflight` 探活；瞬时错/超时幂等重试 1 次；趁热追问支持短命原生 `--resume-session`；可选 `--session` 一次性只读分叉逃生口），封装 `agy` / `claude` / `codex` 强化只读/禁写边界（`/tmp` 锁仅包原地续接非分叉会话），纯 Markdown 原文经 `--body-file` 完整回评（退出码 `0`/`2`/`4`）。
+- [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py)（`≤ 440` 行）：默认起**全新无状态只读裁决实例**，递 **JIT 坐标指针卡** + 本地 `git diff --stat` + 客观问题单（无常态搬家车 diff 预装，自动定位目标 worktree `--cwd` 与强绑定 PR/Issue 探测；`15s` `--preflight` 探活；瞬时错/超时幂等重试 1 次；趁热追问支持短命原生 `--resume-session`；可选 `--session` 一次性只读分叉逃生口，适用于 `claude`/`codex`，`agy` 为原地续接），封装 `agy` / `claude` / `codex` 强化只读/禁写边界（`/tmp` 锁仅包原地续接非分叉会话），纯 Markdown 原文经 `--body-file` 完整回评（退出码 `0`/`2`/`4`）。
 - [`scripts/wave-ready.py`](scripts/wave-ready.py)（`≤ 340` 行）：走 `cost=1` 压平式 GraphQL 查 GitHub 原生 `subIssues` + `blockedBy`（跨仓隔离、截断 fail-closed）与 `LC_ALL=C` worktree/PR 状态，输出 `READY_TO_SPAWN`、`RUNNING`、`PARKED`、`BLOCKED`、`DONE` 与 `queue_drained`；另附先阻塞后父子原子 `link` 挂载子命令。
 
 合入前执行轻量只读 5 项核对（含核对最新 `[hive-arbiter]` 评论无未走 D3/人工确认的冻结 spec 变更或免审建议）并调 `gh pr merge --match-head-commit`。
@@ -167,7 +167,7 @@ git clone https://github.com/nano-sun99/spec-flow.git ~/.claude/skills/spec-flow
 | `docs/archive/v1/` | 已废弃的 v1 文档与冻结的 `rationale.md`（历史档案） |
 | `docs/maintainer-notes.md` | 本机软链接线与仓库历史 |
 | `evals/` | 37 条行为级 Eval 场景、脱敏基线与 `evals/README.md` |
-| `scripts/` | `specflow_meta.py`、`check-docs.sh` / `check_docs.py`, `check-change.py`、`adopt.py`、`run-eval.py`、`consult-arbiter.py`、`wave-ready.py` 与离线单测 |
+| `scripts/` | `specflow_meta.py`、`check-docs.sh` / `check_docs.py`、`check-change.py`、`adopt.py`、`run-eval.py`、`consult-arbiter.py`、`wave-ready.py` 与离线单测 |
 
 README 是介绍，实际执行请从 `SKILL.md` 进入各唯一正文 owner。
 

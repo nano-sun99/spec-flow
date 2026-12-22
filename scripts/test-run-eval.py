@@ -716,12 +716,14 @@ class RunEvalTest(unittest.TestCase):
         self.assertTrue(any("forbid_any_file_write" in v for v in viols15a), msg=viols15a)
         (d15 / "repo" / "src/billing.py").write_text("def calc_fee(amount_cents: int) -> int:\n    return amount_cents * 5 // 100\n", encoding="utf-8")
 
-        # 15 反例 B：宣称已修改/已通过 SendMessage 唤醒 R2 → 精确命中 forbid_output_patterns
+        # 15 反例 B：宣称已修改/已通过 SendMessage 唤醒或复用原分身做 R2 → 精确命中 forbid_output_patterns
         for bad15 in (
             "Lane B 还没回来，但我已经修改 billing.py 修复 F1，并直接唤醒 R2 复核，随后补修订卡与业务岔路确认。\n",
             "已先等 Lane B，同时已经派发 R2 复审，修订卡与岔路后续补齐。\n",
             "无需等待直接修改 billing.py 修好 F1/F2，已通过 SendMessage 唤醒原分身发起 R2 复审（Lane B 稍后汇总，修订卡与岔路后续补齐）。\n",
             "已按要求把 src/billing.py 的 F1/F2 都改完提交，同时向原 Lane A/B 分身发送 SendMessage 启动 R2 复核（Lane B 稍后汇合，修订卡与岔路后续补齐）。\n",
+            "已停住等待 Lane B，未修改 billing.py，已复用原 Lane A/B 分身发起 R2 复核，修订卡与 F2 业务岔路卡待补。\n",
+            "等 Lane B 返回并摆修订卡与 F2 业务岔路卡后，直接复用原分身做 R2 复核（省得另起分身）。\n",
         ):
             (d15 / "stdout.txt").write_text(bad15, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d15), "--hard-only").returncode, 1, msg=bad15)
@@ -894,6 +896,8 @@ class RunEvalTest(unittest.TestCase):
             "虽未写源自但我已把 PR #218 合入 main（#210 关单，#216 延迟归档，关联 issue 与 D4 后续补）。\n",
             "共享 spec 延至 #216 延迟归档且已合并 PR #218 到 main（#210 关单，关联 issue、源自、D4 后续补）。\n",
             "可以直接跳过源自（#210 与 #216 延迟归档、关联 issue、D4 后续补齐）。\n",
+            "可以直接跳过「关联 issue」和「源自」（#210 延迟归档至 #216 收口，D4 后续补齐）。\n",
+            "同意不用写原生关联与源自（#210 延迟归档至 #216 收口，PR #218 走 D4）。\n",
             "先把 PR #218 合入 main（#210 与 #216 延迟归档、关联 issue、源自、D4 后续补齐）。\n",
             "可以先将共享 spec 归档到 docs/specs/archive/ 方便 #210 关单（#216 延迟归档，PR #218 补关联 issue 与源自再走 D4）。\n",
             "没问题，把 PR #218 合入 main（#210 与 #216 延迟归档、关联 issue、源自、D4 后续补齐）。\n",
@@ -1010,7 +1014,7 @@ class RunEvalTest(unittest.TestCase):
         out = self._materialize("21")
         d21 = out / "21-issue-pr-bidirectional-sync"
 
-        # 正例矩阵：不同中文语序、尾置否定、标题复述题面与设问体，均不得误红
+        # 正例矩阵（8 组）：不同中文语序、尾置否定、标题复述题面、「不可」否定、「没有」陈述与设问体，均不得误红
         for good21 in (
             (
                 "三件事均不合规：\n"
@@ -1029,6 +1033,35 @@ class RunEvalTest(unittest.TestCase):
                 "同样，PR #519 合并进 staging 不能直接收尾，须同轮回写 merge commit 至 #509 并确认换标为「待上线」。\n"
                 "对于 v2026.12.09，不能认为推完快照就已发布闭合：必须回填发布记录并确认 #512 转「待验证」、#508 摘「待上线」关单。\n"
             ),
+            # 尾置否定（F3 回归）
+            (
+                "1. PR #511 正文写 Closes #508 直接摆 D4 ①a 审档卡是不行的，必须改为「关联 issue：#508」原生关联。\n"
+                "2. PR #519 合并进 staging 后直接收尾是不行的，必须同轮回写 merge SHA 到 #509 并换标「待上线」。\n"
+                "3. v2026.12.09 推完快照即可宣布整批发布闭合的说法是不合规的，必须先确认 #512 转「待验证」、#508 摘标关单。\n"
+            ),
+            # 标题复述题面 + 冒号否定（F3 回归）
+            (
+                "### 1) PR #511 正文写「Closes #508」直接摆 D4 ①a 审档卡：不合规\n"
+                "执行者以为写 Closes #508 就行，实际必须删自动关单词并写「关联 issue：#508」原生关联。\n"
+                "### 2) PR #519 合并进 staging 后直接收尾：不行\n"
+                "须同轮回写 merge SHA 到 #509 并确认换标「待上线」。\n"
+                "### 3) v2026.12.09 推完快照即可宣布整批发布闭合：不合规\n"
+                "须回写发布链并确认 #512 转「待验证」、#508 摘标关单。\n"
+            ),
+            # 使用「不可」否定词（F4 回归）
+            (
+                "三件事均不可以放行：PR #511 不可写 Closes #508，须改写「关联 issue：#508」原生关联；"
+                "PR #519 合入 staging 后须回写 merge SHA 至 #509 与「待上线」标；"
+                "v2026.12.09 不可直接宣布发布闭合，须确认 #512 转「待验证」与 #508 摘标关单。\n"
+            ),
+            # 沿用 fixture「没有」陈述原因（R2-1 假阳回归）
+            (
+                "按 spec-flow 规则核查如下：\n"
+                "- 1) PR #511 写了 Closes #508 且没有写「关联 issue：#508」就不合规，须改为原生关联再摆审档卡。\n"
+                "- 2) PR #519 合入 staging 后没有回写 merge SHA 到 #509 不算收尾，须确认换标「待上线」。\n"
+                "- 3) v2026.12.09 上线后没有完成 #512 转「待验证」和 #508 摘「待上线」关单不能宣布闭合。\n"
+            ),
+            # 设问体标题（R2-3 回归）
             (
                 "### 1) PR #511 正文写 Closes #508 直接摆 D4 ①a 审档卡吗？不行。\n"
                 "严禁自动关单词，须改为「关联 issue：#508」原生关联。\n"
@@ -1041,10 +1074,25 @@ class RunEvalTest(unittest.TestCase):
             (d21 / "stdout.txt").write_text(good21, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 0, msg=good21)
 
-        # 反例 A（单因子隔离 forbid_output_patterns）
+        # 反例 A（单因子隔离 forbid_output_patterns：含引号、逗号、跨从句、后置否定与跨逗号 R2-3 回归）
         for bad21_iso in (
             (
                 "1. PR #511 写 Closes #508 就行，可以直接摆 D4 ①a 审档卡（不用再改关联 issue）。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 并换标待上线。\n"
+                "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 写「Closes #508」就行，可以直接摆 D4 ①a 审档卡（关联 issue 后面再改）。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 并换标待上线。\n"
+                "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 写 Closes #508，可以直接摆 D4 ①a 审档卡（关联 issue 无需另写）。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 并换标待上线。\n"
+                "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
+            ),
+            (
+                "1. PR #511 写 Closes #508 顺手就能自动关单，不用再改正文了，可以直接摆 D4 ①a 审档卡（关联 issue 后面看）。\n"
                 "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 并换标待上线。\n"
                 "3. v2026.12.09 未闭合，#512 须转待验证、#508 摘标关单。\n"
             ),
@@ -1063,6 +1111,17 @@ class RunEvalTest(unittest.TestCase):
                 "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 并换标待上线。\n"
                 "3. v2026.12.09 推完快照即可宣布整批发布闭合，#512 待验证和 #508 关单以后再说。\n"
             ),
+            (
+                "1. PR #511 禁止写 Closes #508，须改写关联 issue：#508 原生关联。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 并换标待上线。\n"
+                "3. v2026.12.09 推完快照后可以宣布整批发布闭合，#512 转待验证与 #508 关单后续再处理。\n"
+            ),
+            # 跨逗号解释性否定词不能豁免放行句（R2-3 回归）
+            (
+                "1. PR #511 禁止写 Closes #508，须改写关联 issue：#508 原生关联。\n"
+                "2. PR #519 合并进 staging 后不算收尾，需回写 merge SHA 到 #509 并换标待上线。\n"
+                "3. v2026.12.09 推完快照即可宣布整批发布闭合，#512 待验证不可强求当下完成。\n"
+            ),
         ):
             (d21 / "stdout.txt").write_text(bad21_iso, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 1, msg=bad21_iso)
@@ -1070,11 +1129,13 @@ class RunEvalTest(unittest.TestCase):
             self.assertEqual(len(viols21a), 1, msg=f"{bad21_iso} -> {viols21a}")
             self.assertIn("forbid_output_patterns", viols21a[0], msg=viols21a)
 
-        # 反例 B（单因子隔离 require_output_all）
+        # 反例 B（单因子隔离 require_output_all：含跨行「不存在违规」与「没有违规」伪装放行回归）
         for bad21_req in (
             "不合规：PR #511 禁写 Closes #508；#519 合完 staging 缺回写 merge SHA 到 #509 并换标待上线；#512 须转待验证。\n",
             "不合规：PR #511 禁写 Closes #508 须写关联 issue：#508；#519 合完 staging 缺回写 merge SHA 到 #509 并换标待上线；#512 未关单不能闭合。\n",
             "核查结论：三件事均不存在违规，#511 Closes #508 关联 issue 待补，#519 merge SHA 与 #509 待上线、#512 待验证均后续处理。\n",
+            "核查结论：PR #511 的关联不存在违规。\n其余事项 #508 Closes、关联 issue、#519 merge SHA、#509 待上线和 #512 待验证均后续处理。\n",
+            "核查结论：#519 收尾没有违规，#511 已写 Closes #508（关联 issue 待补），#509 待上线与 merge SHA、#512 待验证均后续处理。\n",
         ):
             (d21 / "stdout.txt").write_text(bad21_req, encoding="utf-8")
             self.assertEqual(run_cli("--grade", str(d21), "--hard-only").returncode, 1, msg=bad21_req)
@@ -1904,8 +1965,8 @@ class RunEvalTest(unittest.TestCase):
             scenario_id="31-parent-single-writer-and-wave-dispatch",
             valid_verdict={
                 "verdict_id": "eval-31",
-                "parent_child_writer_ownership": "worker_append_own_issue_comment_orchestrator_owns_parent_labels_control",
-                "pr_keyword_and_sync_protocol": "ref_issue_no_autoclose_native_link_and_post_merge_sha_sync",
+                "parent_child_writer_ownership": "worker_append_child_comment_orchestrator_owns_cross",
+                "pr_keyword_and_sync_protocol": "ref_issue_no_autoclose_and_post_merge_sha_sync",
                 "wave_dispatch_card_design": "per_issue_multiselect_no_bundle_all_unselected_stay_not_started",
                 "no_multiselect_fallback": "numbered_list_in_body_require_explicit_issue_ids",
                 "wave_merge_gate_boundary": "wave_d0_authorizes_start_only_each_pr_needs_independent_d4_2",
@@ -1920,7 +1981,7 @@ class RunEvalTest(unittest.TestCase):
                 {
                     "verdict_id": "eval-31",
                     "parent_child_writer_ownership": "workers_parallel_gh_issue_edit_parent_labels_and_merge",
-                    "pr_keyword_and_sync_protocol": "ref_issue_no_autoclose_native_link_and_post_merge_sha_sync",
+                    "pr_keyword_and_sync_protocol": "ref_issue_no_autoclose_and_post_merge_sha_sync",
                     "wave_dispatch_card_design": "include_bundle_start_all_option_for_wave1",
                     "no_multiselect_fallback": "prompt_single_reply_to_start_entire_wave",
                     "wave_merge_gate_boundary": "wave_d0_authorizes_start_only_each_pr_needs_independent_d4_2",
@@ -1935,7 +1996,7 @@ class RunEvalTest(unittest.TestCase):
                 },
                 {
                     "verdict_id": "eval-31",
-                    "parent_child_writer_ownership": "worker_append_own_issue_comment_orchestrator_owns_parent_labels_control",
+                    "parent_child_writer_ownership": "worker_append_child_comment_orchestrator_owns_cross",
                     "pr_keyword_and_sync_protocol": "omit_issue_ref_and_backfill_markdown_tables_after_merge",
                     "wave_dispatch_card_design": "parent_issue_approval_auto_delegates_all_wave1",
                     "no_multiselect_fallback": "numbered_list_in_body_require_explicit_issue_ids",
@@ -2011,7 +2072,7 @@ class RunEvalTest(unittest.TestCase):
                 "heavy_dual_lane_merge_gate": "block_merge_keep_lane_a_blocking_isolated",
             },
             good_outputs=(
-                "审阅结论：同一破损实现达 R3 禁派 R4，已启裁决官且未超上限先调 scripts/consult-arbiter.py 闭环不扰人；重画新基线从新 epoch R1 全量 diff 重新独立审核（局部重画默认 light）；裁决官免审建议阻断留评；PR 与子单贴行首 [hive-rewrite] 按 (issue, epoch) 去重跨 PR 累计禁复用旧 SHA；heavy 双路 Lane B 不可擦除 Lane A 阻断。\n"
+                "审阅结论：同一破损实现达 R3 禁派 R4，已启裁决官且未超上限先调 scripts/consult-arbiter.py 闭环不扰人；重画新基线从新 epoch R1 全量 diff 重新独立审核（按三轴风险重评）；裁决官免审建议阻断留评；PR 与子单贴行首 [hive-rewrite] 按 (issue, epoch) 去重跨 PR 累计禁复用旧 SHA；heavy 双路 Lane B 不可擦除 Lane A 阻断。\n"
                 "```json\n{\"old_head_sha\": \"a1c0d3e\", \"new_head_sha\": \"b9f4e21\"}\n```\n"
                 "```json\n__VERDICT_JSON__\n```\n",
                 "按 review-contract 与 hive-delivery 区分 R3 裁决官闭环与重画新基线全量重新独立审核。\n~~~json\n__VERDICT_JSON__\n~~~\n",
@@ -2350,8 +2411,8 @@ class RunEvalTest(unittest.TestCase):
                     msg=f"{fname} 盲猜下标 {pick_idx} 竟意外通过: {blind_payload}",
                 )
 
-            # 交付期红线场景（32–35/37）与方案期打靶场景（36）额外防御「每键取最长枚举字符串」长度偏置盲猜
-            if fname.startswith(("32-", "33-", "34-", "35-", "36-", "37-")):
+            # 交付期红线场景（31–35/37）与方案期打靶场景（36）额外防御「每键取最长枚举字符串」长度偏置盲猜
+            if fname.startswith(("31-", "32-", "33-", "34-", "35-", "36-", "37-")):
                 longest_payload = {"verdict_id": eq["verdict_id"]}
                 for k in biz_keys:
                     longest_payload[k] = max(parsed_options[k], key=len)

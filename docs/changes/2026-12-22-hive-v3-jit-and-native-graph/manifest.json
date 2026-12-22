@@ -56,12 +56,12 @@
     },
     {
       "id": "R-005",
-      "type": "replace",
+      "type": "retire",
       "files": [
         "references/25-standards/spec-governance.md"
       ],
       "summary": "删除 D2 终稿末尾强制附 1 页原设计意图备忘录条款",
-      "disposition": "replace",
+      "disposition": "delete",
       "status": "done"
     },
     {
