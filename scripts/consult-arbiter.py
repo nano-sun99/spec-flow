@@ -18,9 +18,9 @@ REWRITE_RE = re.compile(r"^\[hive-rewrite\]\s+issue=#(\d+)\s+epoch=(\d+)\s+base=
 LINKED_ISSUE_RE = re.compile(r"关联\s*issue[：:]\s*#(\d+)", re.IGNORECASE)
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 REMOTE_RE = re.compile(r"^(?:(?:https?|ssh|git)://[^/\s]+/|git@[^:\s]+:)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?$")
-HARD_ERR_RE = re.compile(r"\b(?:401|403|unauthorized|forbidden|authentication|not logged in|login required|invalid api key|unknown option|unknown flag|unrecognized (?:arguments?|option)|unexpected argument)\b", re.IGNORECASE)
+HARD_ERR_RE = re.compile(r"\b(?:401|403|unauthorized|forbidden|authentication|not logged in|login required|invalid api key|unknown option|unknown flag|unrecognized (?:arguments?|option)|unexpected argument|flags? provided but not defined)\b|usage of agy:", re.IGNORECASE)
 TRANSIENT_RE = re.compile(r"\bHTTP[/ ]*(?:429|503)\b|\b(?:status|code)[\"' :=\s]*(?:429|503)\b|service unavailable|rate[ -]?limit|too many requests|econnreset|connection reset", re.IGNORECASE)
-TIMEOUT_RE = re.compile(r"print[_ -]?timeout|deadline[_ -]?exceeded|\b(?:timeout|timed[ _-]?out|deadline)\b", re.IGNORECASE)
+TIMEOUT_RE = re.compile(r"print[_ ]timeout|deadline[_ -]?exceeded|(?<![-\w])(?:timeout|timed[ _-]?out|deadline)\b", re.IGNORECASE)
 AGY_DENY_SETTINGS = '{"permissions":{"deny":["write_file(*)","edit_file(*)","create_file(*)","command(*)","run_command(*)","mcp_*","invoke_subagent(*)","run_workflow(*)","swarm(*)","define_subagent(*)"]}}'
 PREFLIGHT_PROMPT = "Preflight health check: reply with OK only. Do not call any tools or read any files."
 
@@ -45,8 +45,16 @@ def _run_proc(cmd: list[str], cwd: Path, stdin_data: str | None, timeout: int, e
         except subprocess.TimeoutExpired:
             for s in (proc.stdin, proc.stdout, proc.stderr):
                 if s: s.close()
+            try: proc.wait(timeout=1)
+            except subprocess.TimeoutExpired: pass
             out, err = "", ""
         return -1, out, err, True
+    except BaseException:
+        try: os.killpg(proc.pid, signal.SIGKILL)
+        except OSError: pass
+        try: proc.wait(timeout=2)
+        except subprocess.TimeoutExpired: pass
+        raise
 
 def _run_git(args: list[str], cwd: Path, timeout: int = 10) -> tuple[int, str, str, bool]:
     return _run_proc([_env_bin("CONSULT_ARBITER_GIT_BIN", "git"), *args], cwd, None, timeout, {**os.environ, "LC_ALL": "C"})
@@ -113,8 +121,8 @@ def _detect_pr(issue: int, repo: str, cwd: Path) -> int | None:
     heads = [issue_br] + ([cur_br] if cur_br and cur_br != issue_br and cur_br not in TRUNK_BRANCHES and not ISSUE_BRANCH_RE.fullmatch(cur_br) else [])
     matched: dict[int, dict[str, Any]] = {}
     for h in heads:
-        for it in _gh_json(["pr", "list", "--repo", repo, "--state", "open", "--head", h, "--json", "number,headRefName,body"], cwd, "gh pr list", list):
-            if isinstance(it, dict) and isinstance(it.get("number"), int) and (it.get("headRefName") == issue_br or issue in _linked_issues(str(it.get("body") or ""))):
+        for it in _gh_json(["pr", "list", "--repo", repo, "--state", "open", "--head", h, "--json", "number,headRefName,body,isCrossRepository"], cwd, "gh pr list", list):
+            if isinstance(it, dict) and isinstance(it.get("number"), int) and it.get("isCrossRepository") is False and (it.get("headRefName") == issue_br or issue in _linked_issues(str(it.get("body") or ""))):
                 matched[it["number"]] = it
     return next(iter(matched)) if len(matched) == 1 else None
 
@@ -146,15 +154,19 @@ def _filter_fallback_diff(raw_diff: str) -> str:
         is_lock = os.path.basename(fname) in LOCKFILES and not any(ln.startswith("rename from ") for ln in lines[:6])
         stats.append(f"- {fname} (+{adds}/-{dels})"); (dropped if is_lock else kept).append(fname if is_lock else sec)
     head = "(无本地 worktree / Fork PR 兜底摘要，已过滤 lockfile，截断上限 12,000 字符)\n### 文件变更摘要\n" + ("\n".join(stats) if stats else "- (空 diff)") + (f"\n(已过滤 lockfile: {', '.join(dropped)})" if dropped else "")
-    full, mark = head + ("\n\n" + "".join(kept) if kept else ""), "\n... [diff truncated]"
+    full = re.sub(r"<<<UNTRUSTED_GITHUB_DATA_(?!ESCAPED_)", "<<<UNTRUSTED_GITHUB_DATA_ESCAPED_", head + ("\n\n" + "".join(kept) if kept else ""))
+    mark = "\n... [diff truncated]"
     return full[: DIFF_LIMIT - len(mark)] + mark if len(full) > DIFF_LIMIT else full
 
 def _local_git_info(wt: Path, pr_base_ref: str, need_stat: bool = True) -> tuple[str, str, bool, str]:
     b, h, s = _run_git(["branch", "--show-current"], wt), _run_git(["rev-parse", "HEAD"], wt), _run_git(["status", "--short"], wt)
     branch, head, st_lines = (b[1].strip() if not b[3] and b[0] == 0 else ""), (h[1].strip() if not h[3] and h[0] == 0 else ""), (s[1].splitlines() if not s[3] and s[0] == 0 else [])
     if not need_stat: return branch, head, bool(st_lines), ""
-    cands = [f"origin/{pr_base_ref}", pr_base_ref] if pr_base_ref else ["@{upstream}", "origin/main", "main", "origin/master", "master"]
+    cands = [f"origin/{pr_base_ref}", pr_base_ref] if pr_base_ref else ["origin/HEAD", "origin/main", "main", "origin/master", "master"]
     base_ref = next((c for c in cands if (r := _run_git(["rev-parse", "--verify", "--quiet", c], wt)) and not r[3] and r[0] == 0), "")
+    if not base_ref and not pr_base_ref:
+        u = _run_git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], wt)
+        if not u[3] and u[0] == 0 and (up := u[1].strip()) and (not branch or not up.endswith(f"/{branch}")): base_ref = up
     stat_txt = ""
     if base_ref:
         d = _run_git(["diff", "--stat", f"{base_ref}...HEAD"], wt)
@@ -183,7 +195,8 @@ def _acquire_lock(cli: str, session: str, wait_timeout: int) -> int:
         try: lock_root.mkdir(mode=0o700)
         except FileExistsError: pass
         except OSError as exc: raise ConsultError(EXIT_EXTERNAL, f"创建锁目录失败：{lock_root}（{exc}）") from exc
-    st = os.lstat(lock_root)
+    try: st = os.lstat(lock_root)
+    except OSError as exc: raise ConsultError(EXIT_EXTERNAL, f"检查锁目录失败：{lock_root}（{exc}）") from exc
     if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or (st.st_mode & 0o077) != 0:
         raise ConsultError(EXIT_EXTERNAL, f"锁目录属性不安全（须非软链、归属当前 uid 且 0700）：{lock_root}")
     lock_file = lock_root / f"{cli}-{hashlib.sha256(session.encode('utf-8')).hexdigest()[:16]}.lock"
@@ -196,12 +209,17 @@ def _acquire_lock(cli: str, session: str, wait_timeout: int) -> int:
         except BlockingIOError:
             if time.monotonic() >= deadline: os.close(fd); raise ConsultError(EXIT_EXTERNAL, f"等待会话锁超时（{wait_timeout}s）：{lock_file}")
             time.sleep(0.05)
+        except OSError as exc: os.close(fd); raise ConsultError(EXIT_EXTERNAL, f"加锁失败：{lock_file}（{exc}）") from exc
 
 def _err_fields(obj: Any, include_body: bool = False) -> list[str]:
     if not isinstance(obj, dict): return [obj.strip()] if include_body and isinstance(obj, str) and obj.strip() else []
     vals: list[str] = []
     for k in ("status", "error", "message", "reason", "finished_reason", "code") + (("response", "text", "result") if include_body else ()):
-        if isinstance(v := obj.get(k), str) and v.strip(): vals.append(v.strip())
+        v = obj.get(k)
+        if k in ("status", "code"):
+            if isinstance(v, int) and not isinstance(v, bool): vals.append(f"{k}={v}")
+            elif isinstance(v, str) and v.strip() and not (k == "status" and v.strip() == "SUCCESS"): vals.append(f"{k}={v.strip()}")
+        elif isinstance(v, str) and v.strip(): vals.append(v.strip())
         elif isinstance(v, dict): vals.extend(_err_fields(v, False))
     if isinstance(obj.get("errors"), list): vals.extend(str(x).strip() for x in obj["errors"] if str(x).strip())
     return vals
@@ -252,7 +270,7 @@ def _parse_output(stdout: str, cli: str, rc: int, is_fork: bool) -> tuple[bool, 
     obad = last_ev.get("is_error") is True or ("status" in last_ev and last_ev["status"] != "SUCCESS")
     ibad = not isinstance(res, dict) or res.get("is_error") is True or res.get("status") != "SUCCESS" or fr_to
     if obad or ibad or rc != 0:
-        errs.extend(_err_fields(last_ev) + _err_fields(res, obad or ibad))
+        errs.extend(_err_fields(last_ev) + _err_fields(res, not isinstance(res, dict)))
         em = "\n".join(errs)
         return False, "", None, obad or ibad or bool(errs), fr_to or bool(TIMEOUT_RE.search(em)), em, f"agy 返回失败：{em or f'exit {rc}'}"
     assert isinstance(res, dict)
@@ -271,10 +289,10 @@ def _invoke(cmd: list[str], cwd: Path, wire: str, cli: str, timeout: int, lock_w
             else:
                 ok, text, sref, is_se, sto, serr, fmsg = _parse_output(out, cli, rc, is_fork)
                 if ok: return text, sref, attempt
-                is_to = cli == "agy" and (sto or bool(TIMEOUT_RE.search(err)))
+                is_to = cli == "agy" and (sto or ((rc != 0 or is_se) and bool(TIMEOUT_RE.search(err))))
                 corpus = "\n".join(x for x in (err, serr) if x)
                 if rc != 0 and err.strip() and err.strip() not in fmsg: fmsg = f"{fmsg} | stderr: {err.strip()}"
-            if attempt == 1 and not HARD_ERR_RE.search(corpus):
+            if attempt == 1 and rc != 2 and not HARD_ERR_RE.search(corpus):
                 if (not in_place) if is_to else ((rc != 0 if in_place else (rc != 0 or is_se)) and bool(TRANSIENT_RE.search(corpus))):
                     if backoff > 0: time.sleep(backoff)
                     continue
@@ -287,11 +305,11 @@ def _build_payload(repo: str, pr: int | None, issue: int | None, eff_cwd: Path, 
     sdir = eff_cwd / "docs" / "specs"
     srefs = [str(p.relative_to(eff_cwd)) for p in sorted(sdir.glob("*.md"))[:20]] if sdir.is_dir() else []
     target = " / ".join(x for x in (f"PR #{pr}" if pr is not None else "", f"Issue #{issue}" if issue is not None else "") if x)
-    pr_oid = str(pr_view.get("headRefOid", "")) if pr_view else ""
+    pr_oid = str(pr_view.get("headRefOid") or "") if pr_view else ""
     drift = bool(local_head and pr_oid and not (local_head.lower().startswith(pr_oid.lower()) or pr_oid.lower().startswith(local_head.lower())))
     coord = [f"repo: {repo}", f"pr: {'#' + str(pr) if pr is not None else 'N/A'}", f"issue: {'#' + str(issue) if issue is not None else 'N/A'}", f"effective_cwd: {eff_cwd}", f"target_wt: {target_wt if target_wt is not None else '(none)'}", f"branch: {branch or '(unknown)'}", f"local_head: {local_head or '(unknown)'}", f"local_dirty: {local_dirty}"]
     if pr_view is not None:
-        coord += [f"pr_head_oid: {pr_oid or '(unknown)'}", f"pr_base_ref: {pr_view.get('baseRefName', '')}", f"is_cross_repository: {bool(pr_view.get('isCrossRepository'))}"]
+        coord += [f"pr_head_oid: {pr_oid or '(unknown)'}", f"pr_base_ref: {pr_view.get('baseRefName') or ''}", f"is_cross_repository: {bool(pr_view.get('isCrossRepository'))}"]
         if drift: coord.append("drift_warning: local_head != pr_head_oid（本地提交与远端 PR HEAD 存在漂移）")
     coord += [f"rewrite_count: {rw_cnt}", f"rewrite_limit_reached: {rw_lim}"] + ([f"警示：已累计重画 {rw_cnt} 次，达到/超过上限 max_rewrites={max_rw}，若仍需重画请明确说明应搁置停报人类。"] if rw_lim else [])
     coord.append("# docs/specs 路径\n" + ("\n".join(f"- {s}" for s in srefs) if srefs else "- (无)"))
@@ -317,7 +335,7 @@ def _execute(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     raw_bo = os.environ.get("CONSULT_ARBITER_RETRY_BACKOFF", "").strip()
     try: backoff = float(raw_bo) if raw_bo else DEFAULT_BACKOFF
     except ValueError as exc: raise ConsultError(EXIT_ARG, f"CONSULT_ARBITER_RETRY_BACKOFF 非法：{raw_bo}") from exc
-    if backoff < 0: raise ConsultError(EXIT_ARG, f"CONSULT_ARBITER_RETRY_BACKOFF 不能为负：{raw_bo}")
+    if not (0 <= backoff < float("inf")): raise ConsultError(EXIT_ARG, f"CONSULT_ARBITER_RETRY_BACKOFF 须为非负有限数：{raw_bo}")
     caller_cwd = Path.cwd().resolve()
     if args.cwd is not None:
         if not args.cwd.strip() or not (base_cwd := Path(args.cwd).resolve()).is_dir(): raise ConsultError(EXIT_ARG, f"--cwd 不存在或非目录：{args.cwd}")
@@ -361,6 +379,7 @@ def _execute(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         if args.cwd is not None or session:
             eff_cwd = base_cwd if args.cwd is not None else (main_root or base_cwd)
             if session and target_wt is not None and target_wt != eff_cwd and args.cli in ("claude", "agy"): add_dir = target_wt
+            if args.cwd is not None and not session and target_wt != eff_cwd: target_wt = None
         else: eff_cwd = target_wt or base_cwd
         if args.max_rewrites is not None:
             pr_cmts = [c for c in (pr_view.get("comments") or []) if isinstance(c, dict)] if pr_view else []
@@ -368,7 +387,7 @@ def _execute(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
             rw_issue = issue if issue is not None else (linked[0] if linked else None)
             iss_cmts = [c for c in (_gh_json(["issue", "view", str(rw_issue), "--repo", repo, "--json", "comments"], base_cwd, "gh issue view", dict).get("comments") or []) if isinstance(c, dict)] if rw_issue is not None else []
             rw_cnt, rw_lim = (cnt := _count_rewrites(pr_cmts + iss_cmts, rw_issue)), cnt >= args.max_rewrites
-        pr_base = str(pr_view.get("baseRefName", "")) if pr_view else ""
+        pr_base = str(pr_view.get("baseRefName") or "") if pr_view else ""
         if target_wt is not None: branch, local_head, local_dirty, change_blk = _local_git_info(target_wt, pr_base)
         else:
             branch, local_head, local_dirty, _ = _local_git_info(eff_cwd, pr_base, False)
@@ -380,12 +399,16 @@ def _execute(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     if args.dry_run: return EXIT_OK, {"ok": True, "dry_run": True, "cli": args.cli, "repo": repo, "pr": pr, "issue": issue, "cwd": str(eff_cwd), "argv": cmd, "stdin_format": "stream-json" if args.cli == "agy" else "text", "stdin_bytes": len(wire.encode("utf-8")), "spec_files": norm_specs, "rewrite_count": 0, "rewrite_limit_reached": False}
     md, sref, attempts = _invoke(cmd, eff_cwd, wire, args.cli, timeout, args.lock_wait, session, resume_session, backoff)
     header, gh_cmt = (f"## [hive-arbiter] PR #{pr} | Issue {'#' + str(issue) if issue is not None else 'N/A'} | CLI {args.cli}", ["pr", "comment", str(pr), "--repo", repo, "--body-file"]) if pr is not None else (f"## [hive-arbiter] Issue #{issue} | CLI {args.cli}", ["issue", "comment", str(issue), "--repo", repo, "--body-file"])
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix="consult-arbiter-body-", suffix=".md", delete=False) as tf:
-        tf.write(f"{header}\n\n{md}\n"); body_tmp = tf.name
-    try: comment_url = _run_gh([*gh_cmt, body_tmp], eff_cwd, "gh comment").strip()
+    body_tmp: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix="consult-arbiter-body-", suffix=".md", delete=False) as tf:
+            body_tmp = tf.name; tf.write(f"{header}\n\n{md}\n")
+        comment_url = _run_gh([*gh_cmt, body_tmp], eff_cwd, "gh comment").strip()
+    except OSError as exc: raise ConsultError(EXIT_EXTERNAL, f"写入回评临时文件失败：{exc}") from exc
     finally:
-        try: os.unlink(body_tmp)
-        except OSError: pass
+        if body_tmp is not None:
+            try: os.unlink(body_tmp)
+            except OSError: pass
     return EXIT_OK, {"ok": True, "cli": args.cli, "repo": repo, "pr": pr, "issue": issue, "cwd": str(eff_cwd), "session_ref": sref, "comment_url": comment_url, "markdown": md, "rewrite_count": rw_cnt, "rewrite_limit_reached": rw_lim, "attempts": attempts}
 
 def main(argv: list[str] | None = None) -> int:
