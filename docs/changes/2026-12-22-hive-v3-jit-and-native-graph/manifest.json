@@ -1,0 +1,421 @@
+{
+  "schema": 2,
+  "change": "2026-12-22-hive-v3-jit-and-native-graph",
+  "title": "Hive Mind v3 二次大减法：JIT 指针裁决、GitHub 原生任务图、单内自治与三轴风险分层审核",
+  "base": "d20a79d0ee42c7b8ea07138b6d18e6671094c52c",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md"
+      ],
+      "summary": "废除 memo_ref、1 页备忘录、wave-dag、mode: contract_mock、exit 3 机检与单写者旧表述；改按原生 subIssues/blockedBy 调 wave-ready.py 流式并发发车、单内自治、极轻主控禁入工地与短回执；升级 consult-arbiter.py 为默认 Fresh + JIT 坐标卡 + 自动 worktree --cwd + 15s --preflight + 幂等单次重试 + 短命原生 --resume-session + 纯 Markdown 原文回评，并改写合前只读 5 核 ②",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/parent-issue.md"
+      ],
+      "summary": "保留 §二 H2 锚点；块 ① 去备忘录，块 ② 删自然语言依赖表与 # wave-dag YAML 改为 GitHub 原生 subIssues + blockedBy（开工阻塞）与冻结 spec 切分表锚点（波次/路径/合入发布前置），块 ③ 废除运行期手改 PR 分拣表回归原生 PR 元数据；单写者收敛为单内自治/跨单隔离；同步子单与父单关单口径",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/25-standards/split-planning.md"
+      ],
+      "summary": "压缩 Execution Worker Brief 重复散文（<4,400 字），移除废弃 mode 枚举、{memo_ref}、exit 3 与禁写子单交接区冲突残留，锚定原生 blockedBy、单内自治跨单隔离、直调 JIT 裁决与极简短回执",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/25-standards/review-contract.md"
+      ],
+      "summary": "删除唤醒旧分身确立 1 审 1 全新干净分身；落定三轴风险选档唯一正文（区隔逐闸默认推荐 vs 宪章默认选档，代码轻审单路兼查验收/契约与找 bug）；锁 R2/R3 严格增量与 R2 早熔断交裁决官；剥离代码 PR 文档四段大表并明确默认只读不重跑全量测试套件（<4,450 字，守 §六 已拍板决定不复审）",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "references/25-standards/spec-governance.md"
+      ],
+      "summary": "删除 D2 终稿末尾强制附 1 页原设计意图备忘录条款",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-006",
+      "type": "replace",
+      "files": [
+        "references/25-standards/release.md"
+      ],
+      "summary": "多单组发版核齐防搭车改按 GitHub 原生 subIssues 与 PR 元数据（关联 issue / 源自）核齐，不再依赖运行期父单表格",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-007",
+      "type": "replace",
+      "files": [
+        "references/15-records.md"
+      ],
+      "summary": "§三 标题与正文由 PR 双向挂载/单写者重构为 PR 原生关联与单内自治/跨单隔离，废除运行期手改原单/父单 PR 表，四节点同步改由统筹者追加评论留痕与换标",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-008",
+      "type": "replace",
+      "files": [
+        "references/20-decisions.md"
+      ],
+      "summary": "D4 删除唤醒旧分身明确复审重选档起全新审核分身，同步 PR 原生关联与合后追加 merge SHA 评论表述",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-009",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/issue.md"
+      ],
+      "summary": "同步 D0 统筹者独占边界、单内自治/跨单隔离与 PR 原生关联口径，清零运行期 PR 表与父单表格残留",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "原设计意图备忘录|--memo-file|memo_ref|--json-schema|--output-schema|recommends_waive_review|requires_spec_change_or_adr|红线拦截·已阻断|exit 3|wave-dag|contract_mock|PR 分拣表|父单分拣表|双向挂载|唤醒旧分身",
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-18-hive-mind-and-role-context-isolation.md",
+          "match": "双向挂载",
+          "count": 5,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "双向挂载",
+          "count": 2,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "父单分拣表",
+          "count": 1,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-v3-streamline-and-wave-dag.md",
+          "match": "--memo-file",
+          "count": 1,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-v3-streamline-and-wave-dag.md",
+          "match": "contract_mock",
+          "count": 5,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-v3-streamline-and-wave-dag.md",
+          "match": "exit 3",
+          "count": 4,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-v3-streamline-and-wave-dag.md",
+          "match": "wave-dag",
+          "count": 9,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-v3-streamline-and-wave-dag.md",
+          "match": "原设计意图备忘录",
+          "count": 4,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "--json-schema",
+          "count": 1,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，顶部互链与历史正文保留原表述",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "exit 3",
+          "count": 3,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，顶部互链与历史正文保留原表述",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "recommends_waive_review",
+          "count": 1,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，顶部互链与历史正文保留原表述",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "requires_spec_change_or_adr",
+          "count": 1,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，顶部互链与历史正文保留原表述",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "wave-dag",
+          "count": 1,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，顶部互链与历史正文保留原表述",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-stateless-hive-delivery.md",
+          "match": "红线拦截·已阻断",
+          "count": 1,
+          "reason": "已被 ADR-20261222 部分取代的历史 ADR，顶部互链与历史正文保留原表述",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "--json-schema",
+          "count": 4,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "--memo-file",
+          "count": 2,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "PR 分拣表",
+          "count": 3,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "contract_mock",
+          "count": 2,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "exit 3",
+          "count": 6,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "memo_ref",
+          "count": 1,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "recommends_waive_review",
+          "count": 2,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "requires_spec_change_or_adr",
+          "count": 2,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "wave-dag",
+          "count": 7,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "原设计意图备忘录",
+          "count": 2,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "双向挂载",
+          "count": 5,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "唤醒旧分身",
+          "count": 2,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "父单分拣表",
+          "count": 1,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "红线拦截·已阻断",
+          "count": 2,
+          "reason": "新 ADR 取代关系、背景与否决方案对照表需显式点名被废除的旧概念与标志",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/README.md",
+          "match": "--json-schema",
+          "count": 1,
+          "reason": "ADR 索引表如实记录历史 ADR 原文件名与被部分取代条款摘要",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/README.md",
+          "match": "exit 3",
+          "count": 2,
+          "reason": "ADR 索引表如实记录历史 ADR 原文件名与被部分取代条款摘要",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/README.md",
+          "match": "wave-dag",
+          "count": 3,
+          "reason": "ADR 索引表如实记录历史 ADR 原文件名与被部分取代条款摘要",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        },
+        {
+          "file": "docs/decisions/README.md",
+          "match": "双向挂载",
+          "count": 1,
+          "reason": "ADR 索引表如实记录历史 ADR 原文件名与被部分取代条款摘要",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/266"
+        }
+      ]
+    },
+    {
+      "query": "原设计意图备忘录|--memo-file|memo_ref|--json-schema|--output-schema|recommends_waive_review|requires_spec_change_or_adr|红线拦截·已阻断|exit 3|wave-dag|contract_mock|PR 分拣表|父单分拣表|双向挂载|唤醒旧分身",
+      "scope": [
+        "README.md",
+        "README.zh-CN.md",
+        "evals/README.md"
+      ],
+      "scope_reason": "补充扫描默认规则域外的双语 README 与 evals/README.md"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "反向冲突① 同触发异行为（三轴选档逐闸推荐 vs 宪章默认、合前 5 核 ② 纯 Markdown 红线拦阻）",
+      "conclusion": "match",
+      "evidence": "review-contract.md §一 显式区分人机逐闸未选默认不审（仅作 D4 ①a 默认推荐）与宪章自主默认选档；hive-delivery.md §三 合前 5 核 ② 与 split-planning.md Worker Brief 统一改用纯 Markdown 红线读评停工与合前门禁替代原 exit 3"
+    },
+    {
+      "item": "反向冲突② 旧 owner 仍现行（4 份旧 ADR 顶部互链与退役词全量清零）",
+      "conclusion": "changed",
+      "evidence": "ADR-20261222 原子切为生效中，2026-12-18/2026-12-21/stateless/streamline 4 份旧 ADR 顶部完成部分取代互链（原正文零改写）并同步 docs/decisions/README.md；scans[] 与 evals/scenarios/ 全量清零退役词"
+    },
+    {
+      "item": "反向冲突③ 多 owner（三轴选档、原生任务图与单内自治唯一正文分工）",
+      "conclusion": "match",
+      "evidence": "review-contract.md 独占三轴选档/1 审 1 新分身/R2 增量与代码 PR 去文档四段表唯一正文（hive-delivery.md 仅留指针）；parent-issue.md 独占原生 subIssues/blockedBy 与单内自治红线；split-planning.md 独占 Worker Brief；15-records.md 独占 PR 原生关联与四节点同步"
+    },
+    {
+      "item": "反向冲突④ 验收范围默认不一致（15-records 锚点、OWNER_CHECKS、10 条 Eval 与离线单测同步）",
+      "conclusion": "changed",
+      "evidence": "specflow_meta.py 锁定 parent-issue=[单内自治, Wave, subIssues, blockedBy] 与 15-records=原生关联；test-check-docs 5e–5h、10 条 Eval（含 Eval 21/31 锚点与 Eval 37 三重长度偏置断言）及 test-run-eval.py 同步验绿"
+    },
+    {
+      "item": "反向冲突⑤ 权限载体错配（单内自治仅限 #N 只追加评论与开 PR，父单/标签/控制态/合入归统筹者独占）",
+      "conclusion": "match",
+      "evidence": "15-records.md §三、parent-issue.md §二、split-planning.md Worker Brief 与 issue.md 四处一致锁定工蜂禁改父单/他单、禁 gh issue edit 改正文或标签、禁写 D0/[hive-*] 与自行合入；00-constitution.md 零改动"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "按 ADR-20261222-hive-v3-jit-and-native-graph 对交付期 Hive Mind 裁决官对接、原生任务图与 PR 元数据真相源、单内自治分工及三轴风险分层审核进行二次大减法重构",
+    "old_behaviors": [
+      "强制在每个 D2 规格末尾撰写 1 页原设计意图备忘录并在 consult-arbiter.py 传 --memo-file",
+      "consult-arbiter.py 使用 --json-schema 自勾布尔、exit 3 机检、红线拦截·已阻断标记与常态 20KB diff 预装",
+      "在父单块 ② 双写自然语言依赖表与 # wave-dag YAML 及 mode: contract_mock 枚举并维护 200+ 行手写解析器",
+      "运行期反复 gh issue edit 手改父单 PR 分拣表与子单 PR 表（双向挂载），并禁止工蜂向自身子单追加留证评论",
+      "规则允许唤醒旧分身跨轮复用审核分身，普通代码 PR R1 缺三轴默认轻审且强套文档治理四段大表",
+      "主控未封住长回传与钻进工蜂 worktree 微操",
+      "codex --session 原地续接加 /tmp 锁而非原生 fork --ephemeral",
+      "多单组发版核齐依赖父单手工 PR 分拣表而非 GitHub 原生 subIssues 与 PR 元数据"
+    ]
+  }
+}

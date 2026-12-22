@@ -37,6 +37,7 @@
 | [2026-12-21 方案期蜂群盲审打靶遇上层规矩与本地钩子阻断，引发静默单人退化与架构/性能漏检](2026-12-21-hive-critique-blocked-by-global-rule-and-silent-fallback.md) | 方案期打靶遇上层规矩或钩子阻断、考虑退化单人自查、或审阅草案时担心无声漏掉架构/性能风险轴及退化说明埋在文末 | hive-critique、风险轴筛选、排除理由、静默退化、L0-7、钩子阻断、交稿亮账、N+1、全量加载、Lane A 底座 |
 | [2026-12-21 本地状态机膨胀与托管权责写偏引发主控内耗、误拉闸与 R3 扰人](2026-12-21-stateless-hive-delivery-postmortem.md) | 评估是否引入第二套本地状态机、遇裁决会话 ID 导入更新、或已启裁决官却在 R3 撞停弹窗打扰人类与全开双路重审时 | 无状态、consult-arbiter、双账本、会话锁、R3 内部闭环、动态降档、重画去重、38.7% 内耗、5 根骨头 |
 | [2026-12-21 交付期 Hive Mind 主控传话爆上下文、裁决官惧责踢回与前端并行假停工](2026-12-21-hive-arbiter-handoff-and-wave-dag-stall.md) | 交付期 Hive Mind 反复停下问人、单单卡住连累他单空等、主控频繁压缩、多单共用活裁决会话串台，或并行前端工蜂因缺后端代码假停工时 | L0-7 例外、治本最优解、工蜂直连、原设计意图备忘录、Park-and-Drain、极轻主控、wave-dag、wave-ready、contract_mock、假停工 |
+| [2026-12-22 Hive Mind v3 搬家车预装、双账本表格与跨轮复用审核分身引爆上下文](2026-12-22-hive-v3-jit-and-native-graph-postmortem.md) | 评估裁决官喂料/只读隔离、父子单原生任务图与 PR 元数据真相源、工蜂单内自治边界、三轴风险选档或 1 审 1 新分身与 R2 早熔断时 | JIT 指针、纯 Markdown、subIssues、blockedBy、单内自治、短回执、三轴选档、1 审 1 新分身、R2 早熔断、零本地信箱 |
 
 ## 选材口径
 

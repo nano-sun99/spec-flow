@@ -1,45 +1,39 @@
 # 规范：跟踪父单治理、代码分拣与两级关单
 
-> §一–§四 为跟踪父单治理、单写者黑板、PR 分拣与两级关单**规范性唯一正文**，复用 D0–D6 与竣工回写，不增 D；多单拆分与 `Execution Worker Brief` 唯一正文见 [split-planning](split-planning.md) §一–§三。最终确认为 `N=1`（免父单）或直接干免套父单治理。
+> §一–§四 为跟踪父单治理、单内自治与跨单隔离、PR 分拣路由与两级关单**规范性唯一正文**，复用 D0–D6 与竣工回写，不增 D；多单拆分与 `Execution Worker Brief` 唯一正文见 [split-planning](split-planning.md) §一–§三。最终确认为 `N=1`（免父单）或直接干免套父单治理。
 
 ## 一、触发口径、建单与中途补建（规范性）
 
 - **触发**：同一 spec 产出 `N≥2` 张执行单必配 1 张独立跟踪父单：① 拆子 spec；② 单 spec 拆多单；③ 实施中途衍生第 2+ 单。`N=1` 严禁预建父单。
 - **拆单与 D3 改旧联动**：D1/D2 拆分时机、体量复核、D3 后补拆与改旧刷新 open 子单，一律按 [split-planning](split-planning.md) §一–§三 执行。
 - **中途衍生与源自**：实施中途衍生第 2+ 单须新建独立父单，**严禁把已有执行单原地改成父单**。外部无关 bug/PR 留空；派生 bug 单正文首行写 `源自：#父单（触发：#子单）`。
-- **平台降级**：优先建 GitHub 原生 sub-issue；`gh` 或权限不足时改双向 Markdown 链接并如实报告未建原生关系，禁止擅装或升级工具。
+- **平台降级**：优先建 GitHub 原生 `subIssues` + `blockedBy`；`gh` 或权限不足时改双向 Markdown 链接并如实报告未建原生关系，禁止擅装或升级工具。
 
 ## 二、父单结构与代码/PR 登记分拣契约（规范性）
 
-- **真身 4 块**：单内实现、D0 与本单自足验收留在子单，白名单 PR 验收留在该 PR，父单只作索引分拣禁止双写：
-  - ① **依据**（总纲/共享 spec、合并 SHA、组号；选填原设计会话血缘 `<client>:<session_id>`，老项目冻结 spec 缺备忘录时开 Hive 现造 1 页《原设计意图备忘录》评论链）；
-  - ② **子单、并行波次与三类依赖**（按子单分列 `波次 / 写入路径 / 开工前置 / 合入前置 / 发布前置 / 单内自足验收`，以「提供方 → 消费方」具体产物表达，不笼统写「等前单全完」；写入路径互斥、Wave 0 供给与自足验收见 [split-planning](split-planning.md) §二–§三）：
-    - 同块附机器可读 `wave-dag` 围栏块（字段 `id/wave/blocked_by/mode(real|contract_mock|integration)/contract`），供 `scripts/wave-ready.py` 计算流式就绪队列：
-      ```yaml
-      # wave-dag
-      - { id: 101, wave: 0, blocked_by: [], mode: real }
-      - { id: 102, wave: 1, blocked_by: [101], mode: contract_mock, contract: "docs/specs/<spec>.md#§4" }
-      - { id: 103, wave: 2, blocked_by: [101, 102], mode: integration }
-      ```
-  - ③ **PR 分拣表**（`PR # | 类 | 归属 | 态 | 源自`）；
+- **真身 4 块**：单内实现、D0 与本单自足验收留在子单，白名单 PR 验收留在该 PR，父单只作索引锚点禁止双写：
+  - ① **依据**（总纲/共享 spec、合并 SHA、组号；选填原设计会话血缘 `<client>:<session_id>`）；
+  - ② **原生任务图与冻结切分表锚点**：**开工阻塞关系**唯一落入 GitHub 原生 `subIssues` + `blockedBy`（拆单经 `scripts/wave-ready.py link` 或 `gh api graphql` 先阻塞后父子原子挂接，由 `scripts/wave-ready.py --parent <P>` 只读算就绪队列；非 GitHub 降级双向 Markdown 链接）；
+    - **波次 / 独占写入路径 / 合入前置 / 发布前置 / 单内自足验收**唯一归属冻结 spec 切分表与各子单正文，父单块 ② 仅链冻结 spec 切分表，严禁双写依赖表或手工 YAML；
+  - ③ **原生 PR 元数据与收口汇总**：废除运行期 `gh issue edit` 手改父/子单 PR 表，GitHub 原生 PR 元数据（分支 `issue/<N>` + 正文 `关联 issue：#N`，白名单 PR 附 `源自：#父单（触发点）`，仍禁自动关单词）为唯一运行时真相源；仅最终关父单收口或用户主动要求时，一次性追加 1 条汇总评论；
   - ④ **收口项**（含全局构建产物汇总、跨单真环境联调、as-built 复核与延迟删旧）。
-- **全量双向挂载与单写者黑板红线**：
-  - `Execution Worker`（派工契约见 [split-planning](split-planning.md) §三 `Execution Worker Brief`）仅改自身 `issue/<N>` worktree 并开 PR（写 `关联 issue：#N`、禁自动关单词）；
-  - **子单交接区（D0 留痕、子单 PR 表、merge SHA、阶段标签）与父单索引/分拣表全部唯一由 `Orchestrator` 单写者回写**（[15-records](../15-records.md) §三），合后同轮补 SHA 与状态，且须在完成双向挂载后再摆 `D4 ①a` 派审卡。
+- **单内自治与跨单隔离红线**：
+  - `Execution Worker`（派工契约见 [split-planning](split-planning.md) §三 `Execution Worker Brief`）在自身获授权的子单 `#N` 内自治执行：自建 `issue/<N>` worktree、写码自测、向 `#N` **只追加进度与验收留证评论**并开 PR（写 `关联 issue：#N`、禁自动关单词）；
+  - **跨单与控制态红线归 `Orchestrator` 独占**：严禁工蜂修改父单 `#P`、他单、执行 `gh issue edit` 改正文或阶段标签、写入 `D0`/`[hive-parked]`/`[hive-resume]`/`[hive-rewrite]` 控制态标记或自行合入 PR / 关单（[15-records](../15-records.md) §三）；合后同轮由统筹者追加 merge SHA 评论并更新阶段标。
 - **3 类白名单**：子单 PR 写 `关联 issue：#子单`（禁自动关单词）；仅 3 类 PR 可写 `关联 issue：#父单` + `源自：#父单（触发点）`：
   - ① 纯文档 / 现状 / 归档；② spec 减法延迟删旧与收口全局构建/汇总产物（纯基于已合子单重编、禁夹带业务功能）；
   - ③ 跨 ≥2 子单或共享底座的纯 `fix/*`（修坏不增能，严格区分 `bug` 与 `feat`；或仅补齐已批准 spec 下游既定消费的 Wave 0 漏供共享件，不扩范围、禁夹带业务功能或规格外新能力，动冻结契约须先走 D3，新增外部依赖仍须 L0-1 确认）。
-- **路由防偷渡**：白名单 PR 自目标线（`main`/`staging`/`<集成>`）切 `fix/` 或 `task/` 走 D4，同按上条于 `D4 ①a` 前登父单表；新功能严禁挂 `#父单`，D4 核 diff 与 `源自` 拦偷渡；有发布流（`mainline`/`three-tier`/`staging`）发版照表防搭车。
+- **路由防偷渡**：白名单 PR 自目标线（`main`/`staging`/`<集成>`）切 `fix/` 或 `task/` 走 D4，新功能严禁挂 `#父单`，D4 核 diff 与 `源自` 拦偷渡；有发布流（`mainline`/`three-tier`/`staging`）发版按原生 `subIssues` + PR 元数据核齐防搭车。
 
 ## 三、父单 4 条硬红线（规范性）
 
 1. **不代 D0 与 Wave 派工**：父单、勾选框或 PR 均不构成实施委托；开工须点名 `#N` 或经 [20-decisions](../20-decisions.md) D0 **Wave** 多选卡按单勾选（禁「全部开工」打包项；合入仍逐 PR 过 D4 ②；依 L0-5 显式签《交付宪章》按 `hive-delivery` 流式派工除外）。
 2. **不开分支**：严禁创建 `issue/<父单>` 分支或 worktree，也不作代码 PR 合并目标（白名单 PR 走 `fix/` 或 `task/`）。
-3. **归属 ≠ 阻塞**：同组父子归属不自动变成 `blocked by`，仅硬前置标阻塞依赖；父单未关不挡任一子单开工、合入或关单。
+3. **归属 ≠ 阻塞**：同组父子归属不自动变成 `blockedBy`，仅硬前置标原生阻塞边；父单未关不挡任一子单开工、合入或关单。
 4. **标签与盘点豁免**：父单不走子单阶段执行标（`未开始`–`待验证`），卡主时仅挂 `等拍板`/`受阻`；[labels](labels.md) 盘点豁免父单缺阶段标与停滞 ≥14 天告警。
 
 ## 四、两级关单、竣工回写总核销与 Spec 延迟归档（规范性）
 
-- **子单关单**：核本单交付与竣工回写并更新父单分拣表；独立子 spec 随本子单关单 `git mv` 归档（[15-records](../15-records.md) §四）；**共享 / 总纲 spec 在任一子单（含末单，全 `N` 张）关单时严禁提前 `git mv`**，注明「归 `#P` 收口归档」即可放行子单关单（未开工替代关闭见 [split-planning](split-planning.md) §一）。
-- **父单关单（须用户确认）**：以下 5 项全真缺一停——① 全子单已关单或经确认取消；② 分拣表零待分拣项；③ 块 ④ 收口项（含全局构建产物汇总）与跨单验收通过；④ 共享现状文档已同步且减法核销完毕（未清转遗留须用户确认）；⑤ 共享 / 总纲 spec（含 Delta）由独立收尾 PR（`task/`，`#父单` + `源自`）`git mv` 归档并加历史快照头标（免 D3，保活获批依据与 ADR 链）。
+- **子单关单**：核本单交付与竣工回写（子单关闭即自动刷新父单原生 `subIssues` 状态）；独立子 spec 随本子单关单 `git mv` 归档（[15-records](../15-records.md) §四）；**共享 / 总纲 spec 在任一子单（含末单，全 `N` 张）关单时严禁提前 `git mv`**，注明「归 `#P` 收口归档」即可放行子单关单（未开工替代关闭见 [split-planning](split-planning.md) §一）。
+- **父单关单（须用户确认）**：以下 5 项全真缺一停——① 全子单已关单或经确认取消；② 原生开放 PR 零未收口项；③ 块 ④ 收口项（含全局构建产物汇总）与跨单验收通过；④ 共享现状文档已同步且减法核销完毕（未清转遗留须用户确认）；⑤ 共享 / 总纲 spec（含 Delta）由独立收尾 PR（`task/`，`#父单` + `源自`）`git mv` 归档并加历史快照头标（免 D3，保活获批依据与 ADR 链）。
   - **归档时序锁**：共享 spec 归档须晚于全部在途测试修复 PR 复测通过，严禁与在途 `fix/*` 并行。

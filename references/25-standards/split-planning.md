@@ -1,6 +1,6 @@
 # 规范：多单并行拆分设计（D1/D2 与 D3 改旧）
 
-> §一–§三 为拆分设计、体量复核与 `N=1` 免拆举证、Wave 0 供给与拆分、One-Shot 闭环、D3 改旧同步及 `Execution Worker Brief`（`N=1` 与 `N≥2` 通用）**唯一正文**（开 spec 必读，不增 D）；父单治理、单写者与关单见 [parent-issue](parent-issue.md) §一–§四。直接干免套。
+> §一–§三 为拆分设计、体量复核与 `N=1` 免拆举证、Wave 0 供给与拆分、One-Shot 闭环、D3 改旧同步及 `Execution Worker Brief`（`N=1` 与 `N≥2` 通用）**唯一正文**（开 spec 必读，不增 D）；父单治理、单内自治与关单见 [parent-issue](parent-issue.md) §一–§四。直接干免套。
 
 ## 一、拆分时机、默认形态与 D3 改旧同步（规范性）
 
@@ -42,17 +42,14 @@
 ### Execution Worker Brief（`N=1` 与 `N≥2` 通用）
 
 覆盖全部已委托子单（[parent-issue](parent-issue.md) 与 [issue](../30-playbooks/issue.md) 仅留指针）；正文 `≤ 500` 字，含 5 要素：
-1. **单号、锁与短路**：锁 `issue/<N>` worktree 与远端基线；停在 `SKILL.md` 守卫，**100% 禁加载** `spec-governance`/`change-protocol`/`hive-critique`/`hive-delivery`/全量 L1–L2。
-2. **独占路径、模式与契约**：引独占路径、冻结接口与模式（`real`/`contract_mock`/`integration`）；`contract_mock` 凭契约+Mock 自足验收，**禁因并行后端未合假停工**，仅缺 `blocked_by` 底座件熔断。
-3. **自足验收**：列明单内可独立证真命令/测试/截图。
-4. **内嵌 L0、单写者与可选直连裁决**：守 `L0-1/3/4/6/7`；**禁写父单/子单交接区或他单**；托管期疑义攒 1 份问题单直跑 `consult-arbiter.py`（`≤ 2` 次/轮，`exit 3` 停报主控）。
-5. **PR 出口**：贴证建 PR（写 `关联 issue：#N`、禁自动关单词），停等 `Orchestrator` 挂载与 D4。
+① 单号、`issue/<N>` worktree/基线与 `SKILL.md` 守卫短路（100% 禁加载方案/元治理与全量 L1–L2）；② 独占路径与冻结契约（锚定原生 `blockedBy`，仅缺前置底座才熔断，并行单按契约+Mock 自验）；
+③ 自足验收命令/截图；④ `L0-1/3/4/6/7`、单内自治跨单隔离与托管可选直调 `consult-arbiter.py`；⑤ 建 PR（`关联 issue：#N`，禁自动关单词）、极简短回执并停等 D4：
 
 ```text
-你是单单 Execution Worker（#N，worktree：{wt_path}，分支：issue/{N}，基线：{base_sha}，mode：{real|contract_mock|integration}）。
+你是单单 Execution Worker（#N，worktree：{wt_path}，分支：issue/{N}，基线：{base_sha}）。
 守卫：停在 SKILL.md 顶部守卫，禁加载 spec-governance / change-protocol / hive-critique / hive-delivery 与全量 L1/L2。
-写入与契约：仅改 {write_paths}；契约 {contract_refs}（contract_mock 凭契约+Mock 先行禁等并行后端；缺声明前置底座才熔断）。
-底线（按需查 00-constitution）：守 L0-1/3/4/6/7；禁写父单或子单交接区（单写者归 Orchestrator）。
-托管可选：疑义攒 1 份问题单直跑 {consult_cmd}（附 {spec_ref}/{memo_ref}，≤2 次/轮；exit 3 或缺外部事实停报主控）。
-自足验收：{verify_cmds}。出口：贴证提交并建 PR（写「关联 issue：#N」，禁自动关单词），停等统筹者挂载与 D4。
+写入与契约：仅改 {write_paths}；契约 {contract_refs}（仅缺已声明前置底座才熔断，并行未合他单按冻结契约+Mock 自足验收）。
+自治边界（按需查 00-constitution）：守 L0-1/3/4/6/7；单内仅向 #N 只追加留证评论与开 PR，禁改父单/他单/标签/控制态或自行合入。
+托管可选：疑义先自查源码与冻结 spec，攒问题单直跑 {consult_cmd}（附 {spec_ref}，禁喂保守选项；触 L0-1/需改冻结 spec/缺外部事实即停报主控）。
+自足验收：{verify_cmds}。出口：贴证提交并建 PR（写「关联 issue：#N」，禁自动关单词），回传极简结构化短回执，停等 D4。
 ```
