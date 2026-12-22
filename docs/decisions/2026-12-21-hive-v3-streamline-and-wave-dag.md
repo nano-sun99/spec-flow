@@ -1,7 +1,7 @@
 # ADR-20261221-hive-v3-streamline · 交付期 Hive Mind 减法松绑、无状态干净裁决与 `wave-dag` 流式发车
 
 - **ID**：`ADR-20261221-hive-v3-streamline`
-- **状态**：生效中（2026-12-21 经用户拍板 4 项承重决定与 `L0-8` 逐字修订 `L0-7`，随 `task/hive-v3-streamline` 同组件 3 manifest 生效，并与 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 双向互链；旧 ADR 历史正文零改写）
+- **状态**：生效中（部分取代：2026-12-21 随 `task/hive-v3-streamline` 生效并与 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 双向互链；其中 `SL-1.2`、`SL-1.3`、`SL-2.1`、`SL-2.4` 与 `SL-3` 对应条款已由 [ADR-20261222-hive-v3-jit-and-native-graph](2026-12-22-hive-v3-jit-and-native-graph.md) 部分取代，本文件历史正文零改写）
 - **日期**：2026-12-21
 - **决策人**：用户（2026-12-21 四项承重选项拍板：批准 `L0-7` 宪章例外按治本最优解拍板、工蜂直连裁决官限 ≤2 次/轮、新项目 D2 顺手落 1 页《原设计意图备忘录》/老项目开 Hive 现造、父单与单单共用同一套极简宪章；确认计划卡并批准 `L0-8` 逐字修订）
 - **适用范围**：`L0-7` 宪章内裁决官拍板边界、交付期 Hive Mind 极轻主控与 Park-and-Drain、工蜂直连无状态干净裁决（含 1 页备忘录）、R2/R3 审核减负、`wave-dag` 机器可读发车表与 `scripts/wave-ready.py`

@@ -1,7 +1,7 @@
 # ADR-20261222-hive-v3-jit-and-native-graph · Hive Mind v3 二次大减法：JIT 指针裁决、GitHub 原生任务图、单内自治与风险分层审核
 
 - **ID**：`ADR-20261222-hive-v3-jit-and-native-graph`
-- **状态**：待实施（2026-12-22 经用户逐项拍板并松绑 6 类架构决定 `1A–6A` 与 D1 确认计划；待 `S3` 实施 PR 同组件 3 manifest 原子切换为 `生效中`，并同步完成下方 4 份既有 ADR 顶部部分取代互链及 [README](README.md) 登记，旧 ADR 历史正文零改写）
+- **状态**：生效中（2026-12-22 经用户逐项拍板并松绑 6 类架构决定 `1A–6A` 与 D1–D3 冻结，随 `#269` 同组件 3 manifest 原子生效，并已完成下方 4 份既有 ADR 顶部部分取代互链及 [README](README.md) 登记，旧 ADR 历史正文零改写）
 - **日期**：2026-12-22
 - **关联规格**：[2026-12-22-hive-v3-jit-and-native-graph.md](../specs/2026-12-22-hive-v3-jit-and-native-graph.md)
 - **决策人**：用户（2026-12-22 逐条复盘 `taoxi-oa #112` 6 类实战问题，依次拍板 `1A–1E`、`2A–2D`、`3A–3B`、`4A–4C`、`5A–5B`、`6A`，同意 2 处松绑并点选 D1「确认计划」）

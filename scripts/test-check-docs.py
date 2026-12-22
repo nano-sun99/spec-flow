@@ -350,9 +350,10 @@ class CheckDocsTest(unittest.TestCase):
         p_pi_e = c5e / "references/25-standards/parent-issue.md"
         p_pi_e.write_text(
             p_pi_e.read_text(encoding="utf-8")
-            .replace("单写者", "多写者")
+            .replace("单内自治", "跨单共写")
             .replace("Wave", "批次")
-            .replace("wave-dag", "dag-list"),
+            .replace("subIssues", "child_list")
+            .replace("blockedBy", "dep_list"),
             encoding="utf-8",
         )
         p_sp_e = c5e / "references/25-standards/split-planning.md"
@@ -367,9 +368,10 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「暂不做」", p5e.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「不冒充」", p5e.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「排除理由」", p5e.stdout)
-        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5e.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单内自治」", p5e.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5e.stdout)
-        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「wave-dag」", p5e.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「subIssues」", p5e.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「blockedBy」", p5e.stdout)
         self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5e.stdout)
 
         # 5f. 把 hive-critique / parent-issue / split-planning 新增守卫词移入 HTML 注释或围栏代码块同样必报红
@@ -388,10 +390,11 @@ class CheckDocsTest(unittest.TestCase):
         p_pi_f = c5f / "references/25-standards/parent-issue.md"
         p_pi_f.write_text(
             p_pi_f.read_text(encoding="utf-8")
-            .replace("单写者", "多写者")
+            .replace("单内自治", "跨单共写")
             .replace("Wave", "批次")
-            .replace("wave-dag", "dag-list")
-            + "\n<!-- 单写者 wave-dag -->\n```text\nWave\n```\n",
+            .replace("subIssues", "child_list")
+            .replace("blockedBy", "dep_list")
+            + "\n<!-- 单内自治 subIssues blockedBy -->\n```text\nWave\n```\n",
             encoding="utf-8",
         )
         p_sp_f = c5f / "references/25-standards/split-planning.md"
@@ -407,9 +410,10 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「暂不做」", p5f.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「不冒充」", p5f.stdout)
         self.assertIn("references/25-standards/hive-critique.md 非围栏正文缺「排除理由」", p5f.stdout)
-        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单写者」", p5f.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「单内自治」", p5f.stdout)
         self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「Wave」", p5f.stdout)
-        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「wave-dag」", p5f.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「subIssues」", p5f.stdout)
+        self.assertIn("references/25-standards/parent-issue.md 非围栏正文缺「blockedBy」", p5f.stdout)
         self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「Execution Worker Brief」", p5f.stdout)
 
         # 5g. 删 15-records 全部 6 项 OWNER_CHECKS 守卫词必报红
@@ -420,14 +424,14 @@ class CheckDocsTest(unittest.TestCase):
             .replace("获批依据", "依据说明")
             .replace("预期交付", "交付说明")
             .replace("四种载体", "四类媒介")
-            .replace("双向挂载", "双端登记")
+            .replace("原生关联", "双端登记")
             .replace("替换式变更载体处置表", "变更媒介处置说明")
             .replace("观察式例外", "观察豁免规则"),
             encoding="utf-8",
         )
         p5g = self._run_docs(c5g)
         self.assertEqual(p5g.returncode, 1, msg=p5g.stdout)
-        for tok in ("获批依据", "预期交付", "四种载体", "双向挂载", "替换式变更载体处置表", "观察式例外"):
+        for tok in ("获批依据", "预期交付", "四种载体", "原生关联", "替换式变更载体处置表", "观察式例外"):
             self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5g.stdout)
 
         # 5h. 把 15-records 守卫词移入 HTML 注释或围栏代码块同样必报红
@@ -438,15 +442,15 @@ class CheckDocsTest(unittest.TestCase):
             .replace("获批依据", "依据说明")
             .replace("预期交付", "交付说明")
             .replace("四种载体", "四类媒介")
-            .replace("双向挂载", "双端登记")
+            .replace("原生关联", "双端登记")
             .replace("替换式变更载体处置表", "变更媒介处置说明")
             .replace("观察式例外", "观察豁免规则")
-            + "\n<!-- 获批依据 预期交付 四种载体 -->\n```text\n双向挂载 替换式变更载体处置表 观察式例外\n```\n",
+            + "\n<!-- 获批依据 预期交付 四种载体 -->\n```text\n原生关联 替换式变更载体处置表 观察式例外\n```\n",
             encoding="utf-8",
         )
         p5h = self._run_docs(c5h)
         self.assertEqual(p5h.returncode, 1, msg=p5h.stdout)
-        for tok in ("获批依据", "预期交付", "四种载体", "双向挂载", "替换式变更载体处置表", "观察式例外"):
+        for tok in ("获批依据", "预期交付", "四种载体", "原生关联", "替换式变更载体处置表", "观察式例外"):
             self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5h.stdout)
 
         # 5i. 删 hive-delivery 全部 8 项与 review-contract 新增 2 项守卫词必报红

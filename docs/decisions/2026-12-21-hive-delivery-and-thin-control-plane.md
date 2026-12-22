@@ -1,7 +1,7 @@
 # ADR-20261221 · 交付期 Hive Mind 灵活调度、L0-5 宪章例外与极薄确定性控制面
 
 - **ID**：`ADR-20261221-hive-delivery-and-thin-control-plane`
-- **状态**：生效中（部分取代；2026-12-21 随实施单 `W1-1` 生效，部分条款已由 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 取代）
+- **状态**：生效中（部分取代；2026-12-21 随实施单 `W1-1` 生效，部分条款已由 [ADR-20261221-stateless-hive-delivery](2026-12-21-stateless-hive-delivery.md) 及 [ADR-20261222-hive-v3-jit-and-native-graph](2026-12-22-hive-v3-jit-and-native-graph.md) 取代，本文件历史正文零改写）
 - **日期**：2026-12-21
 - **关联规格**：[2026-12-21-hive-delivery-and-control-plane.md](../specs/archive/2026-12-21-hive-delivery-and-control-plane.md)
 - **决策人**：用户（2026-12-21 承重选项拍板 Q1–Q4、D1 范围确认、D2 同卡 L0-8 终核方案 B 及 D3 改旧 L0-8 补「派工」2 字：`L0-1` 补互指 + 精简 `L0-5` 覆盖常规派工审合与变更记录，实测 `59` 行 / `2,790` 字）
