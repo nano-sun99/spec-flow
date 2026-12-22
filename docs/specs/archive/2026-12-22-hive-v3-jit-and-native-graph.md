@@ -1,11 +1,13 @@
+> 历史快照（2026-12-22）：本规格已随父单 `#270`（`#267`、`#268`、`#269`）全部实施收口，现状以 [ADR-20261222-hive-v3-jit-and-native-graph](../../decisions/2026-12-22-hive-v3-jit-and-native-graph.md) 与 [hive-delivery.md](../../../references/25-standards/hive-delivery.md) 为准。
+
 # 规格：Hive Mind v3 二次大减法——JIT 指针裁决、GitHub 原生任务图、单内自治与风险分层审核
 
 - **日期**：2026-12-22
 - **状态**：终稿（已完成 D1 确认计划与第 3 拍 2 名零上下文只读 `Critic` 盲审打靶，16 条原始发现全量收敛至 `本期改`，待 D2 正式选审；按用户已拍板 `JN-1`，本规格主动废除强制《1 页原设计意图备忘录》，故不附该节）
 - **目标分支**：`main`（基线 `bdbeea5bf7a6ae4028d317c8e2c0cf1ea6b85dcc`）
 - **形态**：**无页面**（Markdown 规则、2 份零依赖无状态 Python 工具及离线单测、Eval 与复盘案例）；**`N=3` 并行拆分 + 1 跟踪父单**（Wave 1 并行 2 脚本单 `S1 // S2`，Wave 2 由统筹者主导的规则/ADR/Eval/manifest 原子切换单 `S3`；详单见 `§七`）；**观察式例外**：无
-- **关联长期 ADR**：[ADR-20261222-hive-v3-jit-and-native-graph](../decisions/2026-12-22-hive-v3-jit-and-native-graph.md)（过渡态 `待实施`，随 `S3` 实施 PR 同组件 3 manifest 原子切为 `生效中`，并完成 4 份旧 ADR 顶部部分取代互链与索引登记，旧 ADR 原正文零改写）
-- **治理组件判定**（按 [spec-governance.md](../../references/25-standards/spec-governance.md)）：
+- **关联长期 ADR**：[ADR-20261222-hive-v3-jit-and-native-graph](../../decisions/2026-12-22-hive-v3-jit-and-native-graph.md)（过渡态 `待实施`，随 `S3` 实施 PR 同组件 3 manifest 原子切为 `生效中`，并完成 4 份旧 ADR 顶部部分取代互链与索引登记，旧 ADR 原正文零改写）
+- **治理组件判定**（按 [spec-governance.md](../../../references/25-standards/spec-governance.md)）：
   - **精简底座**：启用（决定索引 + 局部决定正文 + 反熵增三问终稿 + 可推翻例子 + 验收标准 + 打靶追踪表）。
   - **组件 1（跨切面范围盘点表）**：不触发（非跨业务 CRUD 入口或租户/角色记录分层权控）。
   - **组件 2（多文档 / ADR / 派生视图治理）**：**触发**（新增正式长期 ADR 部分取代 4 份现行 ADR，并含 `§七` 并行切分与验收清单；`§二` 含完整 5 列覆盖图与 5 字段 owner 对账）。
@@ -43,10 +45,10 @@
 
 | ID | 决定（一句话） | 来源 | 覆盖（章节 / 验收） | 状态 |
 |---|---|---|---|---|
-| `JN-1` | 裁决官改默认 Fresh + 常态 JIT 坐标卡 + 自动切对 worktree `--cwd`（无本机 worktree 才兜底拉受控 diff 摘要）+ 强绑定 PR/Issue 自动探测 + `15s` `--preflight` + 幂等单次重试 + 短命原生 `--resume-session` + `codex exec fork` + 纯 Markdown 直答；砍 1 页备忘录、`--json-schema`/`exit 3` 假机检与 `/tmp` 信箱；`L0-7` 与 Park-and-Drain 锁大原则零加码 | [ADR-20261222-hive-v3-jit-and-native-graph](../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-1-jit-指针裁决纯-markdown-直答与零本地信箱) | §三、§四、§六(例 1/3)、§七(`S1`/`S3`) | 已拍板 |
-| `JN-2` | 永不恢复快照锁与弹窗解锁；砍运行期手改父/子单 Markdown PR 表（原生 PR 元数据为唯一真相源，发版防搭车同照原生 `subIssues` + PR 元数据）；砍父单依赖表、`# wave-dag` YAML 与 `mode` 枚举，开工阻塞归 GitHub 原生 `subIssues` + `blockedBy`、波次/路径/合入发布前置归冻结 spec 切分表；6 行 Worker Brief 锚定原生 `blockedBy` | [ADR-20261222-hive-v3-jit-and-native-graph](../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-2-github-原生任务图subissues--blockedby与废除运行期手改-pr-表) | §三、§五、§六(例 2)、§七(`S2`/`S3`) | 已拍板 |
-| `JN-3` | 废除「子单交接区全由统筹者单写者代写」，改为「单内自治、跨单隔离」（工蜂仅对 `#N` 只追加进度/留证评论与开 PR，父单/他单、`gh issue edit` 改正文或标签、`D0` 与 `[hive-*]` 控制态标记及合入关单归主控独占）；工蜂与审核员回传只给极简结构化短回执、全文留 GitHub；主控开局直接并发派单、禁入工地微操 | [ADR-20261222-hive-v3-jit-and-native-graph](../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-3-单内自治跨单隔离与极轻主控) | §三、§六(例 2)、§七(`S3`) | 已拍板 |
-| `JN-4` | 三轴风险选档唯一正文落 `review-contract.md`（人机逐闸为卡片默认推荐、未选仍默认不审；宪章下为自主默认选档：常态 R1 `light` 单路兼查代码验收+找 bug，高危升 `heavy`，R2/R3 恒 `light`）；严禁跨轮复用审核分身（1 审 1 新分身，删「唤醒旧分身」）；`[代码]` PR 剥离文档四段大表、默认只读不重跑全量测试；R2 锁增量且修不动/明显震荡提前交裁决官 | [ADR-20261222-hive-v3-jit-and-native-graph](../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-4-三轴风险选档1-审-1-新分身与-r2-早熔断收敛) | §三、§六(例 3)、§七(`S3`) | 已拍板 |
+| `JN-1` | 裁决官改默认 Fresh + 常态 JIT 坐标卡 + 自动切对 worktree `--cwd`（无本机 worktree 才兜底拉受控 diff 摘要）+ 强绑定 PR/Issue 自动探测 + `15s` `--preflight` + 幂等单次重试 + 短命原生 `--resume-session` + `codex exec fork` + 纯 Markdown 直答；砍 1 页备忘录、`--json-schema`/`exit 3` 假机检与 `/tmp` 信箱；`L0-7` 与 Park-and-Drain 锁大原则零加码 | [ADR-20261222-hive-v3-jit-and-native-graph](../../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-1-jit-指针裁决纯-markdown-直答与零本地信箱) | §三、§四、§六(例 1/3)、§七(`S1`/`S3`) | 已拍板 |
+| `JN-2` | 永不恢复快照锁与弹窗解锁；砍运行期手改父/子单 Markdown PR 表（原生 PR 元数据为唯一真相源，发版防搭车同照原生 `subIssues` + PR 元数据）；砍父单依赖表、`# wave-dag` YAML 与 `mode` 枚举，开工阻塞归 GitHub 原生 `subIssues` + `blockedBy`、波次/路径/合入发布前置归冻结 spec 切分表；6 行 Worker Brief 锚定原生 `blockedBy` | [ADR-20261222-hive-v3-jit-and-native-graph](../../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-2-github-原生任务图subissues--blockedby与废除运行期手改-pr-表) | §三、§五、§六(例 2)、§七(`S2`/`S3`) | 已拍板 |
+| `JN-3` | 废除「子单交接区全由统筹者单写者代写」，改为「单内自治、跨单隔离」（工蜂仅对 `#N` 只追加进度/留证评论与开 PR，父单/他单、`gh issue edit` 改正文或标签、`D0` 与 `[hive-*]` 控制态标记及合入关单归主控独占）；工蜂与审核员回传只给极简结构化短回执、全文留 GitHub；主控开局直接并发派单、禁入工地微操 | [ADR-20261222-hive-v3-jit-and-native-graph](../../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-3-单内自治跨单隔离与极轻主控) | §三、§六(例 2)、§七(`S3`) | 已拍板 |
+| `JN-4` | 三轴风险选档唯一正文落 `review-contract.md`（人机逐闸为卡片默认推荐、未选仍默认不审；宪章下为自主默认选档：常态 R1 `light` 单路兼查代码验收+找 bug，高危升 `heavy`，R2/R3 恒 `light`）；严禁跨轮复用审核分身（1 审 1 新分身，删「唤醒旧分身」）；`[代码]` PR 剥离文档四段大表、默认只读不重跑全量测试；R2 锁增量且修不动/明显震荡提前交裁决官 | [ADR-20261222-hive-v3-jit-and-native-graph](../../decisions/2026-12-22-hive-v3-jit-and-native-graph.md#jn-4-三轴风险选档1-审-1-新分身与-r2-早熔断收敛) | §三、§六(例 3)、§七(`S3`) | 已拍板 |
 | `JN-5` | 冻结 `scripts/consult-arbiter.py` CLI 参数、强绑定 PR 自动探测、自动切对 worktree `--cwd`（含 `--dry-run` 离线守卫与 `--session` 跨目录 `--add-dir` 策略）、常态 JIT 坐标卡 + 无 worktree 兜底摘要、3 CLI 强化只读与纯文本/`session_ref` 提取、跨 PR 重画计数保活、`15s` `--preflight`、幂等单次重试与退出码契约 | 本 spec §四（2026-12-22 裁决工具唯一契约正文） | §四、§六(例 1)、§七(`S1`) | 已拍板 |
 | `JN-6` | 冻结 `scripts/wave-ready.py` `cost=1` 压平式 GraphQL 原生 `subIssues`/`blockedBy` 分页查询（无须额外 header）、跨仓 `repository` 隔离、截断 fail-closed 与评论前翻、`LC_ALL=C` worktree 探测、及先 `addBlockedBy` 后 `addSubIssue` 原子顺序 + 只读预检幂等 `link` 子命令契约 | 本 spec §五（2026-12-22 原生任务图工具唯一契约正文） | §五、§六(例 2)、§七(`S2`) | 已拍板 |
 | `JN-7` | 规定仓内 9 份规则正文精确修改（含紧预算文件先删后增减法位点与锚点处理）、`specflow_meta.py` 锁定守卫词、`test-check-docs.py` `5e–5h`、双语 README、10 条受影响 Eval（`15`/`17`/`18`/`20`/`21`/`31`/`32`/`33`/`35`/`37`）、第 32 条案例、4 份旧 ADR 互链与原子切换、组件 3 两段 manifest 门禁及 `N=3`（Wave 1 `S1 // S2` → Wave 2 统筹者 `S3`）切分自举方案 | 本 spec §2.2（2026-12-22 落盘与拆分细则） | §七(`S1`–`S3`) | 已拍板 |
@@ -210,7 +212,7 @@
 
 ## 七、并行切分表与验收标准（派生视图 · `N=3` + 1 跟踪父单）
 
-> **D2 体量复核与四项阻断自查**（依 [split-planning.md](../../references/25-standards/split-planning.md) §一–§三）：
+> **D2 体量复核与四项阻断自查**（依 [split-planning.md](../../../references/25-standards/split-planning.md) §一–§三）：
 > ① **单归属唯一**：下表全部文件/glob 每项唯一归属 `S1`/`S2`/`S3` 之一，零重叠；② **同波写入面真互斥**：Wave 1 `S1 // S2` 写入路径完全正交（`scripts/*consult-arbiter*` vs `scripts/*wave-ready*`），Wave 2 仅 `S3` 独占全部规则/元数据/README/Eval/ADR/manifest 路径；③ **单内自足验收闭环**：每单凭本单写入路径与已合前置即可独立证真直合，且 `S3` 明确由 `Orchestrator` 执行（遵守三角色隔离，严禁把 `spec-governance`/`hive-delivery`/`manifest.json` 派给工蜂）；④ **Wave 0 供给完备**：`S1` 与 `S2` 零共享依赖，无需 Wave 0 底座。**自举过渡**：D3 建单即经 `gh api graphql` 挂接 `S1`/`S2`/`S3` 原生 `subIssues` + `blockedBy`，`S1`/`S2` 合入后紧接推进 `S3` 收敛主干过渡窗；共享 spec 延迟归档由跟踪父单收口 PR 完成。
 
 | 子单 | 波次 / 执行角色 | 前置（原生 `blockedBy`） | 独占写入路径（真实路径） | 对应依据 | 单内自足验收标准（`AC-1`–`AC-3`） |

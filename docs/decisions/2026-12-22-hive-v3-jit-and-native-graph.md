@@ -3,7 +3,7 @@
 - **ID**：`ADR-20261222-hive-v3-jit-and-native-graph`
 - **状态**：生效中（2026-12-22 经用户逐项拍板并松绑 6 类架构决定 `1A–6A` 与 D1–D3 冻结，随 `#269` 同组件 3 manifest 原子生效，并已完成下方 4 份既有 ADR 顶部部分取代互链及 [README](README.md) 登记，旧 ADR 历史正文零改写）
 - **日期**：2026-12-22
-- **关联规格**：[2026-12-22-hive-v3-jit-and-native-graph.md](../specs/2026-12-22-hive-v3-jit-and-native-graph.md)
+- **关联规格**：[2026-12-22-hive-v3-jit-and-native-graph.md](../specs/archive/2026-12-22-hive-v3-jit-and-native-graph.md)
 - **决策人**：用户（2026-12-22 逐条复盘 `taoxi-oa #112` 6 类实战问题，依次拍板 `1A–1E`、`2A–2D`、`3A–3B`、`4A–4C`、`5A–5B`、`6A`，同意 2 处松绑并点选 D1「确认计划」）
 - **适用范围**：`spec-flow` 交付期 Hive Mind 裁决官对接协议与纯 Markdown 直答、GitHub 原生 `subIssues`/`blockedBy` 任务图与 PR 元数据真相源、工蜂单内自治与主控禁入工地、三轴风险选档与 1 审 1 新分身审核收敛
 - **取代关系**：部分取代以下 4 份现行 ADR（旧 ADR 历史正文均保持零改写）：
