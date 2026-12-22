@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""无状态父单 wave-dag 就绪队列计算工具（纯只读、零外部依赖、零本地状态）。"""
+"""无状态 GitHub 原生 subIssues/blockedBy 就绪队列计算与拆单挂载工具（零依赖、零本地状态）。"""
 from __future__ import annotations
 
 import argparse, json, os, re, subprocess, sys
 from pathlib import Path
 from typing import Any
 
-EXIT_OK, EXIT_ARG, EXIT_EXTERNAL = 0, 2, 4
-GH_TIMEOUT = 30
-VALID_MODES = frozenset({"real", "contract_mock", "integration"})
+EXIT_OK, EXIT_ARG, EXIT_EXTERNAL, GH_TIMEOUT = 0, 2, 4, 30
 REPO_RE = re.compile(r"^(?!\.\.?/)(?!.*/\.\.?$)[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 REMOTE_RE = re.compile(r"^(?:(?:https?|ssh|git)://[^/\s]+/|git@[^:\s]+:)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+?)(?:\.git)?/?$")
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -16,464 +14,300 @@ STATUS_RE = re.compile(r"^\[(hive-parked|hive-resume)\](?:[\s:：]|$)")
 LINK_ISSUE_RE = re.compile(r"^\s*(?:[-*]\s*)?关联\s*issue[：:]\s*#(\d+)\b", re.IGNORECASE)
 BRANCH_ISSUE_RE = re.compile(r"^issue/(\d+)$")
 WT_PATH_ISSUE_RE = re.compile(r"(?:^|[-_/\\])issue[-_/\\](\d+)$")
-
+SUB_ISSUES_Q = "query($owner:String!,$name:String!,$parent:Int!,$cursor:String){repository(owner:$owner,name:$name){issue(number:$parent){number subIssues(first:50,after:$cursor){pageInfo{hasNextPage endCursor} nodes{number title state stateReason repository{nameWithOwner} comments(last:50){pageInfo{hasPreviousPage startCursor} nodes{body createdAt}} blockedBy(first:20){pageInfo{hasNextPage} nodes{number state stateReason repository{nameWithOwner}}}}}}}}"
+COMMENTS_BEFORE_Q = "query($owner:String!,$name:String!,$number:Int!,$before:String!){repository(owner:$owner,name:$name){issue(number:$number){comments(last:50,before:$before){pageInfo{hasPreviousPage startCursor} nodes{body createdAt}}}}}"
+ADD_BLOCKED_BY_M = "mutation($childId:ID!,$blockerId:ID!){addBlockedBy(input:{issueId:$childId,blockingIssueId:$blockerId}){issue{number} blockingIssue{number}}}"
+ADD_SUB_ISSUE_M = "mutation($parentId:ID!,$childId:ID!){addSubIssue(input:{issueId:$parentId,subIssueId:$childId}){issue{number} subIssue{number}}}"
 
 class WaveError(Exception):
     def __init__(self, code: int, message: str) -> None:
         super().__init__(message); self.code, self.message = code, message
 
+def _need(cond: Any, msg: str, code: int = EXIT_EXTERNAL) -> None:
+    if not cond: raise WaveError(code, msg)
 
-def _next_fence(ln: str, fence: tuple[str, int] | None) -> tuple[tuple[str, int] | None, bool]:
-    fm = FENCE_RE.match(ln)
-    if not fm:
-        return fence, False
-    tok, rest = fm.group(1), fm.group(2)
-    if fence is None:
-        if tok[0] == "`" and "`" in rest:
-            return None, False
-        return (tok[0], len(tok)), True
-    if tok[0] == fence[0] and len(tok) >= fence[1] and not rest.strip():
-        return None, True
-    return fence, False
-
-
-def _run(cmd: list[str], cwd: Path, label: str, timeout: int = GH_TIMEOUT) -> str:
+def _run(cmd: list[str], cwd: Path, label: str, *, timeout: int = GH_TIMEOUT, stdin: str | None = None, c_locale: bool = False) -> str:
+    env = ({k: v for k, v in os.environ.items() if k != "LANGUAGE"} | {"LC_ALL": "C"}) if c_locale else None
     try:
-        p = subprocess.run(cmd, cwd=str(cwd), text=True, capture_output=True, timeout=timeout, check=False)
+        p = subprocess.run(cmd, cwd=str(cwd), input=stdin, text=True, capture_output=True, timeout=timeout, check=False, env=env)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise WaveError(EXIT_EXTERNAL, f"{label} 异常：{exc}") from exc
-    if p.returncode != 0:
-        raise WaveError(EXIT_EXTERNAL, f"{label} 失败（exit {p.returncode}）：{(p.stderr or p.stdout).strip()}")
+    _need(p.returncode == 0, f"{label} 失败（exit {p.returncode}）：{(p.stderr or p.stdout).strip()}")
     return p.stdout
 
-
-def _gh_json(args: list[str], cwd: Path, label: str) -> Any:
-    gh_bin = os.environ.get("WAVE_READY_GH_BIN", "").strip() or "gh"
+def _gh_json(args: list[str], cwd: Path, label: str, *, stdin: str | None = None) -> Any:
     try:
-        return json.loads(_run([gh_bin, *args], cwd, label))
+        return json.loads(_run([os.environ.get("WAVE_READY_GH_BIN", "").strip() or "gh", *args], cwd, label, stdin=stdin))
     except json.JSONDecodeError as exc:
         raise WaveError(EXIT_EXTERNAL, f"{label} 返回非合法 JSON：{exc}") from exc
 
+def _gh_graphql(query: str, variables: dict[str, Any], cwd: Path, label: str) -> dict[str, Any]:
+    resp = _gh_json(["api", "graphql", "--input", "-"], cwd, label, stdin=json.dumps({"query": query, "variables": variables}, ensure_ascii=False))
+    _need(isinstance(resp, dict), f"{label} 返回非 JSON 对象")
+    if errs := resp.get("errors"):
+        items = errs if isinstance(errs, list) else [errs]
+        raise WaveError(EXIT_EXTERNAL, f"{label} GraphQL 错误：{'; '.join(str(e.get('message', e)) if isinstance(e, dict) else str(e) for e in items)}")
+    _need(isinstance(resp.get("data"), dict), f"{label} 缺少 data 对象")
+    return resp["data"]
 
 def _resolve_repo(explicit: str | None, cwd: Path) -> str:
     if explicit is not None:
         repo = explicit.strip()
-        if not REPO_RE.fullmatch(repo):
-            raise WaveError(EXIT_ARG, f"--repo 格式非法（须为 owner/repo）：{repo}")
+        _need(REPO_RE.fullmatch(repo), f"--repo 格式非法（须为 owner/repo）：{repo}", EXIT_ARG)
         return repo
-    git_bin = os.environ.get("WAVE_READY_GIT_BIN", "").strip() or "git"
     try:
-        m = REMOTE_RE.fullmatch(_run([git_bin, "remote", "get-url", "origin"], cwd, "git remote", timeout=10).strip())
-        if m and REPO_RE.fullmatch(m.group(1)):
-            return m.group(1)
+        m = REMOTE_RE.fullmatch(_run([os.environ.get("WAVE_READY_GIT_BIN", "").strip() or "git", "remote", "get-url", "origin"], cwd, "git remote", timeout=10, c_locale=True).strip())
+        if m and REPO_RE.fullmatch(m.group(1)): return m.group(1)
     except WaveError:
         pass
     data = _gh_json(["repo", "view", "--json", "nameWithOwner"], cwd, "gh repo view")
     nwo = str(data.get("nameWithOwner", "")).strip() if isinstance(data, dict) else ""
-    if not REPO_RE.fullmatch(nwo):
-        raise WaveError(EXIT_EXTERNAL, f"无法推断合法 GitHub 仓库：{nwo!r}")
+    _need(REPO_RE.fullmatch(nwo), f"无法推断合法 GitHub 仓库：{nwo!r}")
     return nwo
 
+def _node_repo(node: dict[str, Any], label: str) -> str:
+    r = node.get("repository")
+    nwo = r.get("nameWithOwner").strip() if isinstance(r, dict) and isinstance(r.get("nameWithOwner"), str) else ""
+    _need(REPO_RE.fullmatch(nwo), f"{label} 缺少合法 repository.nameWithOwner")
+    return nwo
 
-def _strip_yaml_comment(raw: str) -> str:
-    q: str | None = None
-    i, n = 0, len(raw)
-    while i < n:
-        ch = raw[i]
-        if q == '"':
-            if ch == "\\" and i + 1 < n:
-                i += 2; continue
-            if ch == '"':
-                q = None
-        elif q == "'":
-            if ch == "'":
-                if i + 1 < n and raw[i + 1] == "'":
-                    i += 2; continue
-                q = None
-        else:
-            if ch in "\"'":
-                q = ch
-            elif ch == "#" and (i == 0 or raw[i - 1] in " \t"):
-                return raw[:i].rstrip()
-        i += 1
-    return raw.rstrip()
+def _check_conn(conn: Any, label: str, page_key: str) -> tuple[list[Any], dict[str, Any]]:
+    _need(isinstance(conn, dict) and isinstance(conn.get("nodes"), list) and isinstance(conn.get("pageInfo"), dict) and type(conn["pageInfo"].get(page_key)) is bool, f"{label} 连接结构或 pageInfo.{page_key} 非法")
+    return conn["nodes"], conn["pageInfo"]
 
+def _check_state(node: dict[str, Any], label: str) -> tuple[str, str]:
+    st = str(node.get("state") or "").upper()
+    _need(st in ("OPEN", "CLOSED"), f"{label} 状态非法或缺失：{node.get('state')!r}")
+    return st, str(node.get("stateReason") or "").upper()
 
-def _parse_quoted(s: str, i: int, raw: str) -> tuple[str, int]:
-    q, i, n, buf = s[i], i + 1, len(s), []
-    while i < n:
-        ch = s[i]
-        if q == "'":
-            if ch == "'":
-                if i + 1 < n and s[i + 1] == "'":
-                    buf.append("'"); i += 2; continue
-                return "".join(buf), i + 1
-            buf.append(ch); i += 1
-        else:
-            if ch == "\\" and i + 1 < n:
-                i += 1; buf.append(s[i]); i += 1; continue
-            if ch == '"':
-                return "".join(buf), i + 1
-            buf.append(ch); i += 1
-    raise WaveError(EXIT_ARG, f"wave-dag 字符串未闭合：{raw}")
-
-
-def _parse_flow_array(s: str, i: int, raw: str) -> tuple[list[Any], int]:
-    i += 1; n = len(s); items: list[Any] = []
-    while i < n:
-        while i < n and s[i] in " ,\t":
-            i += 1
-        if i >= n:
-            break
-        if s[i] == "]":
-            return items, i + 1
-        if s[i] in "\"'":
-            val, i = _parse_quoted(s, i, raw)
-            items.append(val)
-        else:
-            v0 = i
-            while i < n and s[i] not in ",]":
-                i += 1
-            tok = s[v0:i].strip()
-            if tok:
-                items.append(int(tok.lstrip("#")) if re.fullmatch(r"#?-?\d+", tok) else tok)
-    raise WaveError(EXIT_ARG, f"wave-dag 数组未闭合：{raw}")
-
-
-def _parse_flow_item(raw: str) -> dict[str, Any]:
-    s = _strip_yaml_comment(raw).strip()
-    s = s[2:].strip() if s.startswith("- ") else s
-    if not (s.startswith("{") and s.endswith("}")):
-        raise WaveError(EXIT_ARG, f"wave-dag 行格式非法（须为 '- {{ ... }}' 或 JSON 数组）：{raw}")
-    inner, out, i, n = s[1:-1], {}, 0, len(s) - 2
-    while i < n:
-        while i < n and inner[i] in " ,\t":
-            i += 1
-        if i >= n:
-            break
-        if inner[i] in "\"'":
-            key, i = _parse_quoted(inner, i, raw)
-        else:
-            k0 = i
-            while i < n and inner[i] not in ": \t":
-                i += 1
-            key = inner[k0:i].strip()
-        if not key:
-            raise WaveError(EXIT_ARG, f"wave-dag 键名为空：{raw}")
-        if key in out:
-            raise WaveError(EXIT_ARG, f"wave-dag 存在重复键 {key!r}：{raw}")
-        while i < n and inner[i] in " \t":
-            i += 1
-        if i >= n or inner[i] != ":":
-            raise WaveError(EXIT_ARG, f"wave-dag 缺少 ':'：{raw}")
-        i += 1
-        while i < n and inner[i] in " \t":
-            i += 1
-        if i >= n:
-            raise WaveError(EXIT_ARG, f"wave-dag 字段 {key} 缺值：{raw}")
-        if inner[i] == "[":
-            out[key], i = _parse_flow_array(inner, i, raw)
-        elif inner[i] in "\"'":
-            out[key], i = _parse_quoted(inner, i, raw)
-        else:
-            v0 = i
-            while i < n and inner[i] != ",":
-                i += 1
-            val = inner[v0:i].strip()
-            out[key] = int(val) if re.fullmatch(r"-?\d+", val) else val
-        while i < n and inner[i] in " \t":
-            i += 1
-        if i < n and inner[i] != ",":
-            raise WaveError(EXIT_ARG, f"wave-dag 字段缺少 ',' 分隔：{raw}")
+def _unmasked_lines(text: str) -> list[str]:
+    out: list[str] = []; fence: tuple[str, int] | None = None
+    for ln in text.splitlines():
+        if fm := FENCE_RE.match(ln):
+            tok, rest = fm.group(1), fm.group(2)
+            if fence is None and not (tok[0] == "`" and "`" in rest): fence = (tok[0], len(tok)); continue
+            if fence is not None and tok[0] == fence[0] and len(tok) >= fence[1] and not rest.strip(): fence = None; continue
+        if fence is None: out.append(ln)
     return out
 
+def _resolve_comment_status(owner: str, name: str, num: int, conn: Any, cwd: Path) -> tuple[str, str]:
+    seen: set[str] = set(); cur = conn
+    while True:
+        nodes, pi = _check_conn(cur, f"#{num} comments", "hasPreviousPage")
+        last, last_ts = "", ""
+        for c in nodes:
+            if isinstance(c, dict) and isinstance(c.get("body"), str):
+                ts = str(c.get("createdAt") or "")
+                for ln in _unmasked_lines(c["body"]):
+                    if m := STATUS_RE.match(ln): last, last_ts = m.group(1), ts
+        if last or not pi["hasPreviousPage"]: return last, last_ts
+        before = pi.get("startCursor")
+        _need(isinstance(before, str) and before and before not in seen, f"#{num} comments 翻页游标非法或循环：{before!r}")
+        seen.add(before)
+        r_obj = _gh_graphql(COMMENTS_BEFORE_Q, {"owner": owner, "name": name, "number": num, "before": before}, cwd, f"gh graphql comments #{num}").get("repository")
+        iss = r_obj.get("issue") if isinstance(r_obj, dict) else None
+        _need(isinstance(iss, dict), f"前翻 #{num} 评论失败：issue 为空")
+        cur = iss.get("comments")
 
-def _no_dup_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for k, v in pairs:
-        if k in out:
-            raise WaveError(EXIT_ARG, f"wave-dag JSON 存在重复键：{k!r}")
-        out[k] = v
-    return out
+def _pr_issues(repo: str, state: str, cwd: Path) -> dict[int, str]:
+    prs = _gh_json(["pr", "list", "--repo", repo, "--state", state, "--limit", "200", "--json", "number,headRefName,baseRefName,body,mergedAt"], cwd, f"gh pr list ({state})")
+    _need(isinstance(prs, list), f"gh pr list ({state}) 返回结构非 JSON 数组")
+    found: dict[int, str] = {}
+    for pr in prs:
+        _need(isinstance(pr, dict), f"gh pr list ({state}) 含非对象条目")
+        if state == "merged" and str(pr.get("baseRefName") or "").startswith("issue/"): continue
+        ts = str(pr.get("mergedAt") or "")
+        ids = {int(bm.group(1))} if (bm := BRANCH_ISSUE_RE.match(str(pr.get("headRefName") or ""))) else set()
+        if isinstance(pr.get("body"), str): ids.update(int(m.group(1)) for ln in _unmasked_lines(pr["body"]) if (m := LINK_ISSUE_RE.match(ln)))
+        for iid in ids:
+            if iid not in found or ts > found[iid]: found[iid] = ts
+    return found
 
+def _active_worktrees(cwd: Path, allow_non_git: bool = False) -> set[int]:
+    try:
+        out = _run([os.environ.get("WAVE_READY_GIT_BIN", "").strip() or "git", "worktree", "list", "--porcelain"], cwd, "git worktree list", timeout=10, c_locale=True)
+    except WaveError as exc:
+        if allow_non_git and "not a git repository" in exc.message.lower(): return set()
+        raise
+    found: set[int] = set()
+    for block in re.split(r"\r?\n\r?\n", out.strip()):
+        lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        if not lines or any(ln == "prunable" or ln.startswith("prunable ") for ln in lines): continue
+        wt = next((ln[9:].strip() for ln in lines if ln.startswith("worktree ")), "")
+        br = next((ln[18:].strip() for ln in lines if ln.startswith("branch refs/heads/")), "")
+        if bm := BRANCH_ISSUE_RE.match(br): found.add(int(bm.group(1)))
+        elif "detached" in lines and wt and (pm := WT_PATH_ISSUE_RE.search(wt.rstrip("/\\"))): found.add(int(pm.group(1)))
+    return found
 
-def parse_wave_dag(body: str) -> list[dict[str, Any]]:
-    blocks: list[list[str]] = []
-    fence: tuple[str, int] | None = None
-    cur: list[str] = []
-    for ln in body.splitlines():
-        new_fence, is_fence = _next_fence(ln, fence)
-        if is_fence:
-            if fence is None and new_fence is not None:
-                cur = []
-            elif fence is not None and new_fence is None:
-                blocks.append(cur)
-            fence = new_fence
-            continue
-        if fence is not None:
-            cur.append(ln)
-    dag_lines: list[str] | None = None
-    for b in blocks:
-        non_empty = [x for x in b if x.strip()]
-        if non_empty and non_empty[0].strip().lower() in ("# wave-dag", "wave-dag:"):
-            rest = non_empty[1:]
-            while rest and (rest[0].strip().lower() in ("# wave-dag", "wave-dag:") or rest[0].strip().startswith("#")):
-                rest = rest[1:]
-            dag_lines = rest
-            break
-    if dag_lines is None:
-        raise WaveError(EXIT_ARG, "父单正文未找到含 '# wave-dag' 标记的代码块")
-    raw_text = "\n".join(dag_lines).strip()
-    if raw_text.startswith("["):
-        try:
-            items = json.loads(raw_text, object_pairs_hook=_no_dup_pairs)
-        except json.JSONDecodeError as exc:
-            raise WaveError(EXIT_ARG, f"wave-dag JSON 解析失败：{exc}") from exc
-        if not isinstance(items, list):
-            raise WaveError(EXIT_ARG, "wave-dag JSON 须为数组")
-    else:
-        items = [_parse_flow_item(ln) for ln in dag_lines if _strip_yaml_comment(ln).strip()]
-    if not items:
-        raise WaveError(EXIT_ARG, "wave-dag 为空")
-    tasks: list[dict[str, Any]] = []
-    seen: set[int] = set()
-    for it in items:
-        if not isinstance(it, dict):
-            raise WaveError(EXIT_ARG, f"wave-dag 条目非对象：{it!r}")
-        tid, wave, deps, mode = it.get("id"), it.get("wave"), it.get("blocked_by", []), it.get("mode", "real")
-        if type(tid) is not int or tid <= 0 or tid in seen:
-            raise WaveError(EXIT_ARG, f"wave-dag id 非法或重复：{tid!r}")
-        if type(wave) is not int or wave < 0:
-            raise WaveError(EXIT_ARG, f"wave-dag #{tid} wave 须为非负整数：{wave!r}")
-        if not isinstance(deps, list) or any(type(d) is not int or d <= 0 for d in deps) or tid in deps:
-            raise WaveError(EXIT_ARG, f"wave-dag #{tid} blocked_by 非法或自依赖：{deps!r}")
-        if mode not in VALID_MODES:
-            raise WaveError(EXIT_ARG, f"wave-dag #{tid} mode 非法（合法：{sorted(VALID_MODES)}）：{mode!r}")
-        seen.add(tid)
-        entry: dict[str, Any] = {"id": tid, "wave": wave, "blocked_by": deps, "mode": mode}
-        if it.get("contract"):
-            entry["contract"] = str(it["contract"])
-        tasks.append(entry)
-    dep_map = {t["id"]: [d for d in t["blocked_by"] if d in seen] for t in tasks}
+def _check_cycles(tasks: list[dict[str, Any]]) -> None:
+    sub_ids = {t["id"] for t in tasks}
+    dep_map = {t["id"]: [d for d in t["blocked_by"] if isinstance(d, int) and d in sub_ids] for t in tasks}
     color: dict[int, int] = {}
-
     def dfs(u: int) -> None:
         color[u] = 1
         for v in dep_map[u]:
-            if color.get(v) == 1:
-                raise WaveError(EXIT_ARG, f"wave-dag 存在循环依赖（涉及 #{u} -> #{v}）")
-            if color.get(v, 0) == 0:
-                dfs(v)
+            _need(color.get(v) != 1, f"任务图存在循环依赖（涉及 #{u} -> #{v}）", EXIT_ARG)
+            if color.get(v, 0) == 0: dfs(v)
         color[u] = 2
-
-    for tid in seen:
-        if color.get(tid, 0) == 0:
-            dfs(tid)
-    return sorted(tasks, key=lambda x: (x["wave"], x["id"]))
-
-
-def _last_status(comments: list[Any]) -> tuple[str, str]:
-    last, last_ts = "", ""
-    for c in comments:
-        body = c.get("body", "") if isinstance(c, dict) and isinstance(c.get("body"), str) else ""
-        ts = str(c.get("createdAt") or "") if isinstance(c, dict) else ""
-        fence: tuple[str, int] | None = None
-        for ln in body.splitlines():
-            fence, is_fence = _next_fence(ln, fence)
-            if is_fence or fence is not None:
-                continue
-            m = STATUS_RE.match(ln)
-            if m:
-                last, last_ts = m.group(1), ts
-    return last, last_ts
-
-
-def _is_parked(comments: list[Any]) -> bool:
-    return _last_status(comments)[0] == "hive-parked"
-
-
-def _extract_linked_issues(body: str) -> set[int]:
-    found: set[int] = set()
-    fence: tuple[str, int] | None = None
-    for ln in body.splitlines():
-        fence, is_fence = _next_fence(ln, fence)
-        if is_fence or fence is not None:
-            continue
-        m = LINK_ISSUE_RE.match(ln)
-        if m:
-            found.add(int(m.group(1)))
-    return found
-
-
-def _pr_issues_for_state(repo: str, state: str, cwd: Path) -> dict[int, str]:
-    prs = _gh_json(
-        ["pr", "list", "--repo", repo, "--state", state, "--limit", "200", "--json", "number,headRefName,baseRefName,body,mergedAt"],
-        cwd, f"gh pr list ({state})",
-    )
-    if not isinstance(prs, list):
-        raise WaveError(EXIT_EXTERNAL, f"gh pr list ({state}) 返回结构非 JSON 数组")
-    found: dict[int, str] = {}
-    for pr in prs:
-        if not isinstance(pr, dict):
-            raise WaveError(EXIT_EXTERNAL, f"gh pr list ({state}) 含非对象条目")
-        base_ref = str(pr.get("baseRefName") or "")
-        if state == "merged" and base_ref.startswith("issue/"):
-            continue
-        ts = str(pr.get("mergedAt") or "")
-        ids: set[int] = set()
-        bm = BRANCH_ISSUE_RE.match(str(pr.get("headRefName") or ""))
-        if bm:
-            ids.add(int(bm.group(1)))
-        body = pr.get("body")
-        if isinstance(body, str):
-            ids.update(_extract_linked_issues(body))
-        for iid in ids:
-            if iid not in found or ts > found[iid]:
-                found[iid] = ts
-    return found
-
-
-def _active_worktree_issues(cwd: Path, allow_non_git: bool = False) -> set[int]:
-    git_bin = os.environ.get("WAVE_READY_GIT_BIN", "").strip() or "git"
-    try:
-        out = _run([git_bin, "worktree", "list", "--porcelain"], cwd, "git worktree list", timeout=10)
-    except WaveError as exc:
-        if allow_non_git and "not a git repository" in exc.message.lower():
-            return set()
-        raise
-    found: set[int] = set()
-    stanzas: list[list[str]] = []
-    cur: list[str] = []
-    for ln in out.splitlines():
-        if not ln.strip():
-            if cur:
-                stanzas.append(cur); cur = []
-        else:
-            cur.append(ln.strip())
-    if cur:
-        stanzas.append(cur)
-    for st in stanzas:
-        if any(ln == "prunable" or ln.startswith("prunable ") for ln in st):
-            continue
-        wt_path, branch_ref, detached = "", "", False
-        for ln in st:
-            if ln.startswith("worktree "):
-                wt_path = ln[len("worktree "):].strip()
-            elif ln.startswith("branch refs/heads/"):
-                branch_ref = ln[len("branch refs/heads/"):].strip()
-            elif ln == "detached":
-                detached = True
-        bm = BRANCH_ISSUE_RE.match(branch_ref) if branch_ref else None
-        if bm:
-            found.add(int(bm.group(1)))
-        elif detached and wt_path:
-            pm = WT_PATH_ISSUE_RE.search(wt_path.rstrip("/\\"))
-            if pm:
-                found.add(int(pm.group(1)))
-    return found
-
+    for tid in sorted(sub_ids):
+        if color.get(tid, 0) == 0: dfs(tid)
 
 def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False) -> dict[str, Any]:
-    parent_obj = _gh_json(["issue", "view", str(parent), "--repo", repo, "--json", "number,title,body,state"], cwd, "gh issue view parent")
-    if not isinstance(parent_obj, dict) or not isinstance(parent_obj.get("body"), str):
-        raise WaveError(EXIT_EXTERNAL, f"无法读取父单 #{parent} 正文")
-    tasks = parse_wave_dag(parent_obj["body"])
-    wt_issues = _active_worktree_issues(cwd, allow_non_git=allow_non_git)
-    open_pr_issues = _pr_issues_for_state(repo, "open", cwd)
-    merged_pr_issues = _pr_issues_for_state(repo, "merged", cwd)
-    all_ids = sorted({t["id"] for t in tasks} | {d for t in tasks for d in t["blocked_by"]})
-    states = {
-        iid: _gh_json(["issue", "view", str(iid), "--repo", repo, "--json", "number,state,stateReason,comments"], cwd, f"gh issue view #{iid}")
-        for iid in all_ids
-    }
-    done_ids: set[int] = set(); parked_ids: set[int] = set(); cancelled_ids: set[int] = set()
-    for iid, iv in states.items():
-        if not isinstance(iv, dict):
-            raise WaveError(EXIT_EXTERNAL, f"无法读取子单 #{iid}")
-        st = str(iv.get("state") or "").upper()
-        if st not in ("OPEN", "CLOSED"):
-            raise WaveError(EXIT_EXTERNAL, f"子单 #{iid} 状态非法或缺失：{iv.get('state')!r}")
-        raw_cmts = iv.get("comments", [])
-        if not isinstance(raw_cmts, list):
-            raise WaveError(EXIT_EXTERNAL, f"子单 #{iid} comments 字段非数组")
-        reason = str(iv.get("stateReason") or "").upper()
-        status, status_ts = _last_status(raw_cmts)
-        if st == "CLOSED" and reason == "NOT_PLANNED":
-            cancelled_ids.add(iid)
-        elif st == "CLOSED":
-            done_ids.add(iid)
-        elif status == "hive-parked":
-            parked_ids.add(iid)
-        elif iid in merged_pr_issues and iid not in open_pr_issues and iid not in wt_issues:
-            merged_ts = merged_pr_issues[iid]
-            if not (status == "hive-resume" and status_ts and merged_ts and status_ts > merged_ts):
-                done_ids.add(iid)
+    owner, name = repo.split("/", 1)
+    repo_l, cursor, seen_cursors, sub_nodes = repo.lower(), None, set(), {}
+    while True:
+        r_obj = _gh_graphql(SUB_ISSUES_Q, {"owner": owner, "name": name, "parent": parent, "cursor": cursor}, cwd, f"gh graphql subIssues #{parent}").get("repository")
+        p_obj = r_obj.get("issue") if isinstance(r_obj, dict) else None
+        _need(isinstance(p_obj, dict), f"父单 #{parent} 不存在或非 Issue")
+        nodes, pi = _check_conn(p_obj.get("subIssues"), f"父单 #{parent} subIssues", "hasNextPage")
+        for n in nodes:
+            _need(isinstance(n, dict) and type(n.get("number")) is int and n["number"] > 0 and isinstance(n.get("title"), str), f"父单 #{parent} 含非法 subIssue 节点")
+            n_repo = _node_repo(n, f"子单 #{n['number']}")
+            _need(n_repo.lower() == repo_l, f"跨仓 subIssue 不受支持：{n_repo}#{n['number']}（当前仓库 {repo}）")
+            sub_nodes.setdefault(n["number"], n)
+        if not pi["hasNextPage"]: break
+        cursor = pi.get("endCursor")
+        _need(isinstance(cursor, str) and cursor and cursor not in seen_cursors, f"父单 #{parent} subIssues 翻页游标非法或循环：{cursor!r}")
+        seen_cursors.add(cursor)
+    _need(sub_nodes, f"父单 #{parent} 无原生 subIssues（请先使用 link 挂载子单）", EXIT_ARG)
+
+    norm = lambda k: k.lower() if isinstance(k, str) else k
+    tasks: list[dict[str, Any]] = []; sub_state: dict[int, tuple[str, str]] = {}; ext_same: dict[int, tuple[str, str]] = {}
+    done_k: set[int | str] = set(); parked_k: set[int | str] = set(); cancelled_k: set[int | str] = set()
+    for tid in sorted(sub_nodes):
+        n = sub_nodes[tid]
+        sub_state[tid] = _check_state(n, f"子单 #{tid}")
+        bb_nodes, bb_pi = _check_conn(n.get("blockedBy"), f"子单 #{tid} blockedBy", "hasNextPage")
+        _need(not bb_pi["hasNextPage"], f"子单 #{tid} blockedBy 超 20 条发生截断（hasNextPage=true），拒绝计算")
+        deps: dict[int | str, int | str] = {}
+        for b in bb_nodes:
+            _need(isinstance(b, dict) and type(b.get("number")) is int and b["number"] > 0, f"子单 #{tid} 含非法 blockedBy 节点")
+            b_st, b_reason = _check_state(b, f"子单 #{tid} 的 blockedBy #{b['number']}")
+            b_repo = _node_repo(b, f"子单 #{tid} 的 blockedBy #{b['number']}")
+            if b_repo.lower() == repo_l:
+                deps[b["number"]] = b["number"]
+                if b["number"] not in sub_nodes: ext_same[b["number"]] = (b_st, b_reason)
+            else:
+                key = f"{b_repo}#{b['number']}"
+                deps[key.lower()] = key
+                if b_st == "CLOSED": (cancelled_k if b_reason == "NOT_PLANNED" else done_k).add(key.lower())
+        tasks.append({"id": tid, "title": n["title"], "blocked_by": sorted(deps.values(), key=lambda x: (0, x, "") if isinstance(x, int) else (1, 0, x.lower()))})
+    _check_cycles(tasks)
+
+    wt_issues = _active_worktrees(cwd, allow_non_git=allow_non_git)
+    open_prs, merged_prs = _pr_issues(repo, "open", cwd), _pr_issues(repo, "merged", cwd)
+    def classify(iid: int, st: str, reason: str, status: str, ts: str) -> None:
+        if st == "CLOSED": (cancelled_k if reason == "NOT_PLANNED" else done_k).add(iid)
+        elif status == "hive-parked": parked_k.add(iid)
+        elif iid in merged_prs and iid not in open_prs and iid not in wt_issues and not (status == "hive-resume" and ts and merged_prs[iid] and ts > merged_prs[iid]): done_k.add(iid)
+
+    for tid, n in sub_nodes.items():
+        st, reason = sub_state[tid]
+        classify(tid, st, reason, *(_resolve_comment_status(owner, name, tid, n.get("comments"), cwd) if st == "OPEN" else ("", "")))
+    ext_open: list[int] = []
+    for eid, (est, er) in sorted(ext_same.items()):
+        if est == "CLOSED": classify(eid, est, er, "", "")
+        else: ext_open.append(eid)
+    for i in range(0, len(ext_open), 50):
+        batch = ext_open[i:i + 50]
+        fields = " ".join(f"i{x}:issue(number:{x}){{number comments(last:50){{pageInfo{{hasPreviousPage startCursor}} nodes{{body createdAt}}}}}}" for x in batch)
+        r_obj = _gh_graphql(f"query($owner:String!,$name:String!){{repository(owner:$owner,name:$name){{{fields}}}}}", {"owner": owner, "name": name}, cwd, "gh graphql external blockers").get("repository")
+        _need(isinstance(r_obj, dict), "外部前置单补查缺少 repository 对象")
+        for eid in batch:
+            iss = r_obj.get(f"i{eid}")
+            _need(isinstance(iss, dict), f"外部前置单 #{eid} 不存在或无法读取")
+            classify(eid, *ext_same[eid], *_resolve_comment_status(owner, name, eid, iss.get("comments"), cwd))
+
     done, cancelled, parked, running, ready, blocked = [], [], [], [], [], []
     for t in tasks:
         tid = t["id"]
-        if tid in cancelled_ids:
-            cancelled.append(t)
-        elif tid in done_ids:
-            done.append(t)
-        elif tid in parked_ids:
-            parked.append(t)
-        elif tid in wt_issues or tid in open_pr_issues:
-            running.append(t)
-        else:
-            waiting = [d for d in t["blocked_by"] if d not in done_ids]
-            if not waiting:
-                ready.append(t)
-            else:
-                blocked.append({
-                    **t, "waiting_on": waiting,
-                    "waiting_on_parked": [d for d in waiting if d in parked_ids],
-                    "waiting_on_cancelled": [d for d in waiting if d in cancelled_ids],
-                })
-    return {
-        "ok": True, "parent": parent, "repo": repo,
-        "ready_to_spawn": ready, "running": running, "blocked": blocked,
-        "parked": parked, "done": done, "cancelled": cancelled,
-        "queue_drained": len(ready) == 0 and len(running) == 0,
-    }
+        if tid in cancelled_k: cancelled.append(t)
+        elif tid in done_k: done.append(t)
+        elif tid in parked_k: parked.append(t)
+        elif tid in wt_issues or tid in open_prs: running.append(t)
+        elif waiting := [d for d in t["blocked_by"] if norm(d) not in done_k]:
+            blocked.append({**t, "waiting_on": waiting, "waiting_on_parked": [d for d in waiting if norm(d) in parked_k], "waiting_on_cancelled": [d for d in waiting if norm(d) in cancelled_k]})
+        else: ready.append(t)
+    return {"ok": True, "parent": parent, "repo": repo, "ready_to_spawn": ready, "running": running, "blocked": blocked, "parked": parked, "done": done, "cancelled": cancelled, "queue_drained": not ready and not running}
 
+def _parse_blocked_by(raw_list: list[str] | None, parent: int, child: int) -> list[int]:
+    out: list[int] = []; seen: set[int] = set()
+    for raw in raw_list or []:
+        for seg in raw.split(","):
+            tok = seg.strip()
+            _need(re.fullmatch(r"\d+", tok) and int(tok) > 0, f"--blocked-by 含空段或非正整数：{raw!r}", EXIT_ARG)
+            val = int(tok)
+            _need(val not in (child, parent), f"--blocked-by 禁止包含子单 #{child} 或父单 #{parent}：{val}", EXIT_ARG)
+            if val not in seen: seen.add(val); out.append(val)
+    return out
 
-def _fmt_task(t: dict[str, Any]) -> str:
-    extra = f", contract={t['contract']}" if t.get("contract") else ""
-    wait = f" (waiting {','.join('#' + str(d) for d in t['waiting_on'])})" if t.get("waiting_on") else ""
-    return f"#{t['id']}[W{t['wave']},mode={t['mode']}{extra}]{wait}"
+def link_issue(parent: int, child: int, blocked_by: list[int], repo: str, cwd: Path) -> dict[str, Any]:
+    owner, name = repo.split("/", 1)
+    b_fields = " ".join(f"b{b}:issue(number:{b}){{id number}}" for b in blocked_by)
+    q = f"query($owner:String!,$name:String!){{repository(owner:$owner,name:$name){{parent:issue(number:{parent}){{id number}} child:issue(number:{child}){{id number parent{{number repository{{nameWithOwner}}}} blockedBy(first:100){{pageInfo{{hasNextPage}} nodes{{number repository{{nameWithOwner}}}}}}}} {b_fields}}}}}"
+    r_obj = _gh_graphql(q, {"owner": owner, "name": name}, cwd, "gh graphql link precheck").get("repository")
+    _need(isinstance(r_obj, dict), "link 预检缺少 repository 对象")
+    def _nid(key: str, desc: str) -> tuple[dict[str, Any], str]:
+        node = r_obj.get(key)
+        _need(isinstance(node, dict) and isinstance(node.get("id"), str) and node["id"], f"{desc} 不存在或非 Issue")
+        return node, node["id"]
+    _, p_id = _nid("parent", f"父单 #{parent}")
+    c_node, c_id = _nid("child", f"子单 #{child}")
+    b_ids = {b: _nid(f"b{b}", f"前置单 #{b}")[1] for b in blocked_by}
 
+    repo_l, already_sub, cur_p = repo.lower(), False, c_node.get("parent")
+    if cur_p is not None:
+        _need(isinstance(cur_p, dict) and type(cur_p.get("number")) is int and cur_p["number"] > 0, f"子单 #{child} 现有 parent 结构非法")
+        cp_repo = _node_repo(cur_p, f"子单 #{child} 现有 parent")
+        _need(cp_repo.lower() == repo_l and cur_p["number"] == parent, f"子单 #{child} 已挂于其他父单 {cp_repo}#{cur_p['number']}，拒绝挂载至 {repo}#{parent}", EXIT_ARG)
+        already_sub = True
+    bb_nodes, bb_pi = _check_conn(c_node.get("blockedBy"), f"子单 #{child} blockedBy", "hasNextPage")
+    _need(not bb_pi["hasNextPage"], f"子单 #{child} 现有 blockedBy 超 100 条截断（hasNextPage=true），拒绝挂载")
+    existing_bb: set[int] = set()
+    for bn in bb_nodes:
+        _need(isinstance(bn, dict) and type(bn.get("number")) is int and bn["number"] > 0, f"子单 #{child} 现有 blockedBy 含非法节点")
+        if _node_repo(bn, f"子单 #{child} 现有 blockedBy").lower() == repo_l: existing_bb.add(bn["number"])
+
+    added_bb: list[int] = []; skipped_bb: list[int] = []
+    for b in blocked_by:
+        if b in existing_bb: skipped_bb.append(b)
+        else: _gh_graphql(ADD_BLOCKED_BY_M, {"childId": c_id, "blockerId": b_ids[b]}, cwd, f"addBlockedBy #{child}<-#{b}"); added_bb.append(b)
+    sub_added = False
+    if not already_sub:
+        _gh_graphql(ADD_SUB_ISSUE_M, {"parentId": p_id, "childId": c_id}, cwd, f"addSubIssue #{parent}->#{child}")
+        sub_added = True
+    return {"ok": True, "repo": repo, "parent": parent, "child": child, "added_blocked_by": added_bb, "skipped_blocked_by": skipped_bb, "sub_issue_added": sub_added}
 
 def main(argv: list[str] | None = None) -> int:
-    raw_argv = sys.argv[1:] if argv is None else argv
-    as_json = "--json" in raw_argv
-    p = argparse.ArgumentParser(description="无状态父单 wave-dag 流式就绪队列计算器")
+    raw = sys.argv[1:] if argv is None else argv
+    is_link, as_json = bool(raw and raw[0] == "link"), "--json" in raw
+    p = argparse.ArgumentParser(description="GitHub 原生 subIssues/blockedBy 就绪队列查询与拆单挂载（子命令：link）")
     p.add_argument("--parent", required=True, type=int)
+    if is_link: p.add_argument("--child", required=True, type=int); p.add_argument("--blocked-by", action="append", default=None)
     p.add_argument("--repo"); p.add_argument("--cwd"); p.add_argument("--json", action="store_true")
     try:
-        args = p.parse_args(raw_argv); as_json = args.json
-        if args.parent <= 0:
-            raise WaveError(EXIT_ARG, f"--parent 必须为正整数：{args.parent}")
+        args = p.parse_args(raw[1:] if is_link else raw); as_json = args.json
+        _need(args.parent > 0, f"--parent 必须为正整数：{args.parent}", EXIT_ARG)
         cwd = Path(args.cwd).resolve() if args.cwd else Path.cwd()
-        if not cwd.is_dir():
-            raise WaveError(EXIT_ARG, f"--cwd 不存在或非目录：{cwd}")
-        res = compute_queue(args.parent, _resolve_repo(args.repo, cwd), cwd, allow_non_git=args.repo is not None)
+        _need(cwd.is_dir(), f"--cwd 不存在或非目录：{cwd}", EXIT_ARG)
+        if is_link:
+            _need(args.child > 0 and args.child != args.parent, f"--child 必须为正整数且不能等于 --parent：{args.child}", EXIT_ARG)
+            res = link_issue(args.parent, args.child, _parse_blocked_by(args.blocked_by, args.parent, args.child), _resolve_repo(args.repo, cwd), cwd)
+        else:
+            res = compute_queue(args.parent, _resolve_repo(args.repo, cwd), cwd, allow_non_git=args.repo is not None)
     except SystemExit as exc:
         return int(exc.code) if isinstance(exc.code, int) else EXIT_ARG
     except WaveError as exc:
-        if as_json:
-            print(json.dumps({"ok": False, "exit_code": exc.code, "error": exc.message}, ensure_ascii=False))
-        else:
-            print(f"ERROR ({exc.code}): {exc.message}", file=sys.stderr)
+        print(json.dumps({"ok": False, "exit_code": exc.code, "error": exc.message}, ensure_ascii=False)) if as_json else print(f"ERROR ({exc.code}): {exc.message}", file=sys.stderr)
         return exc.code
-    if as_json:
-        print(json.dumps(res, ensure_ascii=False))
+    if as_json: print(json.dumps(res, ensure_ascii=False))
+    elif is_link: print(f"LINKED: parent=#{res['parent']} child=#{res['child']} sub_issue_added={str(res['sub_issue_added']).lower()} added_blocked_by={res['added_blocked_by']} skipped_blocked_by={res['skipped_blocked_by']}")
     else:
+        fmt = lambda t: f"#{t['id']}" + (f" (waiting {','.join(f'#{d}' if isinstance(d, int) else d for d in t['waiting_on'])})" if t.get("waiting_on") else "")
         for label, key in (("READY_TO_SPAWN", "ready_to_spawn"), ("RUNNING", "running"), ("PARKED", "parked"), ("BLOCKED", "blocked"), ("DONE", "done"), ("CANCELLED", "cancelled")):
-            vals = ", ".join(_fmt_task(t) for t in res[key]) or "(none)"
-            print(f"{label}: {vals}")
+            print(f"{label}: {', '.join(fmt(t) for t in res[key]) or '(none)'}")
         print(f"QUEUE_DRAINED: {str(res['queue_drained']).lower()}")
     return EXIT_OK
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
