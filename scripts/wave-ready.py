@@ -23,6 +23,10 @@ class WaveError(Exception):
     def __init__(self, code: int, message: str) -> None:
         super().__init__(message); self.code, self.message = code, message
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise WaveError(EXIT_ARG, message)
+
 def _need(cond: Any, msg: str, code: int = EXIT_EXTERNAL) -> None:
     if not cond: raise WaveError(code, msg)
 
@@ -152,7 +156,7 @@ def _check_cycles(tasks: list[dict[str, Any]]) -> None:
     for tid in sorted(sub_ids):
         if color.get(tid, 0) == 0: dfs(tid)
 
-def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False) -> dict[str, Any]:
+def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False, max_in_flight: int = 0, scope: str = "repo") -> dict[str, Any]:
     owner, name = repo.split("/", 1)
     repo_l, cursor, seen_cursors, sub_nodes = repo.lower(), None, set(), {}
     while True:
@@ -224,11 +228,40 @@ def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False
         if tid in cancelled_k: cancelled.append(t)
         elif tid in done_k: done.append(t)
         elif tid in parked_k: parked.append(t)
-        elif tid in wt_issues or tid in open_prs: running.append(t)
+        elif tid in wt_issues or tid in open_prs: running.append({**t, "has_worktree": tid in wt_issues, "has_open_pr": tid in open_prs})
         elif waiting := [d for d in t["blocked_by"] if norm(d) not in done_k]:
             blocked.append({**t, "waiting_on": waiting, "waiting_on_parked": [d for d in waiting if norm(d) in parked_k], "waiting_on_cancelled": [d for d in waiting if norm(d) in cancelled_k]})
         else: ready.append(t)
-    return {"ok": True, "parent": parent, "repo": repo, "ready_to_spawn": ready, "running": running, "blocked": blocked, "parked": parked, "done": done, "cancelled": cancelled, "queue_drained": not ready and not running}
+
+    repo_in_flight_ids = (wt_issues | set(open_prs)) - (done_k | cancelled_k | parked_k)
+    other_repo_in_flight = sorted(repo_in_flight_ids - {t["id"] for t in running})
+    in_flight_count = len(repo_in_flight_ids) if scope == "repo" else len(running)
+    queued_by_limit: list[dict[str, Any]] = []
+    available_slots: int | None = None
+    if max_in_flight > 0:
+        children: dict[int, list[int]] = {t["id"]: [] for t in tasks}
+        for t in tasks:
+            if t["id"] not in done_k and t["id"] not in cancelled_k:
+                for d in t["blocked_by"]:
+                    if isinstance(d, int) and d in children: children[d].append(t["id"])
+        memo: dict[int, frozenset[int]] = {}
+        def _reach(u: int) -> frozenset[int]:
+            if u not in memo:
+                s: set[int] = set()
+                for v in children[u]: s.add(v); s.update(_reach(v))
+                memo[u] = frozenset(s)
+            return memo[u]
+        ready.sort(key=lambda t: (-len(_reach(t["id"])), t["id"]))
+        available_slots = max(0, max_in_flight - in_flight_count)
+        queued_by_limit, ready = ready[available_slots:], ready[:available_slots]
+    return {
+        "ok": True, "parent": parent, "repo": repo, "ready_to_spawn": ready, "running": running,
+        "blocked": blocked, "parked": parked, "done": done, "cancelled": cancelled,
+        "max_in_flight": max_in_flight if max_in_flight > 0 else None, "scope": scope,
+        "in_flight_count": in_flight_count, "parent_running_count": len(running),
+        "other_repo_in_flight": other_repo_in_flight, "available_slots": available_slots,
+        "queued_by_limit": queued_by_limit, "queue_drained": not ready and not running and not queued_by_limit,
+    }
 
 def _parse_blocked_by(raw_list: list[str] | None, parent: int, child: int) -> list[int]:
     out: list[int] = []; seen: set[int] = set()
@@ -281,9 +314,10 @@ def link_issue(parent: int, child: int, blocked_by: list[int], repo: str, cwd: P
 def main(argv: list[str] | None = None) -> int:
     raw = sys.argv[1:] if argv is None else argv
     is_link, as_json = bool(raw and raw[0] == "link"), "--json" in raw
-    p = argparse.ArgumentParser(description="GitHub 原生 subIssues/blockedBy 就绪队列查询与拆单挂载（子命令：link）")
+    p = _Parser(description="GitHub 原生 subIssues/blockedBy 就绪队列查询与拆单挂载（子命令：link）")
     p.add_argument("--parent", required=True, type=int)
     if is_link: p.add_argument("--child", required=True, type=int); p.add_argument("--blocked-by", action="append", default=None)
+    else: p.add_argument("--max-in-flight", default="0"); p.add_argument("--scope", default="repo")
     p.add_argument("--repo"); p.add_argument("--cwd"); p.add_argument("--json", action="store_true")
     try:
         args = p.parse_args(raw[1:] if is_link else raw); as_json = args.json
@@ -294,7 +328,9 @@ def main(argv: list[str] | None = None) -> int:
             _need(args.child > 0 and args.child != args.parent, f"--child 必须为正整数且不能等于 --parent：{args.child}", EXIT_ARG)
             res = link_issue(args.parent, args.child, _parse_blocked_by(args.blocked_by, args.parent, args.child), _resolve_repo(args.repo, cwd), cwd)
         else:
-            res = compute_queue(args.parent, _resolve_repo(args.repo, cwd), cwd, allow_non_git=args.repo is not None)
+            _need(re.fullmatch(r"\d+", args.max_in_flight), f"--max-in-flight 必须为非负整数：{args.max_in_flight!r}", EXIT_ARG)
+            _need(args.scope in ("repo", "parent"), f"--scope 必须为 repo 或 parent：{args.scope!r}", EXIT_ARG)
+            res = compute_queue(args.parent, _resolve_repo(args.repo, cwd), cwd, allow_non_git=args.repo is not None, max_in_flight=int(args.max_in_flight), scope=args.scope)
     except SystemExit as exc:
         return int(exc.code) if isinstance(exc.code, int) else EXIT_ARG
     except WaveError as exc:
@@ -307,6 +343,9 @@ def main(argv: list[str] | None = None) -> int:
         for label, key in (("READY_TO_SPAWN", "ready_to_spawn"), ("RUNNING", "running"), ("PARKED", "parked"), ("BLOCKED", "blocked"), ("DONE", "done"), ("CANCELLED", "cancelled")):
             print(f"{label}: {', '.join(fmt(t) for t in res[key]) or '(none)'}")
         print(f"QUEUE_DRAINED: {str(res['queue_drained']).lower()}")
+        if res["max_in_flight"] is not None:
+            print(f"QUEUED_BY_LIMIT: {', '.join(fmt(t) for t in res['queued_by_limit']) or '(none)'}")
+            print(f"CONCURRENCY: scope={res['scope']} in_flight={res['in_flight_count']}/{res['max_in_flight']} (parent={res['parent_running_count']}, other={len(res['other_repo_in_flight'])}) available_slots={res['available_slots']}")
     return EXIT_OK
 
 if __name__ == "__main__":
