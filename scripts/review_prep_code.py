@@ -26,7 +26,7 @@ GENERIC_SYMBOLS: set[str] = {
     "get", "set", "run", "init", "main", "create", "update", "delete", "check", "validate",
     "handle", "render", "save", "parse", "load", "read", "write", "send", "close", "open",
     "start", "stop", "list", "find", "fetch", "build", "format", "process", "execute", "apply",
-    "reset", "clear", "add", "remove", "put", "post", "patch", "call", "test", "helper",
+    "reset", "clear", "add", "remove", "put", "post", "patch", "call", "test", "helper", "match", "search",
     "utils", "config", "index", "default", "items", "value", "values", "data", "error", "result", "status", "type",
 }
 NON_PY_KEYWORDS: set[str] = {
