@@ -1,11 +1,13 @@
+> 历史快照（2026-12-25）：本规格已随父单 `#276`（`#277`、`#278`）全部实施收口，现状以 [ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md) 与 [review-contract.md](../../../references/25-standards/review-contract.md) 为准。
+
 # 规格：spec-flow 统一审核引擎、方案寻优解耦、拆单倒置、原子并发与禁轮询
 
 - **日期**：2026-12-25
 - **状态**：终稿（已完成 D1 确认计划与第 3 拍 2 名零历史上下文只读 `Critic` 方案寻优与防腐盲审，18 条原始发现全量收敛至 `本期改 14` / `砍简 4` / `暂不做 0`，待 D2 正式选审）
 - **目标分支**：`main`（基线 `1213dae6a63ed7ed2961c91e7e73d59d024f1db4`）
 - **形态**：**无页面**（统一审核前置工具 + `wave-ready.py` 并发槽位增量 + 现行规则最小减法替换 + 单测/Eval/文档/ADR 同步）；**`N=2` 串行拆分 + 1 跟踪父单**（Wave 1 `S1` 工具交付与真实历史 PR 只读验包 → Wave 2 `S2` 统筹者主导规则/元数据/README/Eval/ADR 生效与组件 3 manifest；详单见 `§七`）；**观察式例外**：无
-- **关联长期 ADR**：[ADR-20261225-unified-review-engine-and-slim-delivery](../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md)
-- **治理组件判定**（按 [spec-governance.md](../../references/25-standards/spec-governance.md)）：
+- **关联长期 ADR**：[ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md)
+- **治理组件判定**（按 [spec-governance.md](../../../references/25-standards/spec-governance.md)）：
   - **精简底座**：启用（决定索引 + 局部决定正文 + 反熵增三问终稿 + 可推翻例子 + 验收标准 + 方案寻优追踪表）。
   - **组件 1（跨切面范围盘点表）**：不触发（非跨业务 CRUD 入口或租户/角色分层权控）。
   - **组件 2（多文档 / ADR / 派生视图治理）**：**触发**（新增正式长期 ADR 部分取代 3 份现行 ADR，并含 `§七` 切分表与验收标准；`§二` 含完整 5 列覆盖图与 5 字段 owner 对账，底座 ID `SR-1`–`SR-7` 零重编并追加工具契约 ID `SR-8`/`SR-9`）。
@@ -45,12 +47,12 @@
 
 | ID | 决定（一句话） | 来源 | 覆盖（章节 / 验收） | 状态 |
 |---|---|---|---|---|
-| `SR-1` | 入口一刀切闸门与直接干 5 行变更卡：新需求未明示形态前先问「直接开工 vs 开 Spec」（4 红线与 5 行卡唯一正文下沉 `direct.md`，`10-stages.md` 仅 1 句替换；用户当轮已明示清晰小改直改不弹计划卡也不先停等否决口）；直接开工贴 5 行卡入 PR 作 D4 审基线（全流程 1 审）；凡出 Spec/ADR 必保 D2 + D4 双审 | [ADR-20261225-unified-review-engine-and-slim-delivery](../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-1-入口一刀切闸门与直接干-5-行变更卡) | §三、§六(例 2)、§七(`S2`) | 已拍板 |
-| `SR-2` | 方案寻优与 D2 审核彻底解耦：保留 `hive-critique` 正名为「方案寻优（追上限：性能 10–100x 更优解法 / 架构极简 / 长期防腐）」，1–2 独立分身吃 `review-prep.py` 简报，剥离合规/格式检查，仅明显无架构/性能寻优空间小 Spec 标因跳过；D2 只守底线（已寻优默认推荐 1 人轻审，高危或未寻优复杂 Spec 升 2 人互斥重审） | [ADR-20261225-unified-review-engine-and-slim-delivery](../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-2-方案期方案寻优原打靶与d2-放行审核职责彻底解耦) | §三、§六(例 2)、§七(`S2`) | 已拍板 |
-| `SR-3` | 统一审核引擎、可配置风险触发与极简实锤报告：合并方案/代码审前置为 `scripts/review-prep.py`（0 Token 零误报硬质检 + 差异化弹性备料包 + 不可信只读数据块隔离）；最高风险优先 + Fail-Closed（永不被 R2 覆盖）+ `AGENTS.md` 9 行块外可选 `- 高危路径：`（只 union 追加不清空基线）；全部阈值支持 CLI / `--config` 覆盖并跑 15–20 单轻校准；`epoch >= 1` 重画基线 `R1` 升 `heavy`；废除 `[纯文档]` 四段大表与 7 类标签统一三块实锤报告 | [ADR-20261225-unified-review-engine-and-slim-delivery](../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-3-统一审核引擎可配置风险触发最高风险优先--fail-closed与极简实锤报告) | §三、§四、§六(例 1/2/3)、§七(`S1`/`S2`) | 已拍板 |
-| `SR-4` | 拆单举证责任倒置：废除命中跨端/`≥2` 页维持 `N=1` 须写免拆举证（缺则 D2 阻断）；改为默认 `N=1` 零举证，仅欲拆 `N≥2` 过拆单三问（单 PR 审不清 / 垂直边界零隐式联动 / 并行收益 > N-1 倍审合税）；跨多域数千行超巨单允许 D2 给「建议拆分」非阻断提示；保留 `N≥2` 四项阻断、全串行举证红线与 `≤ 500` 字工蜂 Brief | [ADR-20261225-unified-review-engine-and-slim-delivery](../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-4-拆单举证责任倒置) | §三、§六(例 2)、§七(`S2`) | 已拍板 |
-| `SR-5` | 并发按「原子工作单元」限流（可配置）：施工按同仓在途未合 WIP 子单数限流（`wave-ready.py --max-in-flight`，默认推荐 `4` 可改，同仓 `--scope repo` + 关键路径下游解锁数优先）；审核按同仓在飞 PR 审单组原子占额（默认 `2` 可改，重审 Lane A+B 捆绑占 1 个 PR 槽、同进同出，消灭半套卡死） | [ADR-20261225-unified-review-engine-and-slim-delivery](../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-5-并发按原子工作单元限流可配置) | §三、§五、§六(例 3)、§七(`S1`/`S2`) | 已拍板 |
-| `SR-6` | 全局禁用 Agent `Bash(sleep)` 轮询与本机 Hook 解耦：跨 Harness 规范写死派发子代理、裁决官或后台任务后一律走宿主原生收回机制、严禁 `Bash(sleep)` 循环轮询；仓外本机 `~/.claude/hooks/` 待 `S1` 验包合并后再单独配置 | [ADR-20261225-unified-review-engine-and-slim-delivery](../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-6-全局禁用-agent-bashsleep-轮询与本机-hook-解耦) | §三、§六(例 1)、§七(`S2`) | 已拍板 |
+| `SR-1` | 入口一刀切闸门与直接干 5 行变更卡：新需求未明示形态前先问「直接开工 vs 开 Spec」（4 红线与 5 行卡唯一正文下沉 `direct.md`，`10-stages.md` 仅 1 句替换；用户当轮已明示清晰小改直改不弹计划卡也不先停等否决口）；直接开工贴 5 行卡入 PR 作 D4 审基线（全流程 1 审）；凡出 Spec/ADR 必保 D2 + D4 双审 | [ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-1-入口一刀切闸门与直接干-5-行变更卡) | §三、§六(例 2)、§七(`S2`) | 已拍板 |
+| `SR-2` | 方案寻优与 D2 审核彻底解耦：保留 `hive-critique` 正名为「方案寻优（追上限：性能 10–100x 更优解法 / 架构极简 / 长期防腐）」，1–2 独立分身吃 `review-prep.py` 简报，剥离合规/格式检查，仅明显无架构/性能寻优空间小 Spec 标因跳过；D2 只守底线（已寻优默认推荐 1 人轻审，高危或未寻优复杂 Spec 升 2 人互斥重审） | [ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-2-方案期方案寻优原打靶与d2-放行审核职责彻底解耦) | §三、§六(例 2)、§七(`S2`) | 已拍板 |
+| `SR-3` | 统一审核引擎、可配置风险触发与极简实锤报告：合并方案/代码审前置为 `scripts/review-prep.py`（0 Token 零误报硬质检 + 差异化弹性备料包 + 不可信只读数据块隔离）；最高风险优先 + Fail-Closed（永不被 R2 覆盖）+ `AGENTS.md` 9 行块外可选 `- 高危路径：`（只 union 追加不清空基线）；全部阈值支持 CLI / `--config` 覆盖并跑 15–20 单轻校准；`epoch >= 1` 重画基线 `R1` 升 `heavy`；废除 `[纯文档]` 四段大表与 7 类标签统一三块实锤报告 | [ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-3-统一审核引擎可配置风险触发最高风险优先--fail-closed与极简实锤报告) | §三、§四、§六(例 1/2/3)、§七(`S1`/`S2`) | 已拍板 |
+| `SR-4` | 拆单举证责任倒置：废除命中跨端/`≥2` 页维持 `N=1` 须写免拆举证（缺则 D2 阻断）；改为默认 `N=1` 零举证，仅欲拆 `N≥2` 过拆单三问（单 PR 审不清 / 垂直边界零隐式联动 / 并行收益 > N-1 倍审合税）；跨多域数千行超巨单允许 D2 给「建议拆分」非阻断提示；保留 `N≥2` 四项阻断、全串行举证红线与 `≤ 500` 字工蜂 Brief | [ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-4-拆单举证责任倒置) | §三、§六(例 2)、§七(`S2`) | 已拍板 |
+| `SR-5` | 并发按「原子工作单元」限流（可配置）：施工按同仓在途未合 WIP 子单数限流（`wave-ready.py --max-in-flight`，默认推荐 `4` 可改，同仓 `--scope repo` + 关键路径下游解锁数优先）；审核按同仓在飞 PR 审单组原子占额（默认 `2` 可改，重审 Lane A+B 捆绑占 1 个 PR 槽、同进同出，消灭半套卡死） | [ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-5-并发按原子工作单元限流可配置) | §三、§五、§六(例 3)、§七(`S1`/`S2`) | 已拍板 |
+| `SR-6` | 全局禁用 Agent `Bash(sleep)` 轮询与本机 Hook 解耦：跨 Harness 规范写死派发子代理、裁决官或后台任务后一律走宿主原生收回机制、严禁 `Bash(sleep)` 循环轮询；仓外本机 `~/.claude/hooks/` 待 `S1` 验包合并后再单独配置 | [ADR-20261225-unified-review-engine-and-slim-delivery](../../decisions/2026-12-25-unified-review-engine-and-slim-delivery.md#sr-6-全局禁用-agent-bashsleep-轮询与本机-hook-解耦) | §三、§六(例 1)、§七(`S2`) | 已拍板 |
 | `SR-7` | 规定仓内 11 份规则/Playbook 精确减法替换、必读核守 `< 14,000` 字（守 `HM-1`）、全部既有 H2/H3 锚点保活、`specflow_meta.py` / `test-check-docs.py`（`# 4/# 5/# 5b/# 5i/# 5j`）守卫切换、双语 README 与 `references/README.md`、7 条受影响 Eval（`15`/`22`/`27`/`29`/`33`/`36`/`37`）与 `test-run-eval.py`、第 33 条案例、3 份旧 ADR 顶部互链、组件 3 两段 manifest 门禁与独立 `git grep` 清查，以及 `N=2` 串行切分 | 本 spec §2.2（2026-12-25 落盘、同步与拆分唯一正文） | §三、§七(`S1`/`S2`) | 已拍板 |
 | `SR-8` | 冻结 `scripts/review-prep.py` 零依赖 Python 3 统一 CLI 入口（允许内部按需拆只读子模块）、3 级配置优先级（CLI > `--config` > `AGENTS.md` 9 行块外独立节 `- 高危路径：` > 默认）、三点 `merge-base` diff 与 `--prev-head` rebase 保护、单批多 `-e` `git grep <head>` 1 跳调用提取 + 模块导入层收窄、Spec/Code 差异化弹性预算与不可信数据块隔离、词段高危路径 + Fail-Closed 退出码边界、零误报硬质检 vs `SPEC_LINT_WARNINGS` 及离线单测注入契约 | 本 spec §四（2026-12-25 统一审核前置工具唯一契约正文） | §三、§四、§六(例 1/2/3)、§七(`S1`) | 已拍板 |
 | `SR-9` | 冻结 `scripts/wave-ready.py`（`≤ 380` 行）可选 `--max-in-flight`（字符串接参统一 `exit 2` JSON 错误信封）与 `--scope {repo,parent}`（默认 `repo` 零额外 API 成本复用全仓 worktree ∪ 开放 PR）、关键路径 `unblocks_count` 排序、`has_worktree`/`has_open_pr` 透明标注、`queued_by_limit` 及 `queue_drained` 防漏判契约 | 本 spec §五（2026-12-25 施工并发槽位增量唯一契约正文） | §三、§五、§六(例 3)、§七(`S1`) | 已拍板 |
@@ -210,7 +212,7 @@
 
 ## 七、切分表与验收标准（派生视图 · `N=2` 串行 + 1 跟踪父单）
 
-> **D2 体量复核、四项阻断与全串行举证（依据 `SR-7` 及现行 [split-planning.md](../../references/25-standards/split-planning.md) §一–§三）**：
+> **D2 体量复核、四项阻断与全串行举证（依据 `SR-7` 及现行 [split-planning.md](../../../references/25-standards/split-planning.md) §一–§三）**：
 > ① **单归属唯一**：下表全部写入路径每项唯一归属 `S1` 或 `S2`，零重叠；② **写入面互斥**：Wave 1 `S1` 独占工具与工具单测路径，Wave 2 `S2` 独占规则/ADR/元数据/README/Eval/案例/manifest 路径；③ **单内自足验收闭环**：每单凭本单路径与已合前置即可独立证真直合，且 `S2` 由 `Orchestrator` 直接主导（严禁把 `spec-governance`/`hive-delivery`/`manifest.json` 派给受隔离的 `Execution Worker`）；④ **Wave 0 供给完备**：无多单共享底座，无需 Wave 0。
 > **全串行举证（为什么不把 `S1` 与 `S2` 并行，备选方案与用户已拍板理由，依据 `SR-7`）**：备选切法是按冻结 CLI 契约（`SR-8`/`SR-9`）将 `S1`（脚本）与 `S2`（规则）放进同波并行，可节省 1 轮等待时间；但代价是**在 `review-prep.py` 尚未通过真实历史高危 PR 现场验包前就先合入规则切换**，一旦静态调用链提取精度或包体裁剪需调优，规则与 Eval 将双双返工且可能短期伤及线上审核质量。用户在 2026-12-25 选项卡明确拍板采用 `S1 → S2` 串行防翻车顺序（以 `S1` 真实 PR 验包为 `S2` 开工硬闸）。共享 spec 延迟归档由跟踪父单收口 PR 完成。
 

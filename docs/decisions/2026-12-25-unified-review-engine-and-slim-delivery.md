@@ -3,7 +3,7 @@
 - **ID**：`ADR-20261225-unified-review-engine-and-slim-delivery`
 - **状态**：生效中（2026-12-25 经用户逐项拍板并点选 D1「确认计划」与 D2/D3 冻结，随 `#278` 同组件 3 manifest 原子生效，并已完成下方 3 份旧 ADR 顶部部分取代互链及 [README](README.md) 登记，旧 ADR 历史原正文零改写）
 - **日期**：2026-12-25
-- **关联规格**：[2026-12-25-slim-review-split-concurrency.md](../specs/2026-12-25-slim-review-split-concurrency.md)
+- **关联规格**：[2026-12-25-slim-review-split-concurrency.md](../specs/archive/2026-12-25-slim-review-split-concurrency.md)
 - **决策人**：用户（2026-12-25 审计 30 天全量会话日志与 `taoxi-oa #141` 慢跑轨迹，拍板入口一刀切、方案寻优解耦、统一审核引擎与默认可配置阈值、拆单倒置、原子并发、禁轮询、新立 ADR 及 `N=2` 串行落地顺序，并点选 D1「确认计划」）
 - **适用范围**：`spec-flow` 新需求入口问询与直接干 5 行变更卡、方案期寻优（`hive-critique`）与 D2 放行审核分工、方案/代码统一审核前置引擎（`scripts/review-prep.py`）与互斥审核内核、拆单举证规则、交付期原子并发槽位及跨 Harness 禁轮询纪律
 - **取代关系**：部分取代以下 3 份现行 ADR（旧 ADR 历史正文均保持零改写）：
