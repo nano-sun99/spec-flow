@@ -3,8 +3,16 @@
   "change": "2026-12-25-unified-review-engine-and-slim-delivery",
   "title": "统一审核前置引擎、方案寻优解耦、拆单举证倒置、原子工作单元并发与跨 Harness 禁轮询规则替换",
   "base": "10e7562418e16061041497110a1143599b08583b",
-  "head": "HEAD",
+  "head": "8ecfd266f3e3b1301c15604a229bad4cdca792b5",
   "classification": "replace",
+  "approval": {
+    "user_quote": "请你做 #278 /spec-flow；D4 ①b 点选全改闭合 R1 全部 8 项发现并经 R2 轻审 0 阻断/0 高通过",
+    "timestamp": "2026-12-25T19:35:00+08:00",
+    "scope": "PR #280（issue/278 -> main，关联 #278 / S2）：11 份规则与 Playbook 减法替换、元数据与单测同步、双语 README、第 33 条复盘案例、7 条 Eval、ADR-20261225 生效与 3 份旧 ADR 顶部互链",
+    "base": "10e7562418e16061041497110a1143599b08583b",
+    "head": "8ecfd266f3e3b1301c15604a229bad4cdca792b5",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/280#issuecomment-8064670975"
+  },
   "rule_paths": [
     "SKILL.md",
     "references/"
