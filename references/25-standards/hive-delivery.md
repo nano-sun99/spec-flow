@@ -16,15 +16,15 @@
 
 - **极轻主控（4 职责禁入工地）**：仅做①开局直按原生图发车（禁先测本地库/翻环境）、②选档派审、③过审合入、④ Park-and-Drain 汇总；**严禁钻工蜂 worktree 翻源码/长日志或教改代码**。全文留 GitHub，回传仅极简短回执。
 - 实施守 `git worktree` 认领、原生关联与单内自治（[parent-issue](parent-issue.md) §二）；调度锁 5 底线：
-  1. **原生图发车与 WIP 槽位**：开局、合 PR 或恢复后，跑 `scripts/wave-ready.py --parent <P> --max-in-flight <N>`（默认 `4` 可改，同仓 `--scope repo` 背压、关键路径优先出 `READY_TO_SPAWN`/`QUEUED_BY_LIMIT`，防 `queue_drained` 漏判）；
-     槽位内并发派发，并行单按契约+Mock 自验、**禁假停工**。
-  2. **1 单 1 热工蜂 + 上下文工程师**：复用至合关；卡住/失忆主控仅三路：① 直调 `consult-arbiter.py`；② 丢审评自修；③ 销毁换新蜂（只传 JIT 指针）。
+  1. **原生图发车与 WIP 槽位**：开局、合 PR 或恢复后，显式跑 `scripts/wave-ready.py --parent <P> --max-in-flight <N>`（推荐 `4` 可改，CLI 默认 `0` 不限流；`--scope repo` 背压、关键路径优先出 `READY_TO_SPAWN`/`QUEUED_BY_LIMIT`，防 `queue_drained` 漏判）；
+     槽内并发派发，并行单按契约+Mock 自验、**禁假停工**。
+  2. **1 单 1 热工蜂 + 上下文工程师**：复用至合关；卡住/失忆主控仅三路：① 直调 `consult-arbiter.py`；② 丢审评自修；③ 换新蜂（只传 JIT 指针）。
   3. **测试灵活、证据过硬**：测法自选可并行 R1；附命令、实跑输出与未测项只追加回评 `#N`。
   4. **共享 spec 归档锁末波**：晚于全子单及 `fix/*` PR 复测通过。
   5. **统一风险审档与 1 审 1 新分身**：审前跑 `scripts/review-prep.py` 打包定档；风险触发、新分身、实锤报告与 R2 早熔断见 [review-contract](review-contract.md) §一–§二、§四–§六。
-- **PR 审单组并发与禁轮询**：按同仓在飞 **PR 审单组**原子占额（默认 `2` 可改：轻审占 1 槽，重审 Lane A+B 捆绑占 1 槽同进同出，消灭半套卡死）；审评经 `/tmp/review-pr<N>-lane<A|B>.md` 贴评。
-  - **跨 Harness 硬禁令**：派发后走宿主原生回调/通知，**严禁 `Bash(sleep)` 轮询**。
-- **重画留痕**：PR 与子单贴行首 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA> reason=<...>`（按 `(issue, epoch)` 跨 PR 去重，双贴计 1 次，**禁重开 PR 清零**）；`epoch>=1 R1` 升 `heavy` 全量审，**禁复用旧 `base` 报告**。
+- **PR 审单组并发与禁轮询**：按同仓在飞 **PR 审单组**原子占额（默认 `2` 可改：轻审占 1 槽，重审 A+B 捆绑占 1 槽同进同出，灭半套卡死）；审评经 `/tmp/review-pr<N>-lane<A|B>.md` 贴评。
+  - **跨 Harness 禁令**：派发后走宿主原生回调/通知，**严禁 `Bash(sleep)` 轮询**。
+- **重画留痕**：PR 与子单贴行首 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA> reason=<...>`（按 `(issue, epoch)` 跨 PR 去重，双贴计 1 次，**禁重开清零**）；`epoch>=1 R1` 升 `heavy` 全量审，**禁复用旧 `base` 报告**。
 
 ## 三、裁决官绑定与无状态裁决工具（规范性）
 

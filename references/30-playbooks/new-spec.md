@@ -13,9 +13,9 @@
 3. **主笔单目标初稿**：按 [worktree](worktree.md) 开 `spec/<slug>` 独立工作区（或承接 `design/<slug>`），先画通业务闭环、4 列决定表、异常路径与最少正文；仅触发组件 1/2/3 时补齐（中途按 `spec-governance` §五原位升格，不重编 ID）。跨切面先 seed 后视图。
 4. **对照与方案寻优（追上限）**：
    - 有页面等设计稿入分支/PR 留 SHA（[ui-handoff](../25-standards/ui-handoff.md)）沿行为核角色/状态/权限/接口；无页面用最便宜可判材料；均用 1 个可推翻方案的具体业务例子沿真实读写路径核对。
-   - 初稿完后跑 `scripts/review-prep.py --kind spec` 产简报，按 [hive-critique](../25-standards/hive-critique.md) 派 `1–2` 只读 `Critic` 聚焦性能/架构/防腐寻优（无固定清单；无寻优空间小 Spec 标因跳过），Arbiter 三出口收敛附追踪表；**0 占 R1–R3 不冒充 D2 选审**。
+   - 初稿完后跑 `scripts/review-prep.py --spec-only --spec-file <draft>`（已提交可传 `--kind spec --base <ref>`）产简报，按 [hive-critique](../25-standards/hive-critique.md) 派 `1–2` 只读 `Critic` 聚焦性能/架构/防腐寻优（无寻优空间小 Spec 标因跳过），Arbiter 三出口收敛附追踪表；**0 占 R1–R3 不冒充 D2 选审**。
 5. **终稿与送审（D2→D3→D0）**：回写三问终稿、异常/迁移/回滚、拟拆 `N≥2` 过拆单三问并在同 PR 补冻结契约与切分表（默认 `N=1` 零举证，见 [split-planning](../25-standards/split-planning.md)）及触发组件（组件 3 走 [change-protocol](../25-standards/change-protocol.md)）
-   → 跑 `review-prep.py --kind spec` 与文档检查 → D2 选审（已寻优常规 Spec 默认推荐轻审）→ D3 合并建单（多单建父子单，见 [parent-issue](../25-standards/parent-issue.md)）→ **停等 D0 委托**。
+   → 跑 `review-prep.py --kind spec --base <ref>`（未提交草稿用 `--spec-only --spec-file`）与文档检查 → D2 选审（已寻优常规 Spec 默认推荐轻审）→ D3 合并建单（多单建父子单，见 [parent-issue](../25-standards/parent-issue.md)）→ **停等 D0 委托**。
 
 ## 二、拆分与 DoR
 

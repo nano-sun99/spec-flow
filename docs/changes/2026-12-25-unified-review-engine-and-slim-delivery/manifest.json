@@ -20,7 +20,7 @@
       "files": [
         "references/25-standards/review-contract.md"
       ],
-      "summary": "以统一风险触发（最高风险优先 + Fail-Closed + 可配置阈值 + AGENTS.md 块外可选高危路径）、scripts/review-prep.py 统一机械前置、分级步数护栏、epoch>=1 重画升 heavy 与三块极简实锤报告替换旧三轴选档、纯文档四段大表与 7 类标签及 N=1 免拆举证阻断；保活全部既有 H2/Eval H3 锚点与 §六 已拍板决定不复审守卫",
+      "summary": "以统一风险触发（review-prep.py 自动判路径/语义/爆炸半径/epoch>=1/Fail-Closed + 主控只升不降叠加底座与高危/未寻优复杂 Spec）、scripts/review-prep.py 统一机械前置（区分 --base 与草稿 --spec-only --spec-file）、分级步数护栏、epoch>=1 重画升 heavy 与三块极简实锤报告替换旧三轴选档、纯文档四段大表与 7 类标签及 N=1 免拆举证阻断；控字数 <4,400、保留全部既有 H2/§五.2 H3 与 §六 已拍板决定不复审守卫，底座保留无悬空 ID",
       "disposition": "replace",
       "status": "done"
     },
@@ -30,7 +30,7 @@
       "files": [
         "references/25-standards/hive-critique.md"
       ],
-      "summary": "将方案期盲审打靶正名为方案寻优（追上限：性能上限/架构极简/长期防腐，1–2 分身吃 review-prep.py --kind spec 简报），彻底剥离与 D2 重叠的合规/格式检查，明确无寻优空间小 Spec 标因跳过边界与已寻优常规 Spec D2 推荐轻审衔接；保活全部 3 个 H2 锚点与 5 项守卫词",
+      "summary": "将方案期盲审打靶正名为方案寻优（追上限：性能上限/架构极简/长期防腐，1–2 分身吃 review-prep.py --spec-only --spec-file 简报），彻底剥离与 D2 重叠的合规/格式检查，明确无寻优空间小 Spec 标因跳过边界与已寻优常规 Spec D2 推荐轻审衔接；保活全部 3 个 H2 锚点与 5 项守卫词",
       "disposition": "replace",
       "status": "done"
     },
@@ -60,7 +60,7 @@
       "files": [
         "references/25-standards/hive-delivery.md"
       ],
-      "summary": "以原子工作单元限流（施工 wave-ready.py --max-in-flight 同仓 WIP 关键路径槽位 + 审核同仓在飞 PR 审单组原子占额）与跨 Harness 禁 Bash(sleep) 轮询替换旧单路审核上限与三轴选档表述，并对齐 epoch>=1 重画升 heavy 与 review-prep.py 前置",
+      "summary": "以原子工作单元限流（施工显式传 wave-ready.py --max-in-flight 推荐 4 / CLI 默认 0 不限流 + 审核同仓在飞 PR 审单组原子占额）与跨 Harness 禁 Bash(sleep) 轮询替换旧单路审核上限与三轴选档表述，并对齐 epoch>=1 重画升 heavy 与 review-prep.py 前置",
       "disposition": "replace",
       "status": "done"
     },
