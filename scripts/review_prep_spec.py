@@ -9,6 +9,7 @@ from urllib.parse import unquote
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
+INLINE_CODE_RE = re.compile(r"(`+)(?!`).*?\1")
 DECISION_ID_RE = re.compile(r"^[A-Z][A-Z0-9]*-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*$")
 RESERVED_GATE_RE = re.compile(r"^D[0-7]$")
 NORMATIVE_MODAL_RE = re.compile(r"必须|严禁|禁止|一律|默认|不得|强制")
@@ -37,8 +38,31 @@ def unfenced_with_lineno(text: str) -> list[tuple[int, str]]:
     return out
 
 
-def strip_html_comments_preserve_lines(text: str) -> str:
-    return re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+def unfenced_no_html_comments(text: str) -> list[tuple[int, str]]:
+    """先剥离围栏代码块、再剥离多行 HTML 注释，防代码块内 `<!--` 误吞后续正文。"""
+    out: list[tuple[int, str]] = []
+    in_comment = False
+    for idx, line in unfenced_with_lineno(text):
+        cur, pieces = line, []
+        while cur:
+            if in_comment:
+                end = cur.find("-->")
+                if end == -1:
+                    cur = ""
+                else:
+                    cur = cur[end + 3:]
+                    in_comment = False
+            else:
+                start = cur.find("<!--")
+                if start == -1:
+                    pieces.append(cur)
+                    cur = ""
+                else:
+                    pieces.append(cur[:start])
+                    cur = cur[start + 4:]
+                    in_comment = True
+        out.append((idx, "".join(pieces)))
+    return out
 
 
 def github_slug(heading: str) -> str:
@@ -75,27 +99,31 @@ def check_markdown_links(
         text = read_fn(rel)
         if text is None:
             continue
-        cleaned = strip_html_comments_preserve_lines(text)
-        for lineno, line in unfenced_with_lineno(cleaned):
-            line_no_code = re.sub(r"`[^`]*`", "", line)
+        for lineno, line in unfenced_no_html_comments(text):
+            line_no_code = INLINE_CODE_RE.sub("", line)
             for m in LINK_RE.finditer(line_no_code):
                 raw = m.group(1).strip()
                 if not raw or raw.startswith(("http://", "https://", "mailto:", "tel:", "data:")):
                     continue
                 target_part, anchor = (raw.split("#", 1) + [""])[:2]
-                if target_part.startswith("/"):
-                    errors.append(f"BROKEN_LINK {rel}:{lineno} -> {raw}（禁止以 / 开头绝对路径）")
-                    continue
-                rel_dir = posixpath.dirname(rel)
-                target_path = rel if not target_part else posixpath.normpath(
-                    posixpath.join(rel_dir, target_part) if rel_dir else target_part
-                )
-                if target_path.startswith("..") or target_path.startswith("/"):
-                    errors.append(f"BROKEN_LINK {rel}:{lineno} -> {raw}（越出仓根目录）")
-                    continue
-                if not exists_fn(target_path):
-                    errors.append(f"BROKEN_LINK {rel}:{lineno} -> {raw}（目标 {target_path} 不存在）")
-                    continue
+                target_part = unquote(target_part.split("?", 1)[0])
+                if not target_part:
+                    # 文档内部自锚点（兼容 --spec-only 指向仓外绝对路径文件）
+                    target_path = rel
+                else:
+                    if target_part.startswith("/"):
+                        errors.append(f"BROKEN_LINK {rel}:{lineno} -> {raw}（禁止以 / 开头绝对路径）")
+                        continue
+                    rel_dir = posixpath.dirname(rel)
+                    target_path = posixpath.normpath(
+                        posixpath.join(rel_dir, target_part) if rel_dir else target_part
+                    )
+                    if target_path.startswith("..") or target_path.startswith("/"):
+                        errors.append(f"BROKEN_LINK {rel}:{lineno} -> {raw}（越出仓根目录）")
+                        continue
+                    if not exists_fn(target_path):
+                        errors.append(f"BROKEN_LINK {rel}:{lineno} -> {raw}（目标 {target_path} 不存在）")
+                        continue
                 if anchor and target_path.lower().endswith(".md"):
                     if target_path not in slug_cache:
                         t_text = read_fn(target_path)
@@ -121,8 +149,7 @@ def _extract_tables(lines: list[tuple[int, str]]) -> list[dict[str, Any]]:
     cur_heading, i = "", 0
     while i < len(lines):
         lineno, line = lines[i]
-        hm = HEADING_RE.match(line)
-        if hm:
+        if hm := HEADING_RE.match(line):
             cur_heading = hm.group(2)
             i += 1
             continue
@@ -162,22 +189,27 @@ def _find_decision_col_map(header: list[str]) -> dict[str, int] | None:
 
 
 def _expand_prefixed_ids(text: str, prefixes: set[str]) -> set[str]:
-    """仅对决定表自身前缀集合提取 ID，并展开 ID-a–ID-b / ID-a–b 区间。"""
+    """仅对决定表自身前缀提取 ID，兼容反引号包裹区间（`SR-1`–`SR-4`）及字母/多级后缀 ID。"""
     if not prefixes:
         return set()
     pref_pat = "|".join(re.escape(p) for p in sorted(prefixes, key=len, reverse=True))
     found: set[str] = set()
     range_re = re.compile(
-        rf"(?<![A-Za-z0-9_-])({pref_pat})-(\d+)\s*[–—~～]\s*(?:({pref_pat})-)?(\d+)(?![A-Za-z0-9_.-])"
+        rf"(?<![A-Za-z0-9_-])({pref_pat})-(\d+)`?\s*[–—~～]\s*`?(?:({pref_pat})-)?(\d+)(?![A-Za-z0-9_-])"
     )
+
     def _consume_range(m: re.Match[str]) -> str:
         p1, a, p2, b = m.group(1), int(m.group(2)), m.group(3), int(m.group(4))
         if (p2 is None or p2 == p1) and a <= b and (b - a) <= 200:
             for k in range(a, b + 1):
                 found.add(f"{p1}-{k}")
-        return " "
+            return " "
+        return m.group(0)
+
     rest = range_re.sub(_consume_range, text)
-    single_re = re.compile(rf"(?<![A-Za-z0-9_-])({pref_pat})-(\d+(?:\.\d+)?)(?![A-Za-z0-9_.-])")
+    single_re = re.compile(
+        rf"(?<![A-Za-z0-9_-])({pref_pat})-([A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)(?![A-Za-z0-9_-])"
+    )
     for m in single_re.finditer(rest):
         found.add(f"{m.group(1)}-{m.group(2)}")
     return found
@@ -187,15 +219,14 @@ def check_spec_document(rel: str, text: str) -> tuple[list[str], list[str], dict
     """对单份 Spec 执行零误报硬质检 + 弱耦合预警，并返回元信息。"""
     hard_errors: list[str] = []
     warnings: list[str] = []
-    cleaned = strip_html_comments_preserve_lines(text)
-    lines = unfenced_with_lineno(cleaned)
+    lines = unfenced_no_html_comments(text)
+    body_text = "\n".join(ln for _, ln in lines)
     tables = _extract_tables(lines)
 
     dec_table: dict[str, Any] | None = None
     dec_cols: dict[str, int] | None = None
     for tbl in tables:
-        cmap = _find_decision_col_map(tbl["header"])
-        if cmap is not None:
+        if (cmap := _find_decision_col_map(tbl["header"])) is not None:
             dec_table, dec_cols = tbl, cmap
             break
 
@@ -209,7 +240,11 @@ def check_spec_document(rel: str, text: str) -> tuple[list[str], list[str], dict
         else:
             hard_errors.append(f"SPEC_MISSING_DECISION_TABLE {rel} 缺少含 ID/决定/来源/状态 的决定表")
     else:
-        is_comp2 = ("coverage" in dec_cols) or ("决定 owner 对账" in text) or ("组件 2" in text and "触发" in text)
+        is_comp2 = (
+            ("coverage" in dec_cols)
+            or ("决定 owner 对账" in body_text)
+            or bool(re.search(r"组件\s*2[^。\n]{0,20}(?<!不)触发", body_text))
+        )
         if not dec_table["rows"]:
             hard_errors.append(f"SPEC_EMPTY_DECISION_TABLE {rel}:{dec_table['start_line']} 决定表为空")
         for rline, cells in dec_table["rows"]:
@@ -243,8 +278,8 @@ def check_spec_document(rel: str, text: str) -> tuple[list[str], list[str], dict
                 hard_errors.append(f"SPEC_DANGLING_ID {rel} 组件 2 存在悬空决定 ID（正文引用但不在决定表）：{', '.join(dangling)}")
 
     # 弱耦合预警（SPEC_LINT_WARNINGS，绝不打 exit 1）
-    has_anti_entropy = ("反熵增三问" in text) or (
-        ("重叠盘点" in text or "已有重叠" in text) and "减法清单" in text and "现状真身" in text
+    has_anti_entropy = ("反熵增三问" in body_text) or (
+        ("重叠盘点" in body_text or "已有重叠" in body_text) and "减法清单" in body_text and "现状真身" in body_text
     )
     if not has_anti_entropy:
         warnings.append(f"{rel}: 未检测到「反熵增三问」（重叠盘点 / 减法清单 / 现状真身落点）段落")
@@ -271,7 +306,7 @@ def check_spec_document(rel: str, text: str) -> tuple[list[str], list[str], dict
 
     if is_comp2 and table_ids:
         prefixes = {tid.split("-", 1)[0] for tid in table_ids if "-" in tid}
-        pref_re = re.compile(rf"\b(?:{'|'.join(re.escape(p) for p in prefixes)})-\d+")
+        pref_re = re.compile(rf"\b(?:{'|'.join(re.escape(p) for p in prefixes)})-[A-Za-z0-9]+")
         for tbl in tables:
             if tbl is not dec_table and ("派生视图" in tbl["heading"] or "切分表" in tbl["heading"]):
                 missing = [f"L{rl}" for rl, cells in tbl["rows"] if not pref_re.search(" ".join(cells))]
@@ -287,44 +322,44 @@ def check_spec_document(rel: str, text: str) -> tuple[list[str], list[str], dict
 
 
 def collect_spec_anchor_snippets(
-    rel: str,
-    text: str,
-    read_fn: Callable[[str], str | None],
-    seen_targets: set[str],
-    max_items: int = 5,
-    skip_paths: set[str] | None = None,
+    rel: str, text: str, read_fn: Callable[[str], str | None],
+    seen_targets: set[str], max_items: int = 5, skip_paths: set[str] | None = None,
 ) -> list[tuple[str, str, str]]:
-    """提取文中引用的现行 ADR 关键节与源码路径 ±10 行锚点，返回 (title, label, snippet)。"""
+    """提取文中引用的仓内现行 ADR 关键节与仓内源码路径 ±10 行锚点（严禁绝对路径与 .. 遍历）。"""
     out: list[tuple[str, str, str]] = []
-    rel_dir = posixpath.dirname(rel)
+    rel_dir = posixpath.dirname(rel) if not rel.startswith("/") else ""
     skip = skip_paths or set()
-    for _, line in unfenced_with_lineno(text):
+    for _, line in unfenced_no_html_comments(text):
         for lm in LINK_RE.finditer(line):
             raw = lm.group(1).strip()
             if not raw or raw.startswith(("http://", "https://", "mailto:")):
                 continue
             tpart, anchor = (raw.split("#", 1) + [""])[:2]
-            if not tpart:
+            tpart = unquote(tpart.split("?", 1)[0])
+            if not tpart or tpart.startswith("/"):
                 continue
             resolved = posixpath.normpath(posixpath.join(rel_dir, tpart) if rel_dir else tpart)
-            if resolved == rel or resolved in seen_targets or resolved in skip or resolved.startswith(".."):
+            if resolved == rel or resolved in seen_targets or resolved in skip or resolved.startswith(("..", "/")):
                 continue
             if resolved.startswith("docs/decisions/") and resolved.endswith(".md"):
                 seen_targets.add(resolved)
-                target_txt = read_fn(resolved)
-                if target_txt:
+                if target_txt := read_fn(resolved):
                     snip = _extract_md_anchor_snippet(target_txt, unquote(anchor), radius=10)
                     title = f"`{resolved}`" + (f"#{unquote(anchor)}" if anchor else "")
                     out.append((title, f"adr:{resolved}", snip))
             if len(out) >= max_items:
                 return out
         for cm in CODE_PATH_REF_RE.finditer(line):
-            cpath, cline_s = cm.group(1), cm.group(2)
-            key = f"{cpath}:{cline_s or ''}"
-            if not cline_s or key in seen_targets or cpath == rel:
+            raw_cpath, cline_s = cm.group(1), cm.group(2)
+            if not cline_s or raw_cpath.startswith("/"):
                 continue
-            target_txt = read_fn(cpath)
-            if target_txt is None:
+            cpath = posixpath.normpath(raw_cpath.removeprefix("./"))
+            if cpath.startswith(("..", "/")) or ".." in cpath.split("/"):
+                continue
+            key = f"{cpath}:{cline_s}"
+            if key in seen_targets or cpath == rel:
+                continue
+            if (target_txt := read_fn(cpath)) is None:
                 continue
             seen_targets.add(key)
             ln_no = int(cline_s)
@@ -342,8 +377,7 @@ def _extract_md_anchor_snippet(text: str, anchor: str, radius: int = 10) -> str:
     if anchor:
         counts: dict[str, int] = {}
         for lno, line in unfenced_with_lineno(text):
-            m = HEADING_RE.match(line)
-            if not m:
+            if not (m := HEADING_RE.match(line)):
                 continue
             base = github_slug(m.group(2))
             n = counts.get(base, 0)
@@ -351,8 +385,7 @@ def _extract_md_anchor_snippet(text: str, anchor: str, radius: int = 10) -> str:
             if (base if n == 0 else f"{base}-{n}") == anchor:
                 lo, hi = max(1, lno), min(len(src_lines), lno + radius * 2)
                 return "\n".join(f"{i}: {src_lines[i - 1]}" for i in range(lo, hi + 1))
-    hi = min(len(src_lines), 10)
-    return "\n".join(f"{i}: {src_lines[i - 1]}" for i in range(1, hi + 1))
+    return "\n".join(f"{i}: {src_lines[i - 1]}" for i in range(1, min(len(src_lines), 10) + 1))
 
 
 def extract_spec_acceptance_excerpt(text: str, max_chars: int = 3500) -> str:

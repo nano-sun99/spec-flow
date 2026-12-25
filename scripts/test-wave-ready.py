@@ -736,6 +736,13 @@ class WaveReadyTest(unittest.TestCase):
             self.assertFalse(body["ok"])
             self.assertEqual(body["exit_code"], 2)
             self.assertEqual(self._gh_log(), [], msg=f"{bad} should make zero gh calls")
+        # 补充覆盖：--parent 非整数 --json 结构化 exit 2 + 非 JSON 坏参数 stderr 输出
+        p_par = self._run("--parent", "abc", "--cwd", str(self.work_dir), "--json", env=env)
+        self.assertEqual(p_par.returncode, 2)
+        self.assertEqual(json.loads(p_par.stdout)["exit_code"], 2)
+        p_txt = self._run("--parent", "112", "--max-in-flight", "bad", "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p_txt.returncode, 2)
+        self.assertIn("ERROR (2):", p_txt.stderr)
 
 
 if __name__ == "__main__":

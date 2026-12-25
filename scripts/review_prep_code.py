@@ -1,8 +1,7 @@
-"""Code 1 跳外部调用提取、模块导入收窄、语义高危扫描与测试 diff 裁剪内部模块。"""
+"""Code 1 跳外部调用提取、模块导入收窄、双端符号抽取与测试 diff 裁剪内部模块。"""
 from __future__ import annotations
 
 import ast
-import os
 import posixpath
 import re
 import subprocess
@@ -41,24 +40,21 @@ COMMENT_LINE_RE = rp_risk.COMMENT_LINE_RE
 STRING_LIT_RE = re.compile(r"""(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")""")
 HUNK_RE = rp_risk.HUNK_RE
 IMPORT_LINE_RE = re.compile(
-    r"^\s*(?:from\s+\S+\s+import\b|import\s+|export\s+.*\s+from\s+|.*require\s*\(|use\s+|using\s+|#include\s+|\S+\s+[\"'][^\"']+[\"'])"
+    r"^\s*(?:from\s+\S+\s+import\b|import\s+|export\s+.*\s+from\s+|\}\s*from\s+[\"']|"
+    r".*require\s*\(|use\s+|using\s+|#include\s+|(?:[A-Za-z_.]\w*\s+)?[\"'][^\"']+[\"']\s*$)"
 )
+# 全部线性正则（零嵌套量词防回溯），覆盖 TS 泛型/带返回类型箭头/export const、Go 泛型等
 NON_PY_DECL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("func", re.compile(r"^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+([A-Za-z_$]\w*)\s*\(")),
-    ("func", re.compile(r"^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$]\w*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$]\w*)\s*=>")),
+    ("func", re.compile(r"^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s+([A-Za-z_$]\w*)\s*(?:<[^>]*>)?\s*\(")),
+    ("func", re.compile(r"^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$]\w*)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:<[^>]*>\s*)?(?:\([^)]*\)|[A-Za-z_$]\w*)\s*(?::[^=>{]+)?=>")),
+    ("const", re.compile(r"^\s*export\s+(?:const|let|var)\s+([A-Za-z_$]\w*)\b")),
     ("class", re.compile(r"^\s*(?:export\s+(?:default\s+)?)?(?:abstract\s+)?(?:class|interface|enum|type)\s+([A-Za-z_$]\w*)\b")),
-    ("func", re.compile(r"^\s*func\s+(?:\([^)]+\)\s+)?([A-Za-z_]\w*)\s*\(")),
-    ("class", re.compile(r"^\s*type\s+([A-Za-z_]\w*)\s+(?:struct|interface)\b")),
+    ("func", re.compile(r"^\s*func\s+(?:\([^)]+\)\s+)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(")),
+    ("class", re.compile(r"^\s*type\s+([A-Za-z_]\w*)\s+(?:\[[^\]]*\]\s+)?(?:struct|interface)\b")),
     ("func", re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+([A-Za-z_]\w*)\b")),
     ("const", re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:struct|enum|trait|const|static)\s+([A-Za-z_]\w*)\b")),
-    ("func", re.compile(r"^\s*(?:public|private|protected|internal|static|final|override|async|\s)+[A-Za-z0-9_<>,?\[\]\s]+\s+([A-Za-z_]\w*)\s*\([^;]*\)\s*\{")),
     ("func", re.compile(r"^\s*(?:def|fun|function)\s+([A-Za-z_]\w*)\b")),
-    ("func", re.compile(r"^\s*(?:public|private|protected|static|async)?\s*([A-Za-z_$]\w*)\s*\([^)]*\)\s*(?::\s*[^{;=]+)?\{")),
-)
-TEST_KEEP_RE = re.compile(
-    r"^[+-]\s*(?:(?:async\s+)?def\s+test_\w+|func\s+Test\w+|(?:it|test|describe)\s*\(|"
-    r".*(?:@unittest\.skip|@pytest\.mark\.(?:skip|xfail)|pytest\.(?:skip|xfail)|"
-    r"\b(?:xit|xdescribe|xtest)\s*\(|\.(?:skip|only)\s*\(|t\.Skip|skipTest\s*\())"
+    ("func", re.compile(r"^\s*(?:(?:public|private|protected|internal|static|final|override|async)\s+){0,4}(?:[A-Za-z_][\w<>,?\[\]]*\s+)?([A-Za-z_$]\w*)\s*\([^;{}]*\)\s*(?::\s*[^{;=]+)?\{")),
 )
 LANG_FAMILY: dict[str, str] = {
     ".py": "py", ".go": "go", ".rs": "rs", ".rb": "rb", ".php": "php", ".cs": "cs",
@@ -111,9 +107,7 @@ def lang_family(path: str) -> str:
 def is_generated_or_lock(path: str) -> bool:
     norm = path.replace("\\", "/").lower()
     base = posixpath.basename(norm)
-    if base in LOCK_BASENAMES or base.endswith((".min.js", ".min.css", ".bundle.js", ".map")):
-        return True
-    return bool(set(norm.split("/")[:-1]) & GENERATED_DIRS)
+    return base in LOCK_BASENAMES or base.endswith((".min.js", ".min.css", ".bundle.js", ".map")) or bool(set(norm.split("/")[:-1]) & GENERATED_DIRS)
 
 
 def is_test_file(path: str) -> bool:
@@ -135,36 +129,9 @@ def module_bucket(path: str) -> str:
     return f"{parts[0]}/{parts[1]}" if len(parts) >= 3 else (parts[0] if len(parts) == 2 else ".")
 
 
-def parse_changed_lines_by_file(unified_diff: str) -> dict[str, dict[str, Any]]:
-    """解析 unified diff，正确承接新增、修改、删除（+++ /dev/null）与重命名文件的 +/- 行号。"""
-    result: dict[str, dict[str, Any]] = {}
-    cur_file: str | None = None
-    pending_old: str | None = None
-    old_ln = new_ln = 0
-    for line in unified_diff.splitlines():
-        if line.startswith("diff --git "): cur_file, pending_old = None, None; continue
-        if line.startswith("--- "):
-            raw = line[4:].strip()
-            pending_old = None if raw == "/dev/null" else raw.removeprefix("a/"); continue
-        if line.startswith("+++ "):
-            raw = line[4:].strip()
-            cur_file = pending_old if raw == "/dev/null" else raw.removeprefix("b/")
-            if cur_file:
-                result.setdefault(cur_file, {"old_path": pending_old or cur_file, "added_lines": set(), "deleted_lines": set(), "hunk_headers": [], "added_count": 0, "deleted_count": 0, "diff_lines": []})
-            continue
-        if cur_file is None: continue
-        info = result[cur_file]
-        if hm := HUNK_RE.match(line):
-            old_ln, new_ln = int(hm.group(1)), int(hm.group(3))
-            if hm.group(5).strip(): info["hunk_headers"].append(hm.group(5).strip())
-            info["diff_lines"].append(line)
-        elif line.startswith("+") and not line.startswith("+++"):
-            info["added_lines"].add(new_ln); info["added_count"] += 1; info["diff_lines"].append(line); new_ln += 1
-        elif line.startswith("-") and not line.startswith("---"):
-            info["deleted_lines"].add(old_ln); info["deleted_count"] += 1; info["diff_lines"].append(line); old_ln += 1
-        elif line.startswith(" "):
-            info["diff_lines"].append(line); old_ln += 1; new_ln += 1
-    return result
+def _is_public_constant_name(name: str) -> bool:
+    """仅抽取非私有全大写常量（如 MANAGERS、SHARED_CONST），排除 dataclass 字段与 _私有变量。"""
+    return len(name) > 1 and not name.startswith("_") and name.isupper()
 
 
 def extract_python_symbols(
@@ -177,20 +144,32 @@ def extract_python_symbols(
     except SyntaxError as exc:
         return [], f"ast_parse_error:{path}:{exc.lineno}"
     found: dict[tuple[str, str], SymbolInfo] = {}
-    overlaps = lambda n: (s := getattr(n, "lineno", None)) is not None and any(s <= ln <= (getattr(n, "end_lineno", s) or s) for ln in target_lines)
+
+    def _overlaps(n: ast.AST) -> bool:
+        s = getattr(n, "lineno", None)
+        if s is None:
+            return False
+        decs = getattr(n, "decorator_list", None) or []
+        if decs:
+            s = min(s, *(getattr(d, "lineno", s) for d in decs))
+        e = getattr(n, "end_lineno", s) or s
+        return any(s <= ln <= e for ln in target_lines)
 
     def _visit(stmts: list[ast.stmt], cls: str) -> None:
         for node in stmts:
-            if not overlaps(node):
+            if not _overlaps(node):
                 continue
             if isinstance(node, ast.ClassDef):
-                subs = [c for c in node.body if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign)) and overlaps(c)]
+                subs = [c for c in node.body if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign)) and _overlaps(c)]
                 if subs:
                     _visit(node.body, node.name)
-                if not subs or any(ln == node.lineno for ln in target_lines):
+                if not subs or any(ln == node.lineno for ln in target_lines) or any(
+                    not (isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)) or (isinstance(c, (ast.Assign, ast.AnnAssign)) and _has_const_target(c)))
+                    for c in subs
+                ):
                     found[(node.name, "")] = SymbolInfo(node.name, path, "class", "", from_deleted)
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                nested = [c for c in node.body if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and overlaps(c)]
+                nested = [c for c in node.body if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and _overlaps(c)]
                 if nested:
                     _visit(nested, cls)
                 if node.name.startswith("__") and node.name.endswith("__"):
@@ -200,39 +179,57 @@ def extract_python_symbols(
                     found[(node.name, cls)] = SymbolInfo(node.name, path, "func", cls, from_deleted)
             elif isinstance(node, ast.Assign):
                 for tgt in node.targets:
-                    if isinstance(tgt, ast.Name) and len(tgt.id) > 1:
+                    if isinstance(tgt, ast.Name) and _is_public_constant_name(tgt.id):
                         found[(tgt.id, cls)] = SymbolInfo(tgt.id, path, "const", cls, from_deleted)
-            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and len(node.target.id) > 1:
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and _is_public_constant_name(node.target.id):
                 found[(node.target.id, cls)] = SymbolInfo(node.target.id, path, "const", cls, from_deleted)
 
     _visit(tree.body, "")
     return list(found.values()), None
 
 
+def _has_const_target(node: ast.Assign | ast.AnnAssign) -> bool:
+    if isinstance(node, ast.AnnAssign):
+        return isinstance(node.target, ast.Name) and _is_public_constant_name(node.target.id)
+    return any(isinstance(t, ast.Name) and _is_public_constant_name(t.id) for t in node.targets)
+
+
 def extract_non_python_symbols(
     path: str, source: str, target_lines: set[int], hunk_headers: list[str], *, from_deleted: bool = False
 ) -> list[SymbolInfo]:
+    """非 Python 全文向上回溯 40 行，仅在真正越过未闭合 `{`（depth < 0）或更浅缩进时归属外层声明。"""
     found: dict[str, SymbolInfo] = {}
     lines = source.splitlines()
+    is_indent_lang = lang_family(path) == "rb"
+
     def _match_line(txt: str, *, search: bool = False) -> tuple[str, str] | None:
         for kind, pat in NON_PY_DECL_PATTERNS:
             m = pat.search(txt) if search else pat.match(txt)
             if m and m.group(1).lower() not in NON_PY_KEYWORDS and len(m.group(1)) > 1:
                 return kind, m.group(1)
         return None
+
     for hdr in hunk_headers:
         if hit := _match_line(hdr, search=True):
             found[hit[1]] = SymbolInfo(hit[1], path, hit[0], "", from_deleted)
     for ln in sorted(target_lines):
         if not (1 <= ln <= len(lines)):
             continue
-        if hit := _match_line(lines[ln - 1]):
+        cur = lines[ln - 1]
+        if hit := _match_line(cur):
             found[hit[1]] = SymbolInfo(hit[1], path, hit[0], "", from_deleted)
+            continue
         depth = 0
+        cur_indent = len(cur) - len(cur.lstrip())
         for idx in range(ln - 2, max(0, ln - 41) - 1, -1):
             row = lines[idx]
+            if is_indent_lang:
+                if row.strip() and (len(row) - len(row.lstrip())) < cur_indent and (hit := _match_line(row)):
+                    found[hit[1]] = SymbolInfo(hit[1], path, hit[0], "", from_deleted)
+                    break
+                continue
             depth += row.count("}") - row.count("{")
-            if depth <= 0 and (hit := _match_line(row)):
+            if depth < 0 and (hit := _match_line(row)):
                 found[hit[1]] = SymbolInfo(hit[1], path, hit[0], "", from_deleted)
                 break
     return list(found.values())
@@ -242,9 +239,11 @@ def _run_git_grep_batch(
     git_bin: str, cwd: Path, patterns: list[str], head_ref: str | None,
     source_exts: set[str], timeout: int, *, word_match: bool = True,
 ) -> tuple[list[tuple[str, int, str]], str | None]:
-    if not patterns: return [], None
+    if not patterns:
+        return [], None
     cmd = [git_bin, "-c", "core.quotepath=false", "grep", "-n", "-F", "-I", *(["-w"] if word_match else [])]
-    for p in patterns: cmd.extend(["-e", p])
+    for p in patterns:
+        cmd.extend(["-e", p])
     cmd.extend(["--untracked" if head_ref is None else head_ref, "--", *(f"*{ext}" for ext in sorted(source_exts))])
     try:
         proc = subprocess.run(cmd, cwd=str(cwd), text=True, capture_output=True, timeout=timeout, check=False)
@@ -254,24 +253,26 @@ def _run_git_grep_batch(
         return [], f"git_grep_os_error:{exc}"
     if proc.returncode not in (0, 1):
         return [], f"git_grep_error(exit {proc.returncode}):{(proc.stderr or '').strip()[:120]}"
-    if proc.returncode == 1 or not proc.stdout: return [], None
+    if proc.returncode == 1 or not proc.stdout:
+        return [], None
     prefix = f"{head_ref}:" if head_ref is not None else ""
     hits: list[tuple[str, int, str]] = []
     for raw in proc.stdout.splitlines():
-        if prefix and raw.startswith(prefix): raw = raw[len(prefix):]
+        if prefix and raw.startswith(prefix):
+            raw = raw[len(prefix):]
         parts = raw.split(":", 2)
-        if len(parts) >= 3 and parts[1].isdigit(): hits.append((parts[0], int(parts[1]), parts[2]))
+        if len(parts) >= 3 and parts[1].isdigit():
+            hits.append((parts[0], int(parts[1]), parts[2]))
     return hits, None
 
 
 def _is_valid_symbol_usage(line: str, sym: SymbolInfo, is_generic: bool, target_path: str) -> bool:
-    """过滤字符串字面量、同名函数定义行与无关关键字参数，确保函数符号命中真实调用/导入/引用。"""
     cleaned = STRING_LIT_RE.sub('""', line)
     name = re.escape(sym.name)
     if not re.search(rf"\b{name}\b", cleaned):
         return False
     if sym.kind != "func" or lang_family(target_path) == "rb":
-        return True
+        return not bool(re.match(rf"^\s*(?:const|let|var|export\s+const)?\s*{name}\s*(?::[^=]+)?=\s*", cleaned)) or IMPORT_LINE_RE.match(line) is not None
     if re.match(rf"^\s*(?:(?:async\s+)?def|(?:export\s+(?:default\s+)?)?(?:async\s+)?function|func(?:\s*\([^)]*\))?)\s+{name}\s*\(", line):
         return False
     if IMPORT_LINE_RE.match(line) or re.search(rf"\b{name}\s*\(", cleaned):
@@ -282,13 +283,12 @@ def _is_valid_symbol_usage(line: str, sym: SymbolInfo, is_generic: bool, target_
 def analyze_code_blast_radius(
     git_bin: str, cwd: Path, changed_files: list[tuple[str, str]], diff_info: dict[str, dict[str, Any]],
     source_exts: set[str], head_ref: str | None,
-    read_head_fn: Callable[[str], str | None], read_mb_fn: Callable[[str], str | None], ls_files_fn: Callable[[], list[str]],
+    read_head_fn: Callable[[str], str | None], read_mb_fn: Callable[[str], str | None],
+    ls_files_fn: Callable[[], list[str]], grep_timeout: int = 15,
 ) -> CodeAnalysis:
     res = CodeAnalysis()
-    timeout = int(os.environ.get("REVIEW_PREP_GREP_TIMEOUT", "15") or "15")
     changed_set = {p for _, p in changed_files}
     biz_files = [(st, p) for st, p in changed_files if is_business_source(p, source_exts)]
-
     mods: set[str] = set()
     for _, p in biz_files:
         mods.add(module_bucket(p))
@@ -296,7 +296,7 @@ def analyze_code_blast_radius(
             res.net_business_lines += info["added_count"] + info["deleted_count"]
     res.business_modules = sorted(mods)
     res.semantic_hits, res.semantic_ddl_or_dep_hits = rp_risk.scan_semantic_risks(
-        changed_files, diff_info, lambda p: is_business_source(p, source_exts), is_test_file, read_head_fn
+        changed_files, diff_info, lambda p: is_business_source(p, source_exts), is_test_file, read_head_fn, read_mb_fn
     )
     if not biz_files:
         return res
@@ -317,8 +317,7 @@ def analyze_code_blast_radius(
                 if src is not None and lns:
                     syms, err = extract_python_symbols(p, src, lns, from_deleted=is_del)
                     if err: res.fail_closed_reasons.append(err)
-                    for s in syms:
-                        sym_map.setdefault((s.name, s.def_file, s.outer_class), s)
+                    for s in syms: sym_map.setdefault((s.name, s.def_file, s.outer_class), s)
         else:
             for src, lns, is_del in ((head_src, info.get("added_lines", set()), False), (mb_src, info.get("deleted_lines", set()), True)):
                 if src is not None and lns:
@@ -326,21 +325,26 @@ def analyze_code_blast_radius(
                         sym_map.setdefault((s.name, s.def_file, s.outer_class), s)
     res.symbols = list(sym_map.values())
 
-    # 2. 模块导入层扫描（+ Go 同目录隐式包导入）
+    # 2. 模块导入层扫描（兼容 TS/JS Prettier 多行 import、Go 跨包目录名与同目录隐式包导入）
     stem_to_files: dict[str, list[str]] = {}
     for _, p in biz_files:
         res.importers_by_file[p] = set()
-        stem, _ = posixpath.splitext(posixpath.basename(p))
+        stem, ext = posixpath.splitext(posixpath.basename(p))
         parent = posixpath.basename(posixpath.dirname(p))
-        mod_stem = parent if stem in ("index", "__init__", "mod") and parent else (stem if len(stem) > 1 else "")
-        if mod_stem:
-            stem_to_files.setdefault(mod_stem, []).append(p)
+        stems: list[str] = []
+        if stem in ("index", "__init__", "mod") and parent:
+            stems.append(parent)
+        elif len(stem) > 1:
+            stems.append(stem)
+        if ext.lower() == ".go" and parent and parent not in stems:
+            stems.append(parent)
+        for ms in stems:
+            stem_to_files.setdefault(ms, []).append(p)
     all_stems = sorted(stem_to_files)
     for i in range(0, len(all_stems), 45):
         batch = all_stems[i:i + 45]
-        hits, err = _run_git_grep_batch(git_bin, cwd, batch, head_ref, source_exts, timeout, word_match=False)
-        if err:
-            res.fail_closed_reasons.append(err); break
+        hits, err = _run_git_grep_batch(git_bin, cwd, batch, head_ref, source_exts, grep_timeout, word_match=False)
+        if err: res.fail_closed_reasons.append(err); break
         for fpath, _, ltxt in hits:
             if fpath in changed_set or not is_business_source(fpath, source_exts) or not IMPORT_LINE_RE.match(ltxt):
                 continue
@@ -360,15 +364,14 @@ def analyze_code_blast_radius(
                         if p.endswith(".go") and posixpath.dirname(p) == d:
                             res.importers_by_file[p].add(repo_f)
 
-    # 3. 单批多 -e git grep 1 跳调用提取 + 同语言族 + 调用语法过滤 + 泛用名收窄
+    # 3. 单批多 -e git grep 1 跳调用提取 + 同语言族 + 泛用名收窄
     outer_classes = sorted({s.outer_class for s in res.symbols if s.outer_class})
     search_terms = sorted({s.name for s in res.symbols} | set(outer_classes))
     raw_by_term: dict[str, list[tuple[str, int, str]]] = {t: [] for t in search_terms}
     for i in range(0, len(search_terms), 45):
         batch = search_terms[i:i + 45]
-        hits, err = _run_git_grep_batch(git_bin, cwd, batch, head_ref, source_exts, timeout, word_match=True)
-        if err:
-            res.fail_closed_reasons.append(err); break
+        hits, err = _run_git_grep_batch(git_bin, cwd, batch, head_ref, source_exts, grep_timeout, word_match=True)
+        if err: res.fail_closed_reasons.append(err); break
         term_re = re.compile(r"\b(" + "|".join(re.escape(t) for t in sorted(batch, key=len, reverse=True)) + r")\b")
         for fpath, lno, ltxt in hits:
             if fpath in changed_set or not is_business_source(fpath, source_exts) or COMMENT_LINE_RE.match(ltxt):
@@ -382,24 +385,20 @@ def analyze_code_blast_radius(
     seen_hit: set[tuple[str, int, str]] = set()
     for sym in res.symbols:
         def_fam = lang_family(sym.def_file)
-        same_lang_hits = [(fp, lno, ltxt) for fp, lno, ltxt in raw_by_term.get(sym.name, []) if lang_family(fp) == def_fam]
-        distinct_files = {fp for fp, _, _ in same_lang_hits}
-        is_generic = (sym.name.lower() in GENERIC_SYMBOLS) or (len(distinct_files) > 20)
+        same_lang = [(fp, lno, ltxt) for fp, lno, ltxt in raw_by_term.get(sym.name, []) if lang_family(fp) == def_fam]
+        is_generic = (sym.name.lower() in GENERIC_SYMBOLS) or (len({fp for fp, _, _ in same_lang}) > 20)
         importers = res.importers_by_file.get(sym.def_file, set())
         cls_f = class_files.get(sym.outer_class, set()) if sym.outer_class else set()
         valid_any = matched = 0
-        for fp, lno, ltxt in same_lang_hits:
+        for fp, lno, ltxt in same_lang:
             if not _is_valid_symbol_usage(ltxt, sym, is_generic, fp):
-                res.unscoped_matches_filtered += 1
-                continue
+                res.unscoped_matches_filtered += 1; continue
             valid_any += 1
             imp_hit = fp in importers
             if is_generic and not (imp_hit or fp in cls_f):
-                res.unscoped_matches_filtered += 1
-                continue
+                res.unscoped_matches_filtered += 1; continue
             key = (fp, lno, sym.name)
-            if key in seen_hit:
-                continue
+            if key in seen_hit: continue
             seen_hit.add(key); caller_files.add(fp); matched += 1
             kept_hits.append(CallerHit(fp, lno, sym.name, sym.def_file, ltxt.strip(), imp_hit))
         if is_generic and valid_any > 0 and matched == 0 and sym.name not in res.generic_needs_manual_trace:
@@ -414,26 +413,3 @@ def analyze_code_blast_radius(
     if res.generic_needs_manual_trace and not res.external_caller_files and not res.importer_only_files:
         res.fail_closed_reasons.append(f"generic_symbol_needs_manual_trace:{','.join(res.generic_needs_manual_trace[:5])}")
     return res
-
-
-def trim_test_file_diff(path: str, diff_lines: list[str], max_bytes: int) -> str:
-    added = sum(1 for ln in diff_lines if ln.startswith("+") and not ln.startswith("+++"))
-    deleted = sum(1 for ln in diff_lines if ln.startswith("-") and not ln.startswith("---"))
-    raw = "\n".join(diff_lines)
-    if len(raw.encode("utf-8")) <= max_bytes:
-        return raw
-    mandatory = list(dict.fromkeys(
-        ln for ln in diff_lines
-        if (ln.startswith("-") and re.match(r"^-\s*(?:(?:async\s+)?def\s+test_\w+|func\s+Test\w+|(?:it|test|describe)\s*\()", ln))
-        or TEST_KEEP_RE.match(ln)
-    ))
-    m_blk = ("\n# [强制保留：被删测试函数 / skip / xfail 变更行]\n" + "\n".join(mandatory)) if mandatory else ""
-    footer = f"\n# [测试 diff 已按配额截断：{path} 总变更 +{added}/-{deleted} 行]"
-    head_budget = max(256, max_bytes - len((m_blk + footer).encode("utf-8")))
-    kept, used = [], 0
-    for ln in diff_lines:
-        b = len((ln + "\n").encode("utf-8"))
-        if used + b > head_budget:
-            break
-        kept.append(ln); used += b
-    return "\n".join(kept) + m_blk + footer

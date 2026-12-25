@@ -568,6 +568,200 @@ class ReviewPrepTest(unittest.TestCase):
         self.assertTrue(any("禁止" in w and "必须" not in w for w in warns))
         self.assertTrue(any("派生视图表存在未回指" in w for w in warns))
 
+    def test_r1_regression_hunk_hijack_path_traversal_untrusted_truncation_and_glob(self) -> None:
+        # 1) Hunk 内含 `+++ fake` / `--- comment` / `----` 绝不劫持 cur_file 或漏抓 SQL DDL
+        self._write("src/app.py", "def keep():\n    return 1\n")
+        self._write("src/schema.sql", "-- comment\n--second\nSELECT 1;\nDROP TABLE old_t;\n")
+        base = self._commit_all("base")
+        self._write("src/app.py", "def keep():\n    return 1\n++ fake\ndef steal():\n    return 'DROP TABLE users'\n")
+        self._write("src/schema.sql", "SELECT 1;\n")
+        h1 = self._commit_all("hunk hijack test")
+        out1 = self.tmp / "h1.md"
+        p1 = self._run("--base", base, "--head", h1, "--out", str(out1), "--json")
+        self.assertEqual(p1.returncode, 0, msg=p1.stderr + p1.stdout)
+        r1 = json.loads(p1.stdout)
+        self.assertIn("sql_ddl:src/app.py", r1["high_risk_semantic_hits"])
+        self.assertIn("steal", out1.read_text(encoding="utf-8"))
+
+        # 2) Spec 源码锚点路径遍历（绝对路径与 ..）在 --spec-only 与 --allow-dirty 下绝不外泄仓外文件
+        secret = self.tmp / "secret_outside.py"
+        secret.write_text("TOP_SECRET_MARKER = 'LEAKED'\n", encoding="utf-8")
+        trav_spec = self.repo / "docs/specs/2026-12-25-trav.md"
+        trav_spec.parent.mkdir(parents=True, exist_ok=True)
+        trav_spec.write_text("\n".join([
+            "# 规格：路径遍历测试",
+            "| ID | 决定 | 来源 | 状态 |",
+            "|---|---|---|---|",
+            "| `T-1` | 项 | 本 spec | 已拍板 |",
+            f"试图读取 `{secret.as_posix()}:1` 与 `../secret_outside.py:1`。",
+            "填充：" + ("说明内容。" * 800),
+        ]), encoding="utf-8")
+        out_tr = self.tmp / "trav.md"
+        p_tr = self._run("--spec-only", "--spec-file", str(trav_spec), "--out", str(out_tr), "--json")
+        self.assertEqual(p_tr.returncode, 0, msg=p_tr.stderr + p_tr.stdout)
+        self.assertNotIn("TOP_SECRET_MARKER", out_tr.read_text(encoding="utf-8"))
+        trav_spec.unlink()
+
+        # 3) Tier 1 与 Spec 内联 Diff 截断时闭合围栏与 <<<END_UNTRUSTED_REPO_DATA>>> 100% 完整，且严守 max_bytes
+        big_find = self.tmp / "big_findings.md"
+        big_find.write_text("\n".join(f"- P0 #{i}: " + ("x" * 100) for i in range(40)), encoding="utf-8")
+        out_t1 = self.tmp / "t1.md"
+        p_t1 = self._run("--round", "2", "--base", base, "--prev-head", base, "--head", h1, "--findings-file", str(big_find), "--max-bytes", "4000", "--out", str(out_t1), "--json")
+        self.assertEqual(p_t1.returncode, 0, msg=p_t1.stderr + p_t1.stdout)
+        t1_txt = out_t1.read_text(encoding="utf-8")
+        self.assertEqual(t1_txt.count("<<<UNTRUSTED_REPO_DATA"), t1_txt.count("<<<END_UNTRUSTED_REPO_DATA>>>"))
+        self.assertLessEqual(len(t1_txt.encode("utf-8")), 4000)
+
+        # Spec 小预算严守 --max-bytes 且内联 Diff 不截断闭合哨兵
+        self._write("README.md", "\n".join(f"line {i} " + ("内容" * 20) for i in range(60)) + "\n")
+        h_md = self._commit_all("md edit")
+        out_md = self.tmp / "md_small.md"
+        p_md = self._run("--base", h1, "--head", h_md, "--max-bytes", "2000", "--out", str(out_md), "--json")
+        self.assertEqual(p_md.returncode, 0, msg=p_md.stderr + p_md.stdout)
+        md_txt = out_md.read_text(encoding="utf-8")
+        self.assertEqual(md_txt.count("<<<UNTRUSTED_REPO_DATA"), md_txt.count("<<<END_UNTRUSTED_REPO_DATA>>>"))
+        self.assertLessEqual(len(md_txt.encode("utf-8")), 2000)
+
+        # 4) compile_glob: src/**/ 与 **/** 生效、20 层 **/ 零 ReDoS、[z-a] 报错（AGENTS Fail-Closed，CLI exit 2）
+        self.assertTrue(rp_risk.compile_glob("src/**/").match("src/a.py"))
+        self.assertTrue(rp_risk.compile_glob("src/**/").match("src/x/y/a.py"))
+        self.assertTrue(rp_risk.compile_glob("**/**").match("any/path.py"))
+        t0 = time.monotonic()
+        self.assertFalse(rp_risk.compile_glob("a/" + "**/" * 20 + "b").match("a/" + "x/" * 20 + "z"))
+        self.assertLess(time.monotonic() - t0, 0.5)
+        self.assertEqual(self._run("--base", h1, "--head", h_md, "--risk-path", "core/[z-a].py", "--json").returncode, 2)
+        self._write("AGENTS.md", "## 安全\n- 高危路径：`core/[z-a].py`\n")
+        h_ag = self._commit_all("bad glob agents")
+        p_ag = self._run("--base", h_md, "--head", h_ag, "--json")
+        self.assertEqual(p_ag.returncode, 0)
+        self.assertTrue(json.loads(p_ag.stdout)["fail_closed"])
+
+    def test_r1_regression_risk_spec_code_io_and_two_dot(self) -> None:
+        # 1) 全大写缩写驼峰高危词段 + CLI --risk-path 覆写 --config.exclude_risk_paths
+        segs = set(rp_risk.DEFAULT_RISK_SEGMENTS)
+        for pth in ("src/JWTValidator.ts", "src/RBACGuard.ts", "src/ACLManager.java", "src/DDLRunner.py", "src/HTTPAuthHandler.go"):
+            self.assertIsNotNone(rp_risk.match_high_risk_path(pth, segs, [], []), msg=f"missed acronym: {pth}")
+        ex_g = [rp_risk.compile_glob("backend/**")]
+        cli_g = [("backend/policy.py", rp_risk.compile_glob("backend/policy.py"))]
+        self.assertIsNotNone(rp_risk.match_high_risk_path("backend/policy.py", set(), [], ex_g, cli_globs=cli_g))
+        self.assertIsNotNone(rp_risk.match_high_risk_path("backend/policy.py", set(), [], [], cli_segments={"policy"}))
+
+        # 2) pyproject.toml PEP 508 extras + package.json 紧邻 dependencies 非依赖行不误报
+        self._write("pyproject.toml", '[project]\nname = "d"\ndependencies = [\n  "uvicorn[standard]>=0.30",\n  "requests>=2.0",\n]\n')
+        self._write("package.json", '{\n  "dependencies": {\n    "a": "1.0.0"\n  },\n  "author": "old"\n}\n')
+        self._write("src/app.py", "def f(): return 1\n")
+        self._write("src/other.py", "def g(): return 1\n")
+        self._write("tests/test_many.py", "\n".join(f"def test_old_{i}():\n    assert {i} == {i}" for i in range(3)) + "\n")
+        self._write("docs/my doc.md", "# Title\n")
+        self._write("src/dec.py", "@dec_a\ndef guarded_fn(x):\n    return x\n")
+        self._write("src/dec_caller.py", "from .dec import guarded_fn\ndef use(): return guarded_fn(1)\n")
+        self._write("src/models.py", "from dataclasses import dataclass\n_PRIV = 1\n@dataclass\nclass Item:\n    name: str\n")
+        self._write("src/other_name.py", "def show(name: str):\n    return name\n")
+        self._write("web/handler.ts", "export function unrelated() { return 1; }\nexport const MY_CONST = 1;\nexport const typedArrow = async (id: string): Promise<number> => {\n  return 1;\n};\nexport default function genericFn<T>(x: T) {\n  return x;\n}\n")
+        self._write("web/page.tsx", "import {\n  genericFn,\n} from './handler';\nexport const v = genericFn(1);\n")
+        self._write("goapp/auth/check.go", "package auth\nfunc Verify() bool {\n\treturn true\n}\n")
+        self._write("goapp/api/srv.go", 'package api\nimport (\n\t"repo/goapp/auth"\n)\nfunc Handle() bool {\n\treturn auth.Verify()\n}\n')
+        base = self._commit_all("base")
+
+        # 改 package.json 紧邻 dependencies 后的 author 行 -> 不应触发 dependency_manifest！
+        self._write("package.json", '{\n  "dependencies": {\n    "a": "1.0.0"\n  },\n  "author": "new"\n}\n')
+        h_pkg_ok = self._commit_all("edit author only")
+        p_pkg_ok = self._run("--base", base, "--head", h_pkg_ok, "--json")
+        self.assertEqual(json.loads(p_pkg_ok.stdout)["high_risk_semantic_hits"], [])
+        self.assertEqual(json.loads(p_pkg_ok.stdout)["recommended_tier"], "light")
+
+        # pyproject.toml 在 extras 后加新包 -> 必须触发 dependency_manifest！
+        self._write("pyproject.toml", '[project]\nname = "d"\ndependencies = [\n  "uvicorn[standard]>=0.30",\n  "requests>=2.0",\n  "evil-pkg>=1.0",\n]\n')
+        h_toml = self._commit_all("add dep after extras")
+        p_toml = self._run("--base", h_pkg_ok, "--head", h_toml, "--json")
+        self.assertIn("dependency_manifest:pyproject.toml", json.loads(p_toml.stdout)["high_risk_semantic_hits"])
+
+        # 3) 测试 diff 新增 50 个测试函数 + 尾部删 test_old_2 与加 @pytest.mark.skip，紧预算下必留被删与 skip 行
+        new_tests = ["def test_old_0():\n    assert 0 == 0", "@pytest.mark.skip(reason='tmp')\ndef test_old_1():\n    assert 1 == 1"]
+        new_tests += [f"def test_added_{i}():\n    assert {i} == {i}  # " + ("z" * 40) for i in range(50)]
+        self._write("tests/test_many.py", "\n".join(new_tests) + "\n")
+        h_tst = self._commit_all("many added + 1 deleted test")
+        out_tst = self.tmp / "tst.md"
+        p_tst = self._run("--base", h_toml, "--head", h_tst, "--max-bytes", "3200", "--out", str(out_tst), "--json")
+        self.assertEqual(p_tst.returncode, 0, msg=p_tst.stderr + p_tst.stdout)
+        tst_txt = out_tst.read_text(encoding="utf-8")
+        self.assertLessEqual(len(tst_txt.encode("utf-8")), 3200)
+        self.assertIn("-def test_old_2", tst_txt)
+        self.assertIn("@pytest.mark.skip", tst_txt)
+
+        # 4) 装饰器改动抽函数 + dataclass 字段不误报外部调用方 + TS 多行 import/typedArrow/genericFn + Go 多行跨包 import
+        self._write("src/dec.py", "@dec_b\ndef guarded_fn(x):\n    return x\n")
+        self._write("src/models.py", "from dataclasses import dataclass\n_PRIV = 2\n@dataclass\nclass Item:\n    name: str = 'x'\n")
+        self._write("web/handler.ts", "export function unrelated() { return 1; }\nexport const MY_CONST = 2;\nexport const typedArrow = async (id: string): Promise<number> => {\n  return 2;\n};\nexport default function genericFn<T>(x: T) {\n  return x;\n}\n")
+        self._write("goapp/auth/check.go", "package auth\nfunc Verify() bool {\n\treturn false\n}\n")
+        h_sym = self._commit_all("symbols")
+        p_sym = self._run("--base", h_tst, "--head", h_sym, "--json")
+        self.assertEqual(p_sym.returncode, 0, msg=p_sym.stderr + p_sym.stdout)
+        callers = set(json.loads(p_sym.stdout)["metrics"]["external_caller_files"])
+        self.assertIn("src/dec_caller.py", callers)
+        self.assertIn("web/page.tsx", callers)
+        self.assertIn("goapp/api/srv.go", callers)
+        self.assertNotIn("src/other_name.py", callers)  # dataclass 字段与 _PRIV 不再误报
+
+        # 5) Spec 阶段 1 零误报：组件 2 不触发、反引号区间 `SR-1`–`SR-4`、SR-1a、%20/?plain=1/双反引号、仓外文件自锚点、围栏内 <!--
+        ext_spec = self.tmp / "outside_draft.md"
+        ext_spec.write_text("\n".join([
+            "# 外置草稿",
+            "自锚点：[背景](#背景)",
+            "## 背景",
+            "- 组件 2：不触发（普通 4 列表）",
+            "```html",
+            "<!-- 代码块里的注释头绝不能吃掉后文",
+            "```",
+            "## 决定表",
+            "| ID | 决定 | 来源 | 状态 |",
+            "|---|---|---|---|",
+            "| `B-1` | 唯一决定 | 本 spec | 已拍板 |",
+            "```html",
+            "-->",
+            "```",
+        ]), encoding="utf-8")
+        self.assertEqual(self._run("--spec-only", "--spec-file", str(ext_spec), "--json").returncode, 0)
+
+        comp2_spec = self.repo / "docs/specs/2026-12-25-c2.md"
+        comp2_spec.parent.mkdir(parents=True, exist_ok=True)
+        comp2_spec.write_text("\n".join([
+            "# 组件 2 测试",
+            "合法链接：[空格](../my%20doc.md?plain=1#title) 与 ``[双反引号忽略](missing.md)``",
+            "| ID | 决定 | 来源 | 覆盖 | 状态 |",
+            "|---|---|---|---|---|",
+            "| `SR-1` | 一 | 本 spec | §二 | 已拍板 |",
+            "| `SR-2` | 二 | 本 spec | §二 | 已拍板 |",
+            "| `SR-3` | 三 | 本 spec | §二 | 已拍板 |",
+            "| `SR-4a` | 四 | 本 spec | §二 | 已拍板 |",
+            "## 二、正文",
+            "覆盖 `SR-1`–`SR-3` 与 `SR-4a`。",
+        ]), encoding="utf-8")
+        self.assertEqual(self._run("--spec-only", "--spec-file", str(comp2_spec), "--json").returncode, 0)
+        comp2_spec.unlink()
+
+        # 6) --two-dot vs 默认三点 + 非法环境变量 exit 2 + 不可写 --out exit 4 + pytest ERROR collecting exit 1
+        self._git("checkout", "-q", "-b", "feat/twodot", base)
+        self._write("src/app.py", "def f(): return 9\n")
+        h_td = self._commit_all("td branch")
+        self._git("checkout", "-q", "main")
+        p_3dot = self._run("--base", h_pkg_ok, "--head", h_td, "--json")
+        p_2dot = self._run("--base", h_pkg_ok, "--head", h_td, "--two-dot", "--json")
+        self.assertEqual(json.loads(p_3dot.stdout)["metrics"]["changed_files"], 1)
+        self.assertEqual(json.loads(p_2dot.stdout)["metrics"]["changed_files"], 2)
+
+        p_env = self._run("--base", base, "--head", h_pkg_ok, "--json", extra_env={"REVIEW_PREP_GREP_TIMEOUT": "abc"})
+        self.assertEqual(p_env.returncode, 2)
+        self.assertEqual(json.loads(p_env.stdout)["exit_code"], 2)
+
+        p_io = self._run("--base", base, "--head", h_pkg_ok, "--out", str(self.tmp), "--json")
+        self.assertEqual(p_io.returncode, 4)
+        self.assertEqual(json.loads(p_io.stdout)["exit_code"], 4)
+
+        ev_col = self.tmp / "pytest_collect.log"
+        ev_col.write_text("ERROR collecting tests/test_bad.py\nImportError: boom\n1 error in 0.12s\n", encoding="utf-8")
+        self.assertEqual(self._run("--base", base, "--head", h_pkg_ok, "--evidence-file", str(ev_col), "--json").returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

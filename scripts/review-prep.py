@@ -23,9 +23,10 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 EVIDENCE_FAIL_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?:^|\s)FAILED(?:\s*\(|\s+\S|\s*$)"),
     re.compile(r"(?:^|\s)FAIL:\s"),
+    re.compile(r"(?:^|\s)ERROR\s+collecting\b"),
     re.compile(r"(?i)\bexit\s+code\s*[:=]?\s*[1-9]\d*\b"),
     re.compile(r"^\s*(?:FAIL|ERROR)\s+\S+\s+\["),
-    re.compile(r"\b[1-9]\d*\s+failed\b"),
+    re.compile(r"(?i)\b[1-9]\d*\s+(?:failed|errors?)\b"),
 )
 
 
@@ -60,6 +61,13 @@ def _run_git(args: list[str], cwd: Path, label: str, *, allow_fail: bool = False
     return proc
 
 
+def _compile_arg_glob(pattern: str, flag: str) -> rp_risk.GlobMatcher:
+    try:
+        return rp_risk.compile_glob(pattern)
+    except ValueError as exc:
+        raise PrepError(EXIT_ARG, f"{flag} 非法 glob {pattern!r}：{exc}") from exc
+
+
 def _check_evidence(
     evidence_file: Path, repo_root: Path, changed_files: list[tuple[str, str]], *, after_commit: bool, head_ct: int | None,
 ) -> list[str]:
@@ -67,12 +75,12 @@ def _check_evidence(
         return [f"EVIDENCE_MISSING {evidence_file} 不存在"]
     try:
         text = evidence_file.read_text(encoding="utf-8", errors="replace")
+        ev_mtime = evidence_file.stat().st_mtime
     except OSError as exc:
         return [f"EVIDENCE_READ_ERROR {evidence_file}: {exc}"]
     if not text.strip():
         return [f"EVIDENCE_EMPTY {evidence_file} 内容为空"]
     errs: list[str] = []
-    ev_mtime = evidence_file.stat().st_mtime
     if after_commit and head_ct is not None:
         if ev_mtime < head_ct - 2:
             errs.append(f"EVIDENCE_STALE {evidence_file} mtime 早于 head 提交时间（--evidence-after-commit）")
@@ -88,16 +96,21 @@ def _check_evidence(
 
 
 def _parse_pos_int(raw: str | None, flag: str) -> int | None:
-    if raw is None: return None
+    if raw is None:
+        return None
     _need(re.fullmatch(r"\d+", raw) and int(raw) > 0, f"{flag} 必须为正整数：{raw!r}", EXIT_ARG)
     return int(raw)
 
 
 def _read_opt_file(raw: str | None, flag: str) -> str:
-    if not raw: return ""
+    if not raw:
+        return ""
     p = Path(raw)
     _need(p.is_file(), f"{flag} 不存在：{p}", EXIT_ARG)
-    return p.read_text(encoding="utf-8", errors="replace")
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise PrepError(EXIT_EXTERNAL, f"{flag} 读取失败：{exc}") from exc
 
 
 def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
@@ -108,6 +121,7 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
     round_num = int(args.round)
     _need(re.fullmatch(r"\d+", args.epoch), f"--epoch 必须为非负整数：{args.epoch!r}", EXIT_ARG)
     epoch = int(args.epoch)
+    grep_timeout = _parse_pos_int(os.environ.get("REVIEW_PREP_GREP_TIMEOUT") or "15", "REVIEW_PREP_GREP_TIMEOUT") or 15
 
     if args.spec_only:
         _need(args.spec_file, "--spec-only 模式必须至少传入 1 个 --spec-file", EXIT_ARG)
@@ -139,22 +153,41 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
             repo_root = Path(probe.stdout.strip()).resolve()
 
     source_exts = {(e.lower() if e.startswith(".") else f".{e.lower()}") for e in cfg.get("source_extensions", list(rp_code.DEFAULT_SOURCE_EXTENSIONS))}
-    allow_large_globs = [rp_risk.compile_glob(g) for g in (list(cfg.get("allow_large_files", [])) + list(args.allow_large_file or []))]
+    allow_large_globs = [
+        _compile_arg_glob(g, "--allow-large-file")
+        for g in (list(cfg.get("allow_large_files", [])) + list(args.allow_large_file or []))
+    ]
     fail_closed_reasons, config_warnings, agents_risk_raw = [], [], []
     if (agents_file := repo_root / "AGENTS.md").is_file():
-        agents_risk_raw, agents_err = rp_risk.parse_agents_md_risk_paths(agents_file.read_text(encoding="utf-8", errors="replace"))
-        if agents_err: fail_closed_reasons.append(agents_err)
+        try:
+            agents_txt = agents_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            raise PrepError(EXIT_EXTERNAL, f"读取 AGENTS.md 失败：{exc}") from exc
+        agents_risk_raw, agents_err = rp_risk.parse_agents_md_risk_paths(agents_txt)
+        if agents_err:
+            fail_closed_reasons.append(agents_err)
 
     raw_excludes: list[str] = list(cfg.get("exclude_risk_paths", []))
     if raw_excludes:
         config_warnings.append(f"HIGHLIGHT_EXCLUDE_RISK_PATHS: 显式排除内置高危规则 {', '.join(raw_excludes)}")
     exclude_segs = {e.lower() for e in raw_excludes if not rp_risk.is_glob_pattern(e)}
-    exclude_globs = [rp_risk.compile_glob(e) for e in raw_excludes if rp_risk.is_glob_pattern(e)]
+    exclude_globs = [_compile_arg_glob(e, "--config.exclude_risk_paths") for e in raw_excludes if rp_risk.is_glob_pattern(e)]
+
     active_segments = set(rp_risk.DEFAULT_RISK_SEGMENTS) - exclude_segs
-    active_globs: list[tuple[str, re.Pattern[str]]] = []
-    for item in agents_risk_raw + list(cfg.get("risk_paths", [])) + list(args.risk_path or []):
-        if rp_risk.is_glob_pattern(item): active_globs.append((item, rp_risk.compile_glob(item)))
-        elif item.lower() not in exclude_segs: active_segments.add(item.lower())
+    active_globs: list[tuple[str, rp_risk.GlobMatcher]] = []
+    for item in agents_risk_raw + list(cfg.get("risk_paths", [])):
+        if rp_risk.is_glob_pattern(item):
+            active_globs.append((item, _compile_arg_glob(item, "risk_paths")))
+        elif item.lower() not in exclude_segs:
+            active_segments.add(item.lower())
+    # CLI --risk-path 最高优先级，不受 --config.exclude_risk_paths 压制
+    cli_segments: set[str] = set()
+    cli_globs: list[tuple[str, rp_risk.GlobMatcher]] = []
+    for item in args.risk_path or []:
+        if rp_risk.is_glob_pattern(item):
+            cli_globs.append((item, _compile_arg_glob(item, "--risk-path")))
+        else:
+            cli_segments.add(item.lower())
 
     hard_errors: list[str] = []
     spec_globs = [rp_risk.compile_glob(g) for g in SPEC_PATH_GLOBS]
@@ -164,13 +197,17 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
     head_ct: int | None = None
     r1_files: set[str] = set()
     use_disk = args.allow_dirty or args.spec_only
+    explicit_disk_files: dict[str, Path] = {}
 
     if args.spec_only:
         for sf in args.spec_file:
-            full = Path(sf) if Path(sf).is_absolute() else (cwd / sf)
+            full = (Path(sf) if Path(sf).is_absolute() else (cwd / sf)).resolve()
             _need(full.is_file(), f"--spec-file 不存在：{sf}", EXIT_ARG)
-            try: rel = full.resolve().relative_to(repo_root).as_posix()
-            except ValueError: rel = full.resolve().as_posix()
+            try:
+                rel = full.relative_to(repo_root).as_posix()
+            except ValueError:
+                rel = full.as_posix()
+            explicit_disk_files[rel] = full
             changed_files.append(("A", rel))
     else:
         if not args.allow_dirty and _run_git(["status", "--porcelain"], repo_root, "git status").stdout.strip():
@@ -206,7 +243,7 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
             for uf in _run_git(["ls-files", "--others", "--exclude-standard"], repo_root, "git ls-files --others").stdout.splitlines():
                 if uf.strip() and uf.strip() not in seen_cf: changed_files.append(("A", uf.strip()))
         diff_stat = _run_git(["diff", "--stat", diff_base, *diff_target], repo_root, "git diff --stat").stdout.strip()
-        diff_info = rp_code.parse_changed_lines_by_file(_run_git(["diff", "--no-color", "-U3", diff_base, *diff_target], repo_root, "git diff").stdout)
+        diff_info = rp_pack.parse_changed_lines_by_file(_run_git(["diff", "--no-color", "-U3", diff_base, *diff_target], repo_root, "git diff").stdout)
         if args.allow_dirty:
             for st, p in changed_files:
                 if st == "A" and p not in diff_info and (repo_root / p).is_file():
@@ -219,8 +256,16 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
 
     def read_head_bytes(rel: str) -> bytes | None:
         if use_disk:
-            fp = Path(rel) if Path(rel).is_absolute() else (repo_root / rel)
-            return fp.read_bytes() if fp.is_file() else None
+            if rel in explicit_disk_files:
+                try: return explicit_disk_files[rel].read_bytes()
+                except OSError as exc: raise PrepError(EXIT_EXTERNAL, f"读取 {rel} 失败：{exc}") from exc
+            if Path(rel).is_absolute():
+                return None
+            cand = (repo_root / rel).resolve()
+            if not cand.is_relative_to(repo_root) or not cand.is_file():
+                return None
+            try: return cand.read_bytes()
+            except OSError as exc: raise PrepError(EXIT_EXTERNAL, f"读取 {rel} 失败：{exc}") from exc
         p = _run_git(["show", f"{head_sha}:{rel}"], repo_root, f"git show {rel}", allow_fail=True, binary=True)
         return p.stdout if p.returncode == 0 else None
 
@@ -230,18 +275,25 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         p = _run_git(["show", f"{diff_base}:{rel}"], repo_root, f"git show mb:{rel}", allow_fail=True, binary=True)
         return p.stdout.decode("utf-8", "replace") if p.returncode == 0 else None
 
-    exists_in_target = lambda rel: (repo_root / rel).exists() if use_disk else (_run_git(["cat-file", "-e", f"{head_sha}:{rel}"], repo_root, f"git cat-file {rel}", allow_fail=True).returncode == 0)
+    def exists_in_target(rel: str) -> bool:
+        if use_disk:
+            if rel in explicit_disk_files: return explicit_disk_files[rel].exists()
+            if Path(rel).is_absolute(): return False
+            cand = (repo_root / rel).resolve()
+            return cand.is_relative_to(repo_root) and cand.exists()
+        return _run_git(["cat-file", "-e", f"{head_sha}:{rel}"], repo_root, f"git cat-file {rel}", allow_fail=True).returncode == 0
+
     ls_files_target = lambda: (_run_git(["ls-files"] if use_disk else ["ls-tree", "-r", "--name-only", head_sha], repo_root, "git ls", allow_fail=True).stdout.splitlines())
 
     if args.spec_only: kind = "spec"
     elif args.kind != "auto": kind = args.kind
     else:
-        doc_cnt = sum(1 for _, p in changed_files if any(rx.match(p.replace("\\", "/")) for rx in spec_globs))
+        doc_cnt = sum(1 for _, p in changed_files if any(gm.match(p.replace("\\", "/")) for gm in spec_globs))
         kind = "spec" if (doc_cnt == len(changed_files) and doc_cnt > 0) else ("code" if doc_cnt == 0 else "mixed")
 
     # ── 阶段 1：0 Token 零误报硬质检 ──────────────────────────────────────
     for st, p in changed_files:
-        if st == "D" or any(rx.match(p) for rx in allow_large_globs): continue
+        if st == "D" or any(gm.match(p) for gm in allow_large_globs): continue
         raw_b = read_head_bytes(p)
         if raw_b is not None and len(raw_b) > LARGE_BINARY_LIMIT and b"\x00" in raw_b[:8192]:
             hard_errors.append(f"LARGE_BINARY {p} ({len(raw_b):,} B > 1 MB，未命中 --allow-large-file 白名单)")
@@ -269,11 +321,14 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
     # ── 阶段 2：爆炸半径分析 + 风险定档（最高风险优先 + Fail-Closed） ──────
     code_res = rp_code.analyze_code_blast_radius(
         _git_bin(), repo_root, changed_files, diff_info, source_exts,
-        None if use_disk else head_sha, read_head_text, read_mb_text, ls_files_target,
+        None if use_disk else head_sha, read_head_text, read_mb_text, ls_files_target, grep_timeout=grep_timeout,
     ) if kind in ("code", "mixed") else rp_code.CodeAnalysis()
     fail_closed_reasons.extend(code_res.fail_closed_reasons)
 
-    path_risk_hits = {p: hit for _, p in changed_files if (hit := rp_risk.match_high_risk_path(p, active_segments, active_globs, exclude_globs))}
+    path_risk_hits = {
+        p: hit for _, p in changed_files
+        if (hit := rp_risk.match_high_risk_path(p, active_segments, active_globs, exclude_globs, cli_segments=cli_segments, cli_globs=cli_globs))
+    }
     tier_reasons: list[str] = []
     if fail_closed_reasons: tier_reasons.append(f"fail_closed({'; '.join(fail_closed_reasons)})")
     if round_num == 1:
@@ -290,6 +345,22 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         if code_res.semantic_ddl_or_dep_hits: tier_reasons.append(f"new_ddl_or_dep({', '.join(code_res.semantic_ddl_or_dep_hits[:5])})")
     recommended_tier = "heavy" if tier_reasons else "light"
 
+    # Tier 1 --spec-file 读取：非脏区回放优先读 <head> 快照，避免跨 --cwd 或历史回放串读当前磁盘
+    tier1_specs: list[tuple[str, str]] = []
+    if not args.spec_only:
+        for sf in args.spec_file or []:
+            sp = Path(sf)
+            txt = None
+            if not sp.is_absolute() and not use_disk:
+                txt = read_head_text(sf.replace("\\", "/").removeprefix("./"))
+            if txt is None:
+                cand = sp if sp.is_absolute() else (cwd / sp)
+                if cand.is_file():
+                    try: txt = cand.read_text(encoding="utf-8", errors="replace")
+                    except OSError as exc: raise PrepError(EXIT_EXTERNAL, f"读取 --spec-file 失败：{exc}") from exc
+            if txt:
+                tier1_specs.append((sf, txt))
+
     pack = rp_pack.render_pack(
         kind=kind, round_num=round_num, epoch=epoch, base_sha=base_sha, head_sha=head_sha, diff_base=diff_base,
         max_bytes=max_bytes, caller_thr=caller_thr, module_thr=module_thr, net_lines_thr=net_lines_thr,
@@ -297,7 +368,7 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         config_warnings=config_warnings, spec_lint_warnings=spec_lint_warnings, evidence_status=evidence_status,
         diff_stat=diff_stat, changed_files=changed_files, diff_info=diff_info, code_res=code_res,
         path_risk_hits=path_risk_hits, source_exts=source_exts, spec_metas=spec_metas,
-        spec_files_arg=args.spec_file or [], findings_text=findings_text, pr_body_text=pr_body_text,
+        tier1_specs=tier1_specs, findings_text=findings_text, pr_body_text=pr_body_text,
         read_head_text=read_head_text, spec_only=args.spec_only,
     )
     payload: dict[str, Any] = {
@@ -341,6 +412,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         args = build_parser().parse_args(raw); as_json = args.json
         code, payload, text = run_prep(args)
+        if code == EXIT_OK and args.out:
+            try:
+                out_path = Path(args.out)
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_text(text, encoding="utf-8")
+                payload["out_file"] = str(out_path)
+            except OSError as exc:
+                raise PrepError(EXIT_EXTERNAL, f"--out 写入失败：{exc}") from exc
     except SystemExit as exc:
         return int(exc.code) if isinstance(exc.code, int) else EXIT_ARG
     except PrepError as exc:
@@ -349,9 +428,6 @@ def main(argv: list[str] | None = None) -> int:
     if code != EXIT_OK:
         print(json.dumps(payload, ensure_ascii=False)) if as_json else print(text, file=sys.stderr)
         return code
-    if args.out:
-        out_path = Path(args.out); out_path.parent.mkdir(parents=True, exist_ok=True); out_path.write_text(text, encoding="utf-8")
-        payload["out_file"] = str(out_path)
     if as_json: print(json.dumps(payload, ensure_ascii=False))
     elif not args.out: print(text)
     else: print(f"REVIEW_PREP_OK: tier={payload['recommended_tier']} pack_bytes={payload['metrics']['pack_bytes']} out={args.out}")
