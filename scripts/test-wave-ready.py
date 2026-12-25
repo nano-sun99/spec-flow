@@ -609,6 +609,141 @@ class WaveReadyTest(unittest.TestCase):
             self.assertEqual(p_v.returncode, 2, msg=f"{bad_args}: {p_v.stdout} {p_v.stderr}")
             self.assertEqual(self._gh_log(), [], msg=f"{bad_args} should make zero gh calls")
 
+    def test_concurrency_slots_scope_critical_path_and_queue_drained(self) -> None:
+        # Scenario from spec Example 3 + diamond DAG + has_worktree/has_open_pr + cancelled downstream:
+        # Parent #300 has:
+        #   RUNNING: #298 (worktree only), #299 (open PR + worktree), plus other-repo #288 (worktree) & #289 (open PR)
+        #   READY:
+        #     #301 (leaf -> unblocks 0)
+        #     #302 (blocks cancelled #320 only -> unblocks 0)
+        #     #304 (blocks #310 -> #311 -> unblocks 2)
+        #     #305 (diamond: blocks #306, #307; both block #308 -> transitive unblocks 3, NOT 4)
+        #   PARKED: #330 (even with stale worktree issue/330, MUST NOT count in repo_in_flight)
+        nodes = [
+            _node(298, title="Running WT only"),
+            _node(299, title="Running WT + PR"),
+            _node(301, title="Leaf A"),
+            _node(302, title="Leaf B (cancelled child)"),
+            _node(304, title="Chain head"),
+            _node(305, title="Critical diamond head"),
+            _node(306, blocked_by=[_dep(305)]),
+            _node(307, blocked_by=[_dep(305)]),
+            _node(308, blocked_by=[_dep(306), _dep(307)]),
+            _node(310, blocked_by=[_dep(304)]),
+            _node(311, blocked_by=[_dep(310)]),
+            _node(320, state="CLOSED", reason="NOT_PLANNED", blocked_by=[_dep(302)]),
+            _node(330, comments=[_cmt("[hive-parked] wait")]),
+        ]
+        env = self._make_fakes(
+            sub_nodes=nodes,
+            wt_branches=["main", "issue/288", "issue/298", "issue/299", "issue/330"],
+            open_prs=[
+                {"number": 401, "headRefName": "issue/299", "baseRefName": "main", "body": ""},
+                {"number": 402, "headRefName": "feat/other", "baseRefName": "main", "body": "关联 issue：#289"},
+            ],
+        )
+
+        # 1) Default (omitted --max-in-flight -> unlimited, id-ascending order preserved, no extra text lines)
+        p_def = self._run("--parent", "300", "--cwd", str(self.work_dir), "--json", env=env)
+        self.assertEqual(p_def.returncode, 0, msg=p_def.stderr + p_def.stdout)
+        r_def = json.loads(p_def.stdout)
+        self.assertEqual([t["id"] for t in r_def["ready_to_spawn"]], [301, 302, 304, 305])
+        self.assertIsNone(r_def["max_in_flight"])
+        self.assertIsNone(r_def["available_slots"])
+        self.assertEqual(r_def["scope"], "repo")
+        self.assertEqual(r_def["in_flight_count"], 4)  # 298, 299, 288, 289 (330 parked excluded)
+        self.assertEqual(r_def["parent_running_count"], 2)
+        self.assertEqual(r_def["other_repo_in_flight"], [288, 289])
+        self.assertEqual(r_def["queued_by_limit"], [])
+        self.assertFalse(r_def["queue_drained"])
+        # Verify has_worktree / has_open_pr on running entries
+        run_map = {t["id"]: t for t in r_def["running"]}
+        self.assertTrue(run_map[298]["has_worktree"])
+        self.assertFalse(run_map[298]["has_open_pr"])
+        self.assertTrue(run_map[299]["has_worktree"])
+        self.assertTrue(run_map[299]["has_open_pr"])
+        # Plain text without --max-in-flight must NOT emit QUEUED_BY_LIMIT / CONCURRENCY
+        p_def_txt = self._run("--parent", "300", "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p_def_txt.returncode, 0, msg=p_def_txt.stderr)
+        self.assertNotIn("QUEUED_BY_LIMIT:", p_def_txt.stdout)
+        self.assertNotIn("CONCURRENCY:", p_def_txt.stdout)
+
+        # 2) --scope repo --max-in-flight 5: in_flight=4 -> available_slots=1 -> #305 (unblocks 3) wins over #304 (2), #301/#302 (0)
+        p_repo = self._run("--parent", "300", "--max-in-flight", "5", "--cwd", str(self.work_dir), "--json", env=env)
+        self.assertEqual(p_repo.returncode, 0, msg=p_repo.stderr + p_repo.stdout)
+        r_repo = json.loads(p_repo.stdout)
+        self.assertEqual(r_repo["max_in_flight"], 5)
+        self.assertEqual(r_repo["scope"], "repo")
+        self.assertEqual(r_repo["in_flight_count"], 4)
+        self.assertEqual(r_repo["available_slots"], 1)
+        self.assertEqual([t["id"] for t in r_repo["ready_to_spawn"]], [305])
+        self.assertEqual([t["id"] for t in r_repo["queued_by_limit"]], [304, 301, 302])
+        self.assertFalse(r_repo["queue_drained"])
+        # Plain text with --max-in-flight > 0 emits QUEUED_BY_LIMIT and CONCURRENCY
+        p_repo_txt = self._run("--parent", "300", "--max-in-flight", "5", "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p_repo_txt.returncode, 0, msg=p_repo_txt.stderr)
+        self.assertIn("READY_TO_SPAWN: #305", p_repo_txt.stdout)
+        self.assertIn("QUEUED_BY_LIMIT: #304, #301, #302", p_repo_txt.stdout)
+        self.assertIn("CONCURRENCY: scope=repo in_flight=4/5 (parent=2, other=2) available_slots=1", p_repo_txt.stdout)
+
+        # 3) --scope parent --max-in-flight 4: only parent running (2) counts -> available_slots=2 -> #305, #304
+        p_par = self._run("--parent", "300", "--max-in-flight", "4", "--scope", "parent", "--cwd", str(self.work_dir), "--json", env=env)
+        self.assertEqual(p_par.returncode, 0, msg=p_par.stderr + p_par.stdout)
+        r_par = json.loads(p_par.stdout)
+        self.assertEqual(r_par["scope"], "parent")
+        self.assertEqual(r_par["in_flight_count"], 2)
+        self.assertEqual(r_par["parent_running_count"], 2)
+        self.assertEqual(r_par["other_repo_in_flight"], [288, 289])
+        self.assertEqual(r_par["available_slots"], 2)
+        self.assertEqual([t["id"] for t in r_par["ready_to_spawn"]], [305, 304])
+        self.assertEqual([t["id"] for t in r_par["queued_by_limit"]], [301, 302])
+
+        # 4) Explicit --max-in-flight 0 behaves identically to unlimited
+        p_zero = self._run("--parent", "300", "--max-in-flight", "0", "--cwd", str(self.work_dir), "--json", env=env)
+        self.assertEqual(p_zero.returncode, 0, msg=p_zero.stderr + p_zero.stdout)
+        r_zero = json.loads(p_zero.stdout)
+        self.assertIsNone(r_zero["max_in_flight"])
+        self.assertIsNone(r_zero["available_slots"])
+        self.assertEqual([t["id"] for t in r_zero["ready_to_spawn"]], [301, 302, 304, 305])
+
+        # 5) queue_drained MUST be False when other_repo_in_flight fills all slots (running=[], ready_to_spawn=[], queued_by_limit=[#10])
+        env_full = self._make_fakes(sub_nodes=[_node(10)], wt_branches=["main", "issue/900", "issue/901"])
+        p_full = self._run("--parent", "300", "--max-in-flight", "2", "--cwd", str(self.work_dir), "--json", env=env_full)
+        self.assertEqual(p_full.returncode, 0, msg=p_full.stderr + p_full.stdout)
+        r_full = json.loads(p_full.stdout)
+        self.assertEqual(r_full["running"], [])
+        self.assertEqual(r_full["ready_to_spawn"], [])
+        self.assertEqual([t["id"] for t in r_full["queued_by_limit"]], [10])
+        self.assertEqual(r_full["available_slots"], 0)
+        self.assertFalse(r_full["queue_drained"])
+
+    def test_concurrency_bad_args_json_exit_2(self) -> None:
+        env = self._make_fakes(sub_nodes=[_node(1)])
+        for bad in (
+            ("--parent", "112", "--max-in-flight", "-1"),
+            ("--parent", "112", "--max-in-flight", "abc"),
+            ("--parent", "112", "--max-in-flight", "1.5"),
+            ("--parent", "112", "--max-in-flight", ""),
+            ("--parent", "112", "--scope", "global"),
+            ("--parent", "112", "--scope", ""),
+            ("link", "--parent", "112", "--child", "113", "--max-in-flight", "2"),
+            ("link", "--parent", "112", "--child", "113", "--scope", "repo"),
+        ):
+            self.log_file.unlink(missing_ok=True)
+            p = self._run(*bad, "--cwd", str(self.work_dir), "--json", env=env)
+            self.assertEqual(p.returncode, 2, msg=f"{bad}: stdout={p.stdout!r} stderr={p.stderr!r}")
+            body = json.loads(p.stdout)
+            self.assertFalse(body["ok"])
+            self.assertEqual(body["exit_code"], 2)
+            self.assertEqual(self._gh_log(), [], msg=f"{bad} should make zero gh calls")
+        # 补充覆盖：--parent 非整数 --json 结构化 exit 2 + 非 JSON 坏参数 stderr 输出
+        p_par = self._run("--parent", "abc", "--cwd", str(self.work_dir), "--json", env=env)
+        self.assertEqual(p_par.returncode, 2)
+        self.assertEqual(json.loads(p_par.stdout)["exit_code"], 2)
+        p_txt = self._run("--parent", "112", "--max-in-flight", "bad", "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p_txt.returncode, 2)
+        self.assertIn("ERROR (2):", p_txt.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
