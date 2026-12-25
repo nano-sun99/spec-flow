@@ -12,14 +12,14 @@
 
 ## D1 范围与结构（开 spec 适用；直接干不走 D1）
 
-- **触发**：开 spec 新需求或实质改范围/结构。直接干走 L0-6 说明改动面并按 D4 确认。
-- **证据**：目标/范围/非目标/验收/页面/拆分初态（不豁免 D2 复核，见 [split-planning](25-standards/split-planning.md)）、例外/未知/三问初稿见 [10-stages](10-stages.md)；跨切面见 [spec-governance](25-standards/spec-governance.md)。
-- **选项/默认**：确认/改/不做，默认不做。**失效**：目标/验收/结构变（D2 复核不退 D1）、超口径。
+- **触发**：开 spec 新需求或实质改范围/结构；直接干见 [direct](30-playbooks/direct.md) 过 D4。
+- **证据**：目标/范围/非目标/验收/页面/拆分初态（默认 `N=1`，[split-planning](25-standards/split-planning.md)）、例外/未知/三问初稿见 [10-stages](10-stages.md)；跨切面见 [spec-governance](25-standards/spec-governance.md)。
+- **选项/默认**：确认/改/不做，默认不做。**失效**：目标/验收/结构变（D2 切分复核不退 D1）、超口径。
 
 ## D2 设计与规格确认
 
 - **触发**：方案或规格草稿完。
-- **证据**：方案/备选/代价、三问终稿、验收/依赖/DB、体量复核与免拆举证、检查、打靶表与审档/修订范围；见 `spec-governance`、[hive-critique](25-standards/hive-critique.md) 与 [review-contract](25-standards/review-contract.md)（打靶 0 占 R1–R3 不代选审）；替换附 manifest。
+- **证据**：方案/备选/代价、三问终稿、验收/依赖/DB、`N≥2` 切分表、前置检查、寻优表与审档/修订范围；见 `spec-governance`、[hive-critique](25-standards/hive-critique.md) 与 [review-contract](25-standards/review-contract.md)（寻优 0 占 R1–R3）；替换附 manifest。
 - **选项/默认**：确认/改/重做；派审只选档禁预授修订；有发现摆修订卡、岔路先拆卡；默认不审不改不合。**失效**：方案/审档/修订变、新阻断/高、盘点表解冻、升格或结构变。
 
 ## D3 spec 合并

@@ -209,20 +209,20 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(p3.returncode, 1, msg=p3.stdout)
         self.assertIn("references/00-constitution.md L0-7 正文缺「唯一推导」", p3.stdout)
 
-        # 4. 删 25-standards/review-contract 非围栏正文「关闭清单」或把「已拍板决定不复审」挪进 HTML 注释均必报红（B-5）
+        # 4. 删 25-standards/review-contract 非围栏正文「review-prep.py」或把「已拍板决定不复审」挪进 HTML 注释均必报红（B-5）
         c4 = self._make_copy("cd_rev")
         p_rev = c4 / "references/25-standards/review-contract.md"
         txt_r = p_rev.read_text(encoding="utf-8")
         parts = txt_r.split("## 六、")
-        parts[0] = parts[0].replace("关闭清单", "略过表")
+        parts[0] = parts[0].replace("review-prep.py", "prep-tool.py")
         parts[1] = parts[1].replace("已拍板决定不复审，", "") + "\n<!-- 已拍板决定不复审 -->\n"
         p_rev.write_text("## 六、".join(parts), encoding="utf-8")
         p4 = self._run_docs(c4)
         self.assertEqual(p4.returncode, 1, msg=p4.stdout)
-        self.assertIn("非围栏正文缺「关闭清单」", p4.stdout)
+        self.assertIn("非围栏正文缺「review-prep.py」", p4.stdout)
         self.assertIn("references/25-standards/review-contract.md §六派审模板缺「已拍板决定不复审」", p4.stdout)
 
-        # 5. 删 SKILL「开 spec 必读」、spec-governance/review-contract「免拆举证」或 split-planning 8 项必备词均必报红
+        # 5. 删 SKILL「开 spec 必读」、spec-governance/review-contract「review-prep.py」或 split-planning 8 项必备词均必报红
         c5 = self._make_copy("cd_split_owners")
         p_sk = c5 / "SKILL.md"
         p_sk.write_text(p_sk.read_text(encoding="utf-8").replace("开 spec 必读", "多单才读"), encoding="utf-8")
@@ -230,15 +230,15 @@ class CheckDocsTest(unittest.TestCase):
         p_sg.write_text(
             p_sg.read_text(encoding="utf-8")
             .replace("并行切分表四项阻断", "并行表说明")
-            .replace("免拆举证", "不拆说明"),
+            .replace("review-prep.py", "prep-tool.py"),
             encoding="utf-8",
         )
         p_rc = c5 / "references/25-standards/review-contract.md"
-        p_rc.write_text(p_rc.read_text(encoding="utf-8").replace("免拆举证", "不拆说明"), encoding="utf-8")
+        p_rc.write_text(p_rc.read_text(encoding="utf-8").replace("review-prep.py", "prep-tool.py"), encoding="utf-8")
         p_sp = c5 / "references/25-standards/split-planning.md"
         p_sp.write_text(
             p_sp.read_text(encoding="utf-8")
-            .replace("免拆举证", "不拆说明")
+            .replace("拆单三问", "不拆说明")
             .replace("1 项只归 1 单", "多单归属")
             .replace("同波次写入面真互斥", "同波次写入说明")
             .replace("Wave 0 底座供给完备", "底座说明")
@@ -252,9 +252,9 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(p5.returncode, 1, msg=p5.stdout)
         self.assertIn("SKILL.md 非围栏正文缺「开 spec 必读」", p5.stdout)
         self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5.stdout)
-        self.assertIn("references/25-standards/spec-governance.md 非围栏正文缺「免拆举证」", p5.stdout)
-        self.assertIn("references/25-standards/review-contract.md 非围栏正文缺「免拆举证」", p5.stdout)
-        self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「免拆举证」", p5.stdout)
+        self.assertIn("references/25-standards/spec-governance.md 非围栏正文缺「review-prep.py」", p5.stdout)
+        self.assertIn("references/25-standards/review-contract.md 非围栏正文缺「review-prep.py」", p5.stdout)
+        self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「拆单三问」", p5.stdout)
         self.assertIn("非围栏正文缺「1 项只归 1 单」", p5.stdout)
         self.assertIn("非围栏正文缺「同波次写入面真互斥」", p5.stdout)
         self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5.stdout)
@@ -275,33 +275,33 @@ class CheckDocsTest(unittest.TestCase):
         p_sg_b.write_text(
             p_sg_b.read_text(encoding="utf-8")
             .replace("并行切分表四项阻断", "并行表说明")
-            .replace("免拆举证", "不拆说明")
-            + "\n<!-- 并行切分表四项阻断 免拆举证 -->\n",
+            .replace("review-prep.py", "prep-tool.py")
+            + "\n<!-- 并行切分表四项阻断 review-prep.py -->\n",
             encoding="utf-8",
         )
         p_rc_b = c5b / "references/25-standards/review-contract.md"
         p_rc_b.write_text(
-            p_rc_b.read_text(encoding="utf-8").replace("免拆举证", "不拆说明")
-            + "\n```text\n免拆举证\n```\n",
+            p_rc_b.read_text(encoding="utf-8").replace("review-prep.py", "prep-tool.py")
+            + "\n```text\nreview-prep.py\n```\n",
             encoding="utf-8",
         )
         p_sp_b = c5b / "references/25-standards/split-planning.md"
         p_sp_b.write_text(
             p_sp_b.read_text(encoding="utf-8")
-            .replace("免拆举证", "不拆说明")
+            .replace("拆单三问", "不拆说明")
             .replace("Wave 0 底座供给完备", "底座说明")
             .replace("Wave 0 大体量可拆分", "底座体量说明")
             .replace("底座缺件熔断红线", "缺件说明")
-            + "\n<!-- 免拆举证 Wave 0 底座供给完备 -->\n<!-- Wave 0 大体量可拆分 -->\n```text\n底座缺件熔断红线\n```\n",
+            + "\n<!-- 拆单三问 Wave 0 底座供给完备 -->\n<!-- Wave 0 大体量可拆分 -->\n```text\n底座缺件熔断红线\n```\n",
             encoding="utf-8",
         )
         p5b = self._run_docs(c5b)
         self.assertEqual(p5b.returncode, 1, msg=p5b.stdout)
         self.assertIn("SKILL.md 非围栏正文缺「开 spec 必读」", p5b.stdout)
         self.assertIn("非围栏正文缺「并行切分表四项阻断」", p5b.stdout)
-        self.assertIn("references/25-standards/spec-governance.md 非围栏正文缺「免拆举证」", p5b.stdout)
-        self.assertIn("references/25-standards/review-contract.md 非围栏正文缺「免拆举证」", p5b.stdout)
-        self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「免拆举证」", p5b.stdout)
+        self.assertIn("references/25-standards/spec-governance.md 非围栏正文缺「review-prep.py」", p5b.stdout)
+        self.assertIn("references/25-standards/review-contract.md 非围栏正文缺「review-prep.py」", p5b.stdout)
+        self.assertIn("references/25-standards/split-planning.md 非围栏正文缺「拆单三问」", p5b.stdout)
         self.assertIn("非围栏正文缺「Wave 0 底座供给完备」", p5b.stdout)
         self.assertIn("非围栏正文缺「Wave 0 大体量可拆分」", p5b.stdout)
         self.assertIn("非围栏正文缺「底座缺件熔断红线」", p5b.stdout)
@@ -453,7 +453,7 @@ class CheckDocsTest(unittest.TestCase):
         for tok in ("获批依据", "预期交付", "四种载体", "原生关联", "替换式变更载体处置表", "观察式例外"):
             self.assertIn(f"references/15-records.md 非围栏正文缺「{tok}」", p5h.stdout)
 
-        # 5i. 删 hive-delivery 全部 8 项与 review-contract 新增 2 项守卫词必报红
+        # 5i. 删 hive-delivery 全部 8 项与 review-contract 守卫词（Pre-existing/重画/review-prep.py）必报红
         c5i = self._make_copy("cd_hive_delivery_missing")
         p_hd_i = c5i / "references/25-standards/hive-delivery.md"
         p_hd_i.write_text(
@@ -472,17 +472,18 @@ class CheckDocsTest(unittest.TestCase):
         p_rc_i.write_text(
             p_rc_i.read_text(encoding="utf-8")
             .replace("Pre-existing", "存量老问题")
-            .replace("重画", "重写"),
+            .replace("重画", "重写")
+            .replace("review-prep.py", "prep-tool.py"),
             encoding="utf-8",
         )
         p5i = self._run_docs(c5i)
         self.assertEqual(p5i.returncode, 1, msg=p5i.stdout)
         for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "wave-ready.py", "Park-and-Drain", "max_rewrites", "match-head-commit"):
             self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5i.stdout)
-        for tok in ("Pre-existing", "重画"):
+        for tok in ("Pre-existing", "重画", "review-prep.py"):
             self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5i.stdout)
 
-        # 5j. 把 hive-delivery 与 review-contract 新增守卫词移入 HTML 注释或围栏代码块同样必报红
+        # 5j. 把 hive-delivery 与 review-contract 守卫词移入 HTML 注释或围栏代码块同样必报红
         c5j = self._make_copy("cd_hive_delivery_masked")
         p_hd_j = c5j / "references/25-standards/hive-delivery.md"
         p_hd_j.write_text(
@@ -503,21 +504,24 @@ class CheckDocsTest(unittest.TestCase):
             p_rc_j.read_text(encoding="utf-8")
             .replace("Pre-existing", "存量老问题")
             .replace("重画", "重写")
-            + "\n<!-- Pre-existing -->\n```text\n重画\n```\n",
+            .replace("review-prep.py", "prep-tool.py")
+            + "\n<!-- Pre-existing review-prep.py -->\n```text\n重画 review-prep.py\n```\n",
             encoding="utf-8",
         )
         p5j = self._run_docs(c5j)
         self.assertEqual(p5j.returncode, 1, msg=p5j.stdout)
         for tok in ("交付宪章", "上下文工程师", "重画", "consult-arbiter.py", "wave-ready.py", "Park-and-Drain", "max_rewrites", "match-head-commit"):
             self.assertIn(f"references/25-standards/hive-delivery.md 非围栏正文缺「{tok}」", p5j.stdout)
-        for tok in ("Pre-existing", "重画"):
+        for tok in ("Pre-existing", "重画", "review-prep.py"):
             self.assertIn(f"references/25-standards/review-contract.md 非围栏正文缺「{tok}」", p5j.stdout)
 
         # 6. 90% 预算黄灯预警：正例（Playbook ~93% + SKILL 54/60 行 + 百分比不进位到 100%）与全仓 <90% 信息行
         c6 = self._make_copy("cd_warn90")
         p_pb_warn = c6 / "references/30-playbooks/direct.md"
+        cur_pb = p_pb_warn.read_text(encoding="utf-8")
+        pad_chunks = max((int(specflow_meta.PLAYBOOK_MAX_CHARS * 0.93) - len(cur_pb)) // 101, 1)
         p_pb_warn.write_text(
-            p_pb_warn.read_text(encoding="utf-8") + "\n" + ("字" * 100 + "\n") * 16,
+            cur_pb + "\n" + ("字" * 100 + "\n") * pad_chunks,
             encoding="utf-8",
         )
         p6 = self._run_docs(c6)

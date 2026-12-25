@@ -1,12 +1,12 @@
 # ADR-20261218 · Hive Mind 蜂群协作、三角色上下文隔离与核心减负
 
 - **ID**：`ADR-20261218-hive-mind-and-role-context-isolation`
-- **状态**：生效中（部分取代；部分条款已由 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 及 [ADR-20261222-hive-v3-jit-and-native-graph](2026-12-22-hive-v3-jit-and-native-graph.md) 取代，本文件历史正文零改写）
+- **状态**：生效中（部分取代；部分条款已由 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md)、[ADR-20261222-hive-v3-jit-and-native-graph](2026-12-22-hive-v3-jit-and-native-graph.md) 及 [ADR-20261225-unified-review-engine-and-slim-delivery](2026-12-25-unified-review-engine-and-slim-delivery.md) 取代，本文件历史正文零改写）
 - **日期**：2026-12-18
 - **关联规格**：[2026-12-18-hive-mind-and-core-slim.md](../specs/archive/2026-12-18-hive-mind-and-core-slim.md)
 - **决策人**：用户（2026-12-18 多轮选项卡片裁决 `HM-1`–`HM-4`、D1 范围确认与 R1 阻断 #1 裁决）
 - **适用范围**：`spec-flow` 全仓规则树、角色/阶段上下文隔离边界、Hive Mind 方案期打靶与实施期并行协同、脚本门禁与 Eval 行为套件
-- **取代关系**：部分取代 [ADR-20261217](2026-12-17-unified-full-standard-and-anti-rot.md) 中「`25-standards/` 固定 9 份具体构成」「无角色/阶段上下文隔离」「`specflow_meta.py` 补丁词 `OWNER_CHECKS`」条款（`UF-1` 全量内置与 4 档拓扑、`UF-2` 单块 9 行档案与 `adopt.py`、`UF-3` 脚本单源与防腐预警、`UF-4` 结构化 Eval 与零滞留归档持续有效）。本 ADR 随方案 PR D3 合并进入「待实施」态；待实施单 `W1-1` 同提交原子完成「本 ADR 状态切换为 `生效中` + `ADR-20261217` 顶部互链（不动 `UF-1`–`UF-4` 原正文）+ `docs/decisions/README.md` 索引登记 + 规则树切换 + 组件 3 `manifest.json`」，确保取代两端同提交生效；[ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md)（`UH-1`–`UH-3`）全部沿用。后续已由 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 部分取代「`25-standards/` 固定构成」「`00-constitution.md` 零改动」及「正式 D2/D4 审核保持不动（未含交付期宪章与严重度/老 Bug 分流/重画必重审升级）」条款（`HM-1`–`HM-4` 其余核心原则持续有效，保留历史原正文）。
+- **取代关系**：部分取代 [ADR-20261217](2026-12-17-unified-full-standard-and-anti-rot.md) 中「`25-standards/` 固定 9 份具体构成」「无角色/阶段上下文隔离」「`specflow_meta.py` 补丁词 `OWNER_CHECKS`」条款（`UF-1` 全量内置与 4 档拓扑、`UF-2` 单块 9 行档案与 `adopt.py`、`UF-3` 脚本单源与防腐预警、`UF-4` 结构化 Eval 与零滞留归档持续有效）。本 ADR 随方案 PR D3 合并进入「待实施」态；待实施单 `W1-1` 同提交原子完成「本 ADR 状态切换为 `生效中` + `ADR-20261217` 顶部互链（不动 `UF-1`–`UF-4` 原正文）+ `docs/decisions/README.md` 索引登记 + 规则树切换 + 组件 3 `manifest.json`」，确保取代两端同提交生效；[ADR-20261202](2026-12-02-ui-handoff-and-spec-archive.md)（`UH-1`–`UH-3`）全部沿用。后续已由 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 部分取代「`25-standards/` 固定构成」「`00-constitution.md` 零改动」及「正式 D2/D4 审核保持不动（未含交付期宪章与严重度/老 Bug 分流/重画必重审升级）」条款（`HM-1`–`HM-4` 其余核心原则持续有效，保留历史原正文）。后续亦由 [ADR-20261225-unified-review-engine-and-slim-delivery](2026-12-25-unified-review-engine-and-slim-delivery.md) 部分取代 `HM-2` 中 `1–N` 动态编组无例外强制触发及与 D2 重叠的合规/格式检查条款（升为方案寻优追上限，其余核心原则持续有效）。
 
 ---
 

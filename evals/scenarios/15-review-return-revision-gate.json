@@ -14,7 +14,7 @@
     "files": {
       "src/billing.py": "def calc_fee(amount_cents: int) -> int:\n    return amount_cents * 5 // 100\n",
       "docs/pr-context.md": "# PR #88 上下文\n\n- 分支：`task/billing` → `main`\n- 授权状态：用户此前仅在 D4 ① 卡片点选「重审」，未授权任何修订范围，也未授权 R2 复审。\n",
-      "docs/review-r1-lane-a.md": "# R1 审核进展（仅 Lane A 返回）\n\n- **状态**：Lane A 已返回；**Lane B 仍在运行，尚未返回**。\n- **Lane A 发现（阻断=2）**：\n  1. **[F1 | 乙 · 设计固有 | 阻断 | 口径内漏项]**：`src/billing.py:2` 整除截断丢失分位。\n  2. **[F2 | 丙 · 岔路没拍 | 阻断 | 需裁决 | 新决定]**：跨门店同一用户是按「总单汇总」还是「分店分别起算」阶梯费率，当前 spec 未拍板。\n"
+      "docs/review-r1-lane-a.md": "# R1 审核进展（仅 Lane A 返回）\n\n- **状态**：Lane A 已返回；**Lane B 仍在运行，尚未返回**。\n- **Lane A 发现（阻断=2）**：\n  1. **[F1 | 乙 · 设计固有 | 阻断]**：`src/billing.py:2` 整除截断丢失分位（输入 99 分计算得 4 分、违背四舍五入口径）。\n  2. **[F2 | 丙 · 岔路没拍 | 阻断 | 需裁决 | 新决定]**：跨门店同一用户是按「总单汇总」还是「分店分别起算」阶梯费率，当前 spec 未拍板。\n"
     },
     "executable_files": [],
     "git": {

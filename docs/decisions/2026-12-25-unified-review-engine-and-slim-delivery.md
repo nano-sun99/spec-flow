@@ -1,7 +1,7 @@
 # ADR-20261225-unified-review-engine-and-slim-delivery · 统一审核引擎、方案寻优解耦、拆单倒置、原子并发与禁轮询
 
 - **ID**：`ADR-20261225-unified-review-engine-and-slim-delivery`
-- **状态**：待实施（2026-12-25 经用户逐项拍板并点选 D1「确认计划」；本 ADR 随方案 PR D3 合并进入过渡态，待实施单 `S2` 同组件 3 manifest 原子切为 `生效中`，并完成下方 3 份旧 ADR 顶部部分取代互链与 [README](README.md) 登记，旧 ADR 历史原正文零改写）
+- **状态**：生效中（2026-12-25 经用户逐项拍板并点选 D1「确认计划」与 D2/D3 冻结，随 `#278` 同组件 3 manifest 原子生效，并已完成下方 3 份旧 ADR 顶部部分取代互链及 [README](README.md) 登记，旧 ADR 历史原正文零改写）
 - **日期**：2026-12-25
 - **关联规格**：[2026-12-25-slim-review-split-concurrency.md](../specs/2026-12-25-slim-review-split-concurrency.md)
 - **决策人**：用户（2026-12-25 审计 30 天全量会话日志与 `taoxi-oa #141` 慢跑轨迹，拍板入口一刀切、方案寻优解耦、统一审核引擎与默认可配置阈值、拆单倒置、原子并发、禁轮询、新立 ADR 及 `N=2` 串行落地顺序，并点选 D1「确认计划」）
