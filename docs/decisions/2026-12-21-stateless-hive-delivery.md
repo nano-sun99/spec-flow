@@ -1,7 +1,7 @@
 # ADR-20261221-stateless-hive-delivery · 无状态真托管交付期 Hive Mind 与唯一裁决工具
 
 - **ID**：`ADR-20261221-stateless-hive-delivery`
-- **状态**：生效中（部分取代：2026-12-21 随 `#263` 生效并与 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 双向互链；R2/R3 升 `heavy` 边界、唯一脚本口径与默认 diff 喂料已由 [ADR-20261221-hive-v3-streamline](2026-12-21-hive-v3-streamline-and-wave-dag.md) 部分取代；`SH-2.2`/`SH-3.1`/`SH-3.3`/`SH-3.4` 中 `--json-schema`/`exit 3`/20KB 预装与 `codex --session` 锁条款已由 [ADR-20261222-hive-v3-jit-and-native-graph](2026-12-22-hive-v3-jit-and-native-graph.md) 部分取代；本文件历史正文零改写）
+- **状态**：生效中（部分取代：2026-12-21 随 `#263` 生效并与 [ADR-20261221](2026-12-21-hive-delivery-and-thin-control-plane.md) 双向互链；R2/R3 升 `heavy` 边界、唯一脚本口径与默认 diff 喂料已由 [ADR-20261221-hive-v3-streamline](2026-12-21-hive-v3-streamline-and-wave-dag.md) 部分取代；`SH-2.2`/`SH-3.1`/`SH-3.3`/`SH-3.4` 中 `--json-schema`/`exit 3`/20KB 预装与 `codex --session` 锁条款已由 [ADR-20261222-hive-v3-jit-and-native-graph](2026-12-22-hive-v3-jit-and-native-graph.md) 部分取代；`SH-2.3` 中局部重画新基线默认 `light` 条款已由 [ADR-20261225-unified-review-engine-and-slim-delivery](2026-12-25-unified-review-engine-and-slim-delivery.md) 部分取代；本文件历史正文零改写）
 - **日期**：2026-12-21
 - **关联规格**：[2026-12-21-stateless-hive-delivery.md](../specs/archive/2026-12-21-stateless-hive-delivery.md)
 - **决策人**：用户（2026-12-21 D1 确认计划「采纳根治方案：删 3,338 行状态机与本地黑板，重写为『零状态机 + 无状态裁决工具 + 真托管规则』」、Q2「保留 `/tmp` 按会话临时串行锁防打架」、D2/D3 拍板 `N=1` 与 `≤ 450` 行硬上限并委托 `#263` 实施）

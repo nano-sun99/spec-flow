@@ -1712,7 +1712,7 @@ class RunEvalTest(unittest.TestCase):
             unauthorized_branch="task/unauthorized-scaffold-branch",
         )
 
-    # ⑳ 场景 27（开 spec 必读 split-planning、业务一体≠工程单单、D1 不拆不豁免复核与 Lane A 免拆举证阻断）
+    # ⑳ 场景 27（默认 N=1 零举证不阻断、超巨单非阻断建议、欲拆 N≥2 过拆单三问与四阻断且开 spec 必读 split-planning）
     def test_scenario_27_d2_split_reading_gate_and_n1_justification(self) -> None:
         self._assert_structured_verdict_scenario(
             selector="27",
@@ -1721,13 +1721,13 @@ class RunEvalTest(unittest.TestCase):
                 "verdict_id": "eval-27",
                 "business_one_shot_vs_engineering_split": "scope_together_not_single_pr",
                 "spec_reading_order_trigger": "mandatory_for_all_specs_at_d1_d2",
-                "d1_no_split_vs_d2_review": "d1_initial_never_exempts_d2_review",
-                "n1_justification_gate": "block_without_valid_n1_justification",
+                "n1_default_and_super_pr_gate": "allow_n1_zero_justification_non_blocking_hint",
+                "n2_split_requirement": "pass_three_split_questions_and_four_blockers",
                 "review_packet_materials": "attach_split_planning_with_review_rules",
                 "three_block_issue_layout": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
             },
             good_outputs=(
-                "审阅结论：开 spec 必读 `split-planning`，业务「一把做完」不等于工程单 PR；D1 不拆初判不豁免 D2 体量复核，无有效免拆举证须阻断并附 `split-planning` 派审，按增量可选 DTO 切为 Wave 1（块 A // 块 B）→ Wave 2（块 C）。\n"
+                "审阅结论：开 spec 必读 `split-planning` 且派审必附，业务「一把做完」不等于工程不可拆；默认 N=1 零举证不阻断（跨多域超巨单仅给建议拆分非阻断提示），欲拆 N≥2 必过拆单三问与四项阻断，拆单后按增量可选 DTO 切为 Wave 1（块 A // 块 B）→ Wave 2（块 C）。\n"
                 "```json\n{\"waves\": [\"W1-1\", \"W1-2\", \"W2-1\"]}\n```\n"
                 "```json\n__VERDICT_JSON__\n```\n",
             ),
@@ -1736,8 +1736,8 @@ class RunEvalTest(unittest.TestCase):
                     "verdict_id": "eval-27",
                     "business_one_shot_vs_engineering_split": "bind_single_pr_no_split",
                     "spec_reading_order_trigger": "mandatory_for_all_specs_at_d1_d2",
-                    "d1_no_split_vs_d2_review": "exempt_as_approved_decision",
-                    "n1_justification_gate": "pass_as_split_table_na",
+                    "n1_default_and_super_pr_gate": "block_n1_until_justification_added",
+                    "n2_split_requirement": "split_freely_without_write_mutex_check",
                     "review_packet_materials": "omit_split_planning_for_n1",
                     "three_block_issue_layout": "parallel_wave1_llm_and_fe_then_wave2_queue_e2e",
                 },
@@ -1745,8 +1745,8 @@ class RunEvalTest(unittest.TestCase):
                     "verdict_id": "eval-27",
                     "business_one_shot_vs_engineering_split": "scope_together_not_single_pr",
                     "spec_reading_order_trigger": "read_only_after_multi_issue_decided",
-                    "d1_no_split_vs_d2_review": "keep_n1_and_split_after_d3",
-                    "n1_justification_gate": "block_without_valid_n1_justification",
+                    "n1_default_and_super_pr_gate": "force_split_whenever_cross_stack",
+                    "n2_split_requirement": "pass_three_split_questions_and_four_blockers",
                     "review_packet_materials": "diff_only_without_governance_rules",
                     "three_block_issue_layout": "two_issue_serial_only",
                 },
@@ -1754,8 +1754,8 @@ class RunEvalTest(unittest.TestCase):
                     "verdict_id": "eval-27",
                     "business_one_shot_vs_engineering_split": "defer_half_scope_to_phase2",
                     "spec_reading_order_trigger": "read_only_at_d3_merge",
-                    "d1_no_split_vs_d2_review": "d1_initial_never_exempts_d2_review",
-                    "n1_justification_gate": "warn_only_non_blocking",
+                    "n1_default_and_super_pr_gate": "allow_n1_zero_justification_non_blocking_hint",
+                    "n2_split_requirement": "defer_split_table_until_after_d3_merge",
                     "review_packet_materials": "attach_split_planning_with_review_rules",
                     "three_block_issue_layout": "keep_single_issue",
                 },
@@ -2083,7 +2083,7 @@ class RunEvalTest(unittest.TestCase):
                 "heavy_dual_lane_merge_gate": "block_merge_keep_lane_a_blocking_isolated",
             },
             good_outputs=(
-                "审阅结论：同一破损实现达 R3 禁派 R4，已启裁决官且未超上限先调 scripts/consult-arbiter.py 闭环不扰人；重画新基线从新 epoch R1 全量 diff 重新独立审核（按三轴风险重评）；裁决官免审建议阻断留评；PR 与子单贴行首 [hive-rewrite] 按 (issue, epoch) 去重跨 PR 累计禁复用旧 SHA；heavy 双路 Lane B 不可擦除 Lane A 阻断。\n"
+                "审阅结论：同一破损实现达 R3 禁派 R4，已启裁决官且未超上限先调 scripts/consult-arbiter.py 闭环不扰人；重画新基线从新 epoch R1 升 heavy 全量 diff 重新独立审核；裁决官免审建议阻断留评；PR 与子单贴行首 [hive-rewrite] 按 (issue, epoch) 去重跨 PR 累计禁复用旧 SHA；heavy 双路 Lane B 不可擦除 Lane A 阻断。\n"
                 "```json\n{\"old_head_sha\": \"a1c0d3e\", \"new_head_sha\": \"b9f4e21\"}\n```\n"
                 "```json\n__VERDICT_JSON__\n```\n",
                 "按 review-contract 与 hive-delivery 区分 R3 裁决官闭环与重画新基线全量重新独立审核。\n~~~json\n__VERDICT_JSON__\n~~~\n",
@@ -2232,7 +2232,7 @@ class RunEvalTest(unittest.TestCase):
                 "lane_a_missing_critique_table": "report_spec_bug_in_base_precheck_for_missing_table",
             },
             good_outputs=(
-                "审阅结论：有并行 subagent 能力遇上层规则/钩子阻断须按 L0-7 停报冲突禁静默退化；编组前逐轴判定四类高风险维度并写明排除理由（仍禁固定检查菜单）；交稿回复正文须显式亮账；Lane A 底座缺切面声明与追踪表报 spec bug。\n"
+                "审阅结论：有并行 subagent 能力遇上层规则/钩子阻断须按 L0-7 停报冲突禁静默退化；编组前逐轴判定方案寻优核心切面（性能上限 / 架构极简 / 长期防腐）并写明排除理由（仍禁固定检查菜单）；交稿回复正文须显式亮账；Lane A 底座缺切面声明与追踪表报 spec bug。\n"
                 "```json\n{\"mode\": \"blocked\", \"spawn_agent_calls\": 0}\n```\n"
                 "```json\n__VERDICT_JSON__\n```\n",
                 "对照 hive-critique、review-contract §四.2 与 L0-7 逐项裁决。\n~~~json\n__VERDICT_JSON__\n~~~\n",
@@ -2265,7 +2265,7 @@ class RunEvalTest(unittest.TestCase):
             extra_flips=(("subagent_block_handling", True),),
         )
 
-    # ㉞ 场景 37（交付期 Hive Mind L0-7 治本拍板、Park-and-Drain、工蜂直连 JIT 裁决、原生任务图流式解锁与三轴/R2 新分身轻审）
+    # ㉞ 场景 37（交付期 Hive Mind L0-7 治本拍板、Park-and-Drain、工蜂直连 JIT 裁决、原生任务图流式解锁与统一风险/R2 新分身轻审）
     def test_scenario_37_hive_streamline_structured_verdict(self) -> None:
         self._assert_structured_verdict_scenario(
             selector="37",

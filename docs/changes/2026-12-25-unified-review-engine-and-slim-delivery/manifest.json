@@ -1,0 +1,312 @@
+{
+  "schema": 2,
+  "change": "2026-12-25-unified-review-engine-and-slim-delivery",
+  "title": "统一审核前置引擎、方案寻优解耦、拆单举证倒置、原子工作单元并发与跨 Harness 禁轮询规则替换",
+  "base": "10e7562418e16061041497110a1143599b08583b",
+  "head": "8ecfd266f3e3b1301c15604a229bad4cdca792b5",
+  "classification": "replace",
+  "approval": {
+    "user_quote": "请你做 #278 /spec-flow；D4 ①b 点选全改闭合 R1 全部 8 项发现并经 R2 轻审 0 阻断/0 高通过",
+    "timestamp": "2026-12-25T19:35:00+08:00",
+    "scope": "PR #280（issue/278 -> main，关联 #278 / S2）：11 份规则与 Playbook 减法替换、元数据与单测同步、双语 README、第 33 条复盘案例、7 条 Eval、ADR-20261225 生效与 3 份旧 ADR 顶部互链",
+    "base": "10e7562418e16061041497110a1143599b08583b",
+    "head": "8ecfd266f3e3b1301c15604a229bad4cdca792b5",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/280#issuecomment-8064670975"
+  },
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/25-standards/review-contract.md"
+      ],
+      "summary": "以统一风险触发（review-prep.py 自动判路径/语义/爆炸半径/epoch>=1/Fail-Closed + 主控只升不降叠加底座与高危/未寻优复杂 Spec）、scripts/review-prep.py 统一机械前置（区分 --base 与草稿 --spec-only --spec-file）、分级步数护栏、epoch>=1 重画升 heavy 与三块极简实锤报告替换旧三轴选档、纯文档四段大表与 7 类标签及 N=1 免拆举证阻断；控字数 <4,400、保留全部既有 H2/§五.2 H3 与 §六 已拍板决定不复审守卫，底座保留无悬空 ID",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-critique.md"
+      ],
+      "summary": "将方案期盲审打靶正名为方案寻优（追上限：性能上限/架构极简/长期防腐，1–2 分身吃 review-prep.py --spec-only --spec-file 简报），彻底剥离与 D2 重叠的合规/格式检查，明确无寻优空间小 Spec 标因跳过边界与已寻优常规 Spec D2 推荐轻审衔接；保活全部 3 个 H2 锚点与 5 项守卫词",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/25-standards/split-planning.md"
+      ],
+      "summary": "倒置拆单举证责任为默认 N=1 零举证（超巨单仅给建议拆分非阻断提示），欲拆 N≥2 须过拆单三问与四项阻断并保留 N≥2 全串行举证红线；等量压缩 Execution Worker Brief（≤500 字）并加入禁 Bash(sleep) 轮询与提 PR 前定向自检跑绿",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-004",
+      "type": "replace",
+      "files": [
+        "references/25-standards/spec-governance.md"
+      ],
+      "summary": "删除 §三 末尾 N=1 免拆举证阻断条款，保留 N≥2 并行切分表四项阻断，并将机械结构校验唯一指向 scripts/review-prep.py --kind spec",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-005",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md"
+      ],
+      "summary": "以原子工作单元限流（施工显式传 wave-ready.py --max-in-flight 推荐 4 / CLI 默认 0 不限流 + 审核同仓在飞 PR 审单组原子占额）与跨 Harness 禁 Bash(sleep) 轮询替换旧单路审核上限与三轴选档表述，并对齐 epoch>=1 重画升 heavy 与 review-prep.py 前置",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-006",
+      "type": "replace",
+      "files": [
+        "references/25-standards/parent-issue.md"
+      ],
+      "summary": "同步拆单与 D3 改旧联动句，去除与旧 N=1 免拆举证强绑定的体量复核残句，对齐默认 N=1 零举证与 N≥2 拆单三问",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-007",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/direct.md"
+      ],
+      "summary": "承接 SR-1 入口一刀切闸门（4 条客观红线显式问询直接开工 vs 开 Spec、凡出 Spec/ADR 保 D2+D4 双审）、直接开工 5 行变更卡（对话先发 + 贴 PR 作 D4 基线）及当轮已明示清晰小改直改免停等唯一正文",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-008",
+      "type": "replace",
+      "files": [
+        "references/10-stages.md"
+      ],
+      "summary": "同步替换澄清段与 §四 入口句指向 direct（未明示形态问直接开工/开 Spec，明示小改直入 direct），设计段去免拆举证并改指向方案寻优与前置检查，守住必读核 <14,000 字",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-009",
+      "type": "replace",
+      "files": [
+        "references/20-decisions.md"
+      ],
+      "summary": "净减法同步 D1 直接干指针指向 direct、默认 N=1 拆分初态，以及 D2 证据去免拆举证与改指向方案寻优和前置检查",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-010",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/new-spec.md"
+      ],
+      "summary": "去除免拆举证残留，同步入口选开 Spec、review-prep.py --kind spec 前置简报、方案寻优与 N≥2 拆单三问流程指针",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-011",
+      "type": "add",
+      "files": [
+        "references/50-adapters/README.md"
+      ],
+      "summary": "在 §二 补充下游仓为 review-prep.py 配置可选 - 高危路径：须置于 9 行流程规矩块之外独立普通节的边界说明（零影响 adopt.py）",
+      "disposition": "not-applicable",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "免拆举证|关闭清单|已拍板清单|写回清单|同仓在飞审|三轴风险选档|三轴选档|按三轴|四段大表|用四段|免四段表|口径内漏项|`口径外新增`|7 类：|三依据|四类核心高风险",
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "三轴风险选档",
+          "count": 4,
+          "reason": "已被 ADR-20261225 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "按三轴重评",
+          "count": 2,
+          "reason": "已被 ADR-20261225 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "四段大表",
+          "count": 1,
+          "reason": "已被 ADR-20261225 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "已拍板清单",
+          "count": 1,
+          "reason": "已被 ADR-20261225 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "关闭清单",
+          "count": 1,
+          "reason": "已被 ADR-20261225 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-22-hive-v3-jit-and-native-graph.md",
+          "match": "写回清单",
+          "count": 1,
+          "reason": "已被 ADR-20261225 部分取代的历史 ADR，按 adr.md 保持历史原正文零改写",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "三轴选档",
+          "count": 1,
+          "reason": "新 ADR 取代关系与背景需显式点名被废除的旧选档与旧机制",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "按三轴重评",
+          "count": 1,
+          "reason": "新 ADR 取代关系与背景需显式点名被废除的旧选档与旧机制",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "四段大表",
+          "count": 3,
+          "reason": "新 ADR 取代关系、背景与决定正文需显式点名废除的四段大表旧格式",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "已拍板清单",
+          "count": 1,
+          "reason": "新 ADR 取代关系需显式点名被废除的旧纯文档四段表项",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "关闭清单",
+          "count": 1,
+          "reason": "新 ADR 取代关系需显式点名被废除的旧纯文档四段表项",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "写回清单",
+          "count": 1,
+          "reason": "新 ADR 取代关系需显式点名被废除的旧纯文档四段表项",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "免拆举证",
+          "count": 3,
+          "reason": "新 ADR 背景与 SR-4 决定正文需显式点名被废除的 N=1 免拆举证旧条款",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/2026-12-25-unified-review-engine-and-slim-delivery.md",
+          "match": "同仓在飞审",
+          "count": 2,
+          "reason": "新 ADR 背景与 SR-5 决定正文需显式点名被废除的旧按单分身计数限流",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        },
+        {
+          "file": "docs/decisions/README.md",
+          "match": "三轴风险选档",
+          "count": 1,
+          "reason": "ADR 索引表如实记录 ADR-20261222 被部分取代的条款摘要",
+          "reviewer": "user",
+          "review_ref": "https://github.com/nano-sun99/spec-flow/pull/275"
+        }
+      ]
+    },
+    {
+      "query": "免拆举证|关闭清单|已拍板清单|写回清单|同仓在飞审|三轴风险选档|三轴选档|按三轴|四段大表|用四段|免四段表|口径内漏项|`口径外新增`|7 类：|三依据|四类核心高风险|Three-axis risk|three-axis risk|4-section doc-governance",
+      "scope": [
+        "README.md",
+        "README.zh-CN.md",
+        "evals/README.md"
+      ],
+      "scope_reason": "补充扫描默认规则域外的双语 README 与 evals/README.md（含英文退役词）"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "反向冲突① 同触发异行为（入口未明示先问 vs 明示小改直改、R2 默认 light 与 Fail-Closed 最高优先）",
+      "conclusion": "match",
+      "evidence": "direct.md 与 10-stages.md 一致区分未明示形态问直接开工/开 Spec 与当轮已明示清晰小改直改免停等（护 Eval 01）；review-contract.md §一 显式锁定 Fail-Closed 永不被 R2 light 覆盖"
+    },
+    {
+      "item": "反向冲突② 旧 owner 仍现行（3 份旧 ADR 顶部部分取代互链与退役词全量清零）",
+      "conclusion": "changed",
+      "evidence": "ADR-20261225 原子切为生效中，2026-12-22/2026-12-21-stateless/2026-12-18 3 份旧 ADR 顶部完成部分取代互链（历史原正文零改写）并登记 docs/decisions/README.md；scans[] 与独立 git grep 确认规则/README/evals/scripts 零未授权退役词残留"
+    },
+    {
+      "item": "反向冲突③ 多 owner（SR-1 唯一正文下沉 direct.md、统一风险触发归 review-contract.md、方案寻优归 hive-critique.md）",
+      "conclusion": "match",
+      "evidence": "direct.md 独占 4 红线问询与 5 行变更卡唯一正文（10-stages/20-decisions 仅留 1 句指针，必读核 13,969 < 14,000 字）；review-contract.md 独占统一风险触发、步数护栏与三块实锤报告；hive-critique.md 独占方案寻优追上限；hive-delivery.md 独占原子并发槽位与禁 Bash(sleep) 轮询"
+    },
+    {
+      "item": "反向冲突④ 验收范围默认不一致（OWNER_CHECKS、锚点保活、7 条 Eval 与离线单测同步）",
+      "conclusion": "changed",
+      "evidence": "specflow_meta.py 与 test-check-docs.py（# 4/# 5/# 5b/# 5i/# 5j）切换至 review-prep.py 与 拆单三问；全部既有 H2 及 Eval H3 锚点保活；7 条受影响 Eval（15/22/27/29/33/36/37）与 test-run-eval.py 同步验绿并保留 Eval 36/37 长度偏置防护与 Eval 01/20 零破坏"
+    },
+    {
+      "item": "反向冲突⑤ 权限载体错配（00-constitution.md 零改动、活跃 spec 零改动、AGENTS.md 高危路径不撞 adopt.py 9 行块）",
+      "conclusion": "match",
+      "evidence": "00-constitution.md 与未归档活跃 spec 均零改动；50-adapters/README.md 明确 - 高危路径：置于 9 行流程规矩块之外独立普通节，test-adopt.py 全绿"
+    }
+  ],
+  "rebuild": {
+    "triggered": true,
+    "reason": "按 ADR-20261225-unified-review-engine-and-slim-delivery 落地统一审核前置引擎（review-prep.py）、方案寻优与 D2 审核解耦、拆单举证责任倒置、原子工作单元并发限流及跨 Harness 禁 Bash(sleep) 轮询",
+    "old_behaviors": [
+      "命中跨前后端或 ≥2 页维持 N=1 须写免拆举证（缺则 D2 阻断）",
+      "[纯文档]/D2 审核由 LLM 输出四段大表（已拍板清单/关闭清单/写回清单）与 7 类标签",
+      "按三轴风险选档（摒弃实测爆炸半径）且重画 epoch>=1 R1 局部默认 light 或按三轴重评",
+      "交付期审核按同仓在飞审单路计数导致半套重审阻塞，施工侧无同仓 WIP 槽位与关键路径优先",
+      "方案期 hive-critique 4 轴兼做与 D2 重叠的合规/文档检查且无例外强制全量触发",
+      "未明示形态新需求缺乏入口一刀切问询与直接干 5 行变更卡基线",
+      "未在跨 Harness 规范中明文禁用 Agent Bash(sleep) 循环轮询"
+    ]
+  }
+}
