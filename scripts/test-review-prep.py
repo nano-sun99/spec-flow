@@ -447,17 +447,39 @@ class ReviewPrepTest(unittest.TestCase):
         os.utime(ev_ok, (now - 5, now - 5))
         h1 = self._commit_all("edit a")
 
-        # 未传 --evidence-file -> exit 0 + 标红 NOT_PROVIDED
+        # 未传 --evidence-file -> exit 0 + 标红 NOT_PROVIDED 且提示勿盲目重跑全量慢测试
         out_no_ev = self.tmp / "no_ev.md"
         p0 = self._run("--base", base, "--head", h1, "--out", str(out_no_ev), "--json")
         self.assertEqual(p0.returncode, 0)
         self.assertEqual(json.loads(p0.stdout)["evidence_status"], "NOT_PROVIDED")
-        self.assertIn("TEST_EVIDENCE: NOT_PROVIDED", out_no_ev.read_text(encoding="utf-8"))
+        no_ev_txt = out_no_ev.read_text(encoding="utf-8")
+        self.assertIn("TEST_EVIDENCE: NOT_PROVIDED", no_ev_txt)
+        self.assertIn("勿盲目重跑全量慢测试", no_ev_txt)
 
-        # 传入新鲜通过日志（先测后提）-> exit 0 + OK
-        p1 = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_ok), "--json")
+        # 传入新鲜通过日志（含 ANSI 转义与超 20 行）-> exit 0 + OK 且在隔离块嵌入末 20 行去色摘要
+        ev_ansi = self.tmp / "pytest_ansi.log"
+        ev_lines = [f"step {i:02d} ok" for i in range(1, 26)] + ["\x1b[32mRan 5 tests\x1b[0m", "0 failed", "\x1b[32mOK\x1b[0m"]
+        ev_ansi.write_text("\n".join(ev_lines) + "\n", encoding="utf-8")
+        os.utime(ev_ansi, (now - 5, now - 5))
+        out_ok_ev = self.tmp / "ok_ev.md"
+        p1 = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_ansi), "--out", str(out_ok_ev), "--json")
         self.assertEqual(p1.returncode, 0, msg=p1.stderr + p1.stdout)
         self.assertEqual(json.loads(p1.stdout)["evidence_status"], "OK")
+        ok_ev_txt = out_ok_ev.read_text(encoding="utf-8")
+        self.assertIn("TEST_EVIDENCE: OK", ok_ev_txt)
+        self.assertIn("<<<UNTRUSTED_REPO_DATA evidence>>>", ok_ev_txt)
+        self.assertIn("Ran 5 tests", ok_ev_txt)
+        self.assertIn("OK", ok_ev_txt)
+        self.assertNotIn("\x1b[", ok_ev_txt)
+        self.assertNotIn("step 01 ok", ok_ev_txt)
+
+        # 紧凑 --max-bytes 下嵌入实证摘要仍严守字节上限且围栏完整
+        out_tight_ev = self.tmp / "tight_ev.md"
+        p_tight = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_ansi), "--max-bytes", "1600", "--out", str(out_tight_ev), "--json")
+        self.assertEqual(p_tight.returncode, 0, msg=p_tight.stderr + p_tight.stdout)
+        tight_txt = out_tight_ev.read_text(encoding="utf-8")
+        self.assertLessEqual(len(tight_txt.encode("utf-8")), 1600)
+        self.assertEqual(tight_txt.count("<<<UNTRUSTED_REPO_DATA"), tight_txt.count("<<<END_UNTRUSTED_REPO_DATA>>>"))
 
         # 显式 --evidence-after-commit 且日志早于提交时间 -> exit 1
         os.utime(ev_ok, (now - 100, now - 100))

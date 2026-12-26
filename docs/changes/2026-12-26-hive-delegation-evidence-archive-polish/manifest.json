@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "change": "2026-12-26-hive-delegation-evidence-archive-polish",
+  "title": "主控禁主窗口亲写治理大单、review-prep 嵌入同 SHA 实证摘要与父单纯归档收口减摩擦",
+  "base": "81d569b6bd90d63c37a85189bca69123e810323a",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md",
+        "references/25-standards/change-protocol.md"
+      ],
+      "summary": "区分目标文本编辑与流程协议加载，禁主控在主窗口亲写治理大单并允许将组件 3 manifest 写盘交一次性独立子 Agent 隔离执行",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/review-contract.md"
+      ],
+      "summary": "派审材料补入 --evidence-file 同 head 实证日志并给审员采信沿用的合规出口，同时将满足 4 条件的纯 spec 归档 PR 纳入免审闸 ①",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/25-standards/parent-issue.md"
+      ],
+      "summary": "明确共享 spec 纯归档收尾 PR 的 4 条防偷渡硬条件，并允许在唯一剩余开放 PR 为该归档 PR 时按 L0-5 与关父单并入 1 张终盘交卷卡",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "`Worker`/`Critic` 禁加载|mtime 仅验证非陈旧日志|审员须核 PR/Issue 自测实证"
+    },
+    {
+      "query": "工蜂禁加载|严禁钻进工蜂 worktree 翻业务源码|默认只读审备料包与自测证据",
+      "scope": [
+        "AGENTS.md",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "scope_reason": "核验根指南与双语 README 已同步清理旧的角色加载与只读审核措辞"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "三角色上下文隔离与 Eval 30 是否保持一致（工蜂仍 100% 禁作流程加载且不写 manifest）",
+      "conclusion": "match",
+      "evidence": "hive-delivery.md、change-protocol.md 与 AGENTS.md 仅区分目标文本与流程加载；manifest 归责与验闸仍归 Orchestrator 独占，写盘可由统筹派一次性短命子 Agent 隔离执行"
+    },
+    {
+      "item": "审核采信同 head 实证与防删测/跳过作弊及 L0-3 证据先于结论是否无冲突",
+      "conclusion": "match",
+      "evidence": "review-prep.py 校验 mtime 与末段失败并嵌入末 20 行去色隔离摘要，trim_test_file_diff 强制暴露删测/skip，审员在「没核」注明沿用并保留疑矛盾/复现边界的单条定向核验权"
+    },
+    {
+      "item": "纯 spec 归档免审与并卡收口是否守住 L0-5、防偷渡且不破坏 Eval 18 延迟归档",
+      "conclusion": "match",
+      "evidence": "parent-issue.md §四与 review-contract.md §五.3 严格限定 4 条件（全子单已关且零在途 fix/*、纯 git mv+链接保活、文档检查绿、含关联与源自），仍保留终盘 1 次人工并卡确认"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}

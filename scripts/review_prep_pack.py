@@ -171,11 +171,11 @@ def render_pack(**kw: Any) -> str:
     source_exts: set[str] = kw["source_exts"]
     read_head_text = kw["read_head_text"]
 
-    ev_line = (
-        "TEST_EVIDENCE: OK（mtime 仅验证非陈旧日志 + 无末段显式失败）"
-        if kw["evidence_status"] == "OK"
-        else "TEST_EVIDENCE: NOT_PROVIDED（审员须核 PR/Issue 自测实证）"
-    )
+    if kw["evidence_status"] == "OK":
+        ev_mode = "同 head 提交后实测；" if kw.get("evidence_after_commit") else ""
+        ev_line = f"TEST_EVIDENCE: OK（{ev_mode}mtime 校验通过 + 无末段显式失败，摘要见下方隔离块；默认采信同 SHA 实证）"
+    else:
+        ev_line = "TEST_EVIDENCE: NOT_PROVIDED（未附 --evidence-file，请先核 PR/Issue 作者同 head SHA 自测输出，勿盲目重跑全量慢测试）"
     t0_lines = [
         "# Review Prep Pack",
         f"- **KIND**: `{kind}` · **ROUND**: `{kw['round_num']}` · **EPOCH**: `{kw['epoch']}`",
@@ -212,6 +212,13 @@ def render_pack(**kw: Any) -> str:
     if utf8_len(tier0) >= max_bytes:
         return tier0
     remaining = max_bytes - utf8_len(tier0) - 2
+    ev_excerpt = str(kw.get("evidence_excerpt") or "").strip()
+    if ev_excerpt and remaining > 200:
+        if ev_blk := _wrap_fit("## 作者自测实证摘要（末 20 行去色）\n", ev_excerpt, "evidence", "text", min(1600, remaining)):
+            tier0 = f"{tier0}\n\n{ev_blk}"
+            remaining = max_bytes - utf8_len(tier0) - 2
+            if remaining <= 0:
+                return tier0
     if kind == "spec":
         return _render_spec_body(tier0, remaining, kw, changed_files, diff_info, read_head_text)
     return _render_code_body(tier0, remaining, kw, changed_files, diff_info, path_risk_hits, code_res, source_exts, read_head_text)

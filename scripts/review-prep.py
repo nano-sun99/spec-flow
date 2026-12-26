@@ -18,6 +18,7 @@ import review_prep_spec as rp_spec  # noqa: E402
 EXIT_OK, EXIT_CHECK_FAIL, EXIT_ARG, EXIT_EXTERNAL = 0, 1, 2, 4
 DEFAULT_MAX_BYTES, DEFAULT_CALLER_THRESHOLD, DEFAULT_MODULE_THRESHOLD, DEFAULT_NET_LINES_THRESHOLD = 36000, 5, 3, 400
 LARGE_BINARY_LIMIT = 1_048_576
+EVIDENCE_EXCERPT_LINES, EVIDENCE_EXCERPT_MAX_BYTES = 20, 1200
 SPEC_PATH_GLOBS: tuple[str, ...] = ("docs/specs/**", "docs/decisions/**", "references/**", "**/*.md")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 EVIDENCE_FAIL_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -93,6 +94,27 @@ def _check_evidence(
         if any(pat.search(ln) for pat in EVIDENCE_FAIL_PATTERNS):
             errs.append(f"EVIDENCE_FAILED_SUMMARY 末 50 行命中失败标记：{ln.strip()[:120]}"); break
     return errs
+
+
+def _extract_evidence_excerpt(evidence_file: Path) -> str:
+    """提取去色后的末段非空实测摘要（自底向上保尾行，严守字节上限）。"""
+    try:
+        text = evidence_file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    lines = [ANSI_RE.sub("", ln).rstrip() for ln in text.splitlines() if ln.strip()][-EVIDENCE_EXCERPT_LINES:]
+    kept: list[str] = []
+    used = 0
+    for ln in reversed(lines):
+        clipped = ln if len(ln.encode("utf-8")) <= 240 else rp_pack.truncate_utf8(ln, 240, "...")
+        cost = len((clipped + "\n").encode("utf-8"))
+        if kept and used + cost > EVIDENCE_EXCERPT_MAX_BYTES:
+            break
+        if not kept and cost > EVIDENCE_EXCERPT_MAX_BYTES:
+            clipped = rp_pack.truncate_utf8(clipped, EVIDENCE_EXCERPT_MAX_BYTES - 1, "...")
+        kept.append(clipped); used += len((clipped + "\n").encode("utf-8"))
+    kept.reverse()
+    return "\n".join(kept)
 
 
 def _parse_pos_int(raw: str | None, flag: str) -> int | None:
@@ -309,10 +331,13 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
                 s_errs, s_warns, s_meta = rp_spec.check_spec_document(sp, txt)
                 hard_errors.extend(s_errs); spec_lint_warnings.extend(s_warns); spec_metas[sp] = s_meta
 
-    evidence_status = "NOT_PROVIDED"
+    evidence_status, evidence_excerpt = "NOT_PROVIDED", ""
     if args.evidence_file:
-        ev_errs = _check_evidence(Path(args.evidence_file), repo_root, changed_files, after_commit=args.evidence_after_commit, head_ct=head_ct)
+        ev_path = Path(args.evidence_file)
+        ev_errs = _check_evidence(ev_path, repo_root, changed_files, after_commit=args.evidence_after_commit, head_ct=head_ct)
         hard_errors.extend(ev_errs); evidence_status = "FAILED" if ev_errs else "OK"
+        if not ev_errs:
+            evidence_excerpt = _extract_evidence_excerpt(ev_path)
 
     if hard_errors:
         err_payload = {"ok": False, "exit_code": EXIT_CHECK_FAIL, "kind": kind, "round": round_num, "hard_errors": hard_errors, "spec_lint_warnings": spec_lint_warnings, "evidence_status": evidence_status}
@@ -366,6 +391,7 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         max_bytes=max_bytes, caller_thr=caller_thr, module_thr=module_thr, net_lines_thr=net_lines_thr,
         recommended_tier=recommended_tier, tier_reasons=tier_reasons, fail_closed_reasons=fail_closed_reasons,
         config_warnings=config_warnings, spec_lint_warnings=spec_lint_warnings, evidence_status=evidence_status,
+        evidence_excerpt=evidence_excerpt, evidence_after_commit=args.evidence_after_commit,
         diff_stat=diff_stat, changed_files=changed_files, diff_info=diff_info, code_res=code_res,
         path_risk_hits=path_risk_hits, source_exts=source_exts, spec_metas=spec_metas,
         tier1_specs=tier1_specs, findings_text=findings_text, pr_body_text=pr_body_text,
