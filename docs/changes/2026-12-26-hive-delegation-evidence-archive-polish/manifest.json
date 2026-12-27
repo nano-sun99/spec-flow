@@ -3,8 +3,16 @@
   "change": "2026-12-26-hive-delegation-evidence-archive-polish",
   "title": "主控禁主窗口亲写治理大单、review-prep 嵌入同 SHA 实证摘要与父单纯归档收口减摩擦",
   "base": "81d569b6bd90d63c37a85189bca69123e810323a",
-  "head": "HEAD",
+  "head": "fe0663a5627e1d7926a1993d6bb3bf0b8941180a",
   "classification": "replace",
+  "approval": {
+    "user_quote": "确认变更卡并开工（切独立 worktree 落盘、跑全套校验后提 PR 进 D4） & R1 修订授权全改（PR #282）",
+    "timestamp": "2026-12-27",
+    "scope": "直接干 PR #282：主控禁主窗口亲写治理大单（区分目标文本与流程加载、manifest 短命子 Agent 写盘）、review-prep 嵌入同 head 去色实证摘要与采信出口、父单纯归档 4 条件免审与终盘 1 卡收口",
+    "base": "81d569b6bd90d63c37a85189bca69123e810323a",
+    "head": "fe0663a5627e1d7926a1993d6bb3bf0b8941180a",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/282#issuecomment-8118316632"
+  },
   "rule_paths": [
     "SKILL.md",
     "references/"
@@ -91,7 +99,7 @@
     {
       "item": "审核采信同 head 实证与防删测/跳过作弊及 L0-3 证据先于结论是否无冲突",
       "conclusion": "match",
-      "evidence": "review-prep.py 先去色再判空校验 mtime 与末段失败并自底向上嵌入末 20 行隔离摘要，trim_test_file_diff 强制暴露删测/skip，审员在「没核」注明沿用并保留疑矛盾/复现边界的单条定向核验权"
+      "evidence": "review-prep.py 校验 mtime 与末段失败，先去色再判空并自底向上嵌入末 20 行隔离摘要，trim_test_file_diff 强制暴露删测/skip，审员在「没核」注明沿用并保留疑矛盾/复现边界的单条定向核验权"
     },
     {
       "item": "纯 spec 归档免审与并卡收口是否守住 L0-5、防偷渡且不破坏 Eval 18 延迟归档",
