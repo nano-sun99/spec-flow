@@ -1,0 +1,115 @@
+{
+  "schema": 2,
+  "change": "2026-12-26-hive-delegation-evidence-archive-polish",
+  "title": "主控禁主窗口亲写治理大单、review-prep 嵌入同 SHA 实证摘要与父单纯归档收口减摩擦",
+  "base": "81d569b6bd90d63c37a85189bca69123e810323a",
+  "head": "fe0663a5627e1d7926a1993d6bb3bf0b8941180a",
+  "classification": "replace",
+  "approval": {
+    "user_quote": "确认变更卡并开工（切独立 worktree 落盘、跑全套校验后提 PR 进 D4） & R1 修订授权全改（PR #282）",
+    "timestamp": "2026-12-27",
+    "scope": "直接干 PR #282：主控禁主窗口亲写治理大单（区分目标文本与流程加载、manifest 短命子 Agent 写盘）、review-prep 嵌入同 head 去色实证摘要与采信出口、父单纯归档 4 条件免审与终盘 1 卡收口",
+    "base": "81d569b6bd90d63c37a85189bca69123e810323a",
+    "head": "fe0663a5627e1d7926a1993d6bb3bf0b8941180a",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/282#issuecomment-8118316632"
+  },
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md",
+        "references/25-standards/change-protocol.md",
+        "references/25-standards/spec-governance.md",
+        "references/25-standards/hive-critique.md",
+        "references/25-standards/split-planning.md",
+        "references/30-playbooks/issue.md"
+      ],
+      "summary": "统一将角色隔离细化为禁作流程加载（规则文件属本单写入目标时仅作编辑文本），禁主控在主窗口亲写治理大单并允许将组件 3 manifest 写盘交一次性独立子 Agent 隔离执行",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/review-contract.md"
+      ],
+      "summary": "派审材料补入 --evidence-file 同 head 实证日志并给审员采信沿用的合规出口，同时将满足 4 条件的纯 spec 归档 PR 纳入免审闸 ①",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/25-standards/parent-issue.md"
+      ],
+      "summary": "明确共享 spec 纯归档收尾 PR 的 4 条防偷渡硬条件，并允许在唯一剩余开放 PR 为该归档 PR 时按 L0-5 与关父单并入 1 张终盘交卷卡",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "100% 禁加载|`Worker`/`Critic` 禁加载",
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-18-hive-mind-and-role-context-isolation.md",
+          "match": "100% 禁加载方案期元治理与全量 L1/L2 流程核",
+          "count": 1,
+          "reason": "历史 ADR 原正文依 adr.md 零改写保留，现行规则已统一为禁作流程加载",
+          "reviewer": "review-agent",
+          "review_ref": "PR #282 R1"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "`Execution Worker` 与 `Critic` 100% 禁加载",
+          "count": 1,
+          "reason": "历史 ADR 原正文依 adr.md 零改写保留，现行规则已统一为禁作流程加载",
+          "reviewer": "review-agent",
+          "review_ref": "PR #282 R1"
+        }
+      ]
+    },
+    {
+      "query": "工蜂禁加载|严禁钻进工蜂 worktree 翻业务源码|默认只读审备料包与自测证据",
+      "scope": [
+        "AGENTS.md",
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "scope_reason": "核验根指南与双语 README 已同步清理旧的角色加载与只读审核措辞"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "三角色上下文隔离与 Eval 30 是否保持一致（工蜂仍 100% 禁作流程加载且不写 manifest）",
+      "conclusion": "match",
+      "evidence": "hive-delivery.md、change-protocol.md、spec-governance.md、hive-critique.md、split-planning.md、issue.md 与 AGENTS.md 已全量对齐为禁作流程加载；manifest 归责与验闸仍归 Orchestrator 独占，写盘可由统筹派一次性短命子 Agent 隔离执行"
+    },
+    {
+      "item": "审核采信同 head 实证与防删测/跳过作弊及 L0-3 证据先于结论是否无冲突",
+      "conclusion": "match",
+      "evidence": "review-prep.py 校验 mtime 与末段失败，先去色再判空并自底向上嵌入末 20 行隔离摘要，trim_test_file_diff 强制暴露删测/skip，审员在「没核」注明沿用并保留疑矛盾/复现边界的单条定向核验权"
+    },
+    {
+      "item": "纯 spec 归档免审与并卡收口是否守住 L0-5、防偷渡且不破坏 Eval 18 延迟归档",
+      "conclusion": "match",
+      "evidence": "parent-issue.md §四与 review-contract.md §五.3 严格限定 4 条件（全子单已关且零在途 fix/*、纯 git mv+链接保活、文档检查绿、含关联与源自），仍保留终盘 1 次人工并卡确认"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}

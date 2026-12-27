@@ -1,6 +1,6 @@
 # 规范：交付期 Hive Mind 真托管与裁决工具
 
-> 交付期 Hive Mind、《交付宪章》、接力、`scripts/wave-ready.py` 与 `scripts/consult-arbiter.py` **唯一正文**；仅 `Orchestrator` 开启时读，**`Worker`/`Critic` 禁加载**。
+> 交付期 Hive Mind、《交付宪章》、接力、`scripts/wave-ready.py` 与 `scripts/consult-arbiter.py` **唯一正文**；仅 `Orchestrator` 开启时读，**`Worker`/`Critic` 禁作流程加载**（规则文件属本单写入目标时仅按编辑文本处理）。
 
 ## 一、显式开启、《交付宪章》与红线熔断（规范性）
 
@@ -14,7 +14,8 @@
 
 ## 二、灵活调度、上下文工程与测试收口（规范性）
 
-- **极轻主控（4 职责禁入工地）**：仅做①开局直按原生图发车（禁先测本地库/翻环境）、②选档派审、③过审合入、④ Park-and-Drain 汇总；**严禁钻工蜂 worktree 翻源码/长日志或教改代码**。全文留 GitHub，回传仅极简短回执。
+- **极轻主控（4 职责禁入工地）**：仅做①开局直按原生图发车（禁先测本地库/翻环境）、②选档派审、③过审合入、④ Park-and-Drain 汇总；**严禁钻工蜂 worktree 翻源码/长日志或教改代码**，全文留 GitHub、回传仅短回执。
+  - **主窗口禁亲写大单（含规则/治理大单）**：主体改动一律派独立 `Execution Worker` 落盘（目标规则文件仅作编辑文本、不授流程/控制面权）；统筹专责组件 3 `manifest.json`（`--draft`/钉扎）亦派一次性独立子 Agent 在 worktree 写完跑绿回短回执即毁，主控只验闸。
 - 实施守 `git worktree` 认领、原生关联与单内自治（[parent-issue](parent-issue.md) §二）；调度锁 5 底线：
   1. **原生图发车与 WIP 槽位**：开局、合 PR 或恢复后，显式跑 `scripts/wave-ready.py --parent <P> --max-in-flight <N>`（推荐 `4` 可改，CLI 默认 `0` 不限流；`--scope repo` 背压、关键路径优先出 `READY_TO_SPAWN`/`QUEUED_BY_LIMIT`，防 `queue_drained` 漏判）；
      槽内并发派发，并行单按契约+Mock 自验、**禁假停工**。

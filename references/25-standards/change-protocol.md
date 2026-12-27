@@ -1,7 +1,8 @@
 # 规范：替换式变更（v2 薄声明 + 自动扫 diff）
 
 > §一–§三 为替换式变更**规范性唯一正文**；触发边界见 [spec-governance](spec-governance.md) §四，载体处置见 [15-records](../15-records.md) §三.2。
-> **角色边界**：本页由 `Orchestrator`/单主控在设计期影响评估、直接干替换变更、组件 3 PR 送 `D4 ①a` 提审前 `--draft` 及 `D4 ②` 前 `manifest-only` 钉扎时加载；**`Execution Worker` 100% 禁加载**。
+> **角色边界**：本页归责与验闸由 `Orchestrator`/单主控独占（设计期影响评估、直接干替换变更、组件 3 PR 送 `D4 ①a` 提审前 `--draft` 及 `D4 ②` 前 `manifest-only` 钉扎）；**`Execution Worker` 100% 禁作流程加载**（规则文件属本单写入目标时仅作编辑文本）。
+> 面对大单写盘 manifest 时，主控应派一次性独立上下文子 Agent 在目标 worktree 落盘并跑绿 `check-change.py` 交短回执即毁，禁在主窗口翻全量 diff 亲写。
 
 - **适用**：修改 PR `base` 既有判据、术语、范围、owner、边界或分类（含改行为新增、退役规则、取代旧 ADR）；纯错字修正或纯新增功能 / 新 ADR 豁免。
 

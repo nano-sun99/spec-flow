@@ -1,6 +1,6 @@
 # 规范：方案期方案寻优（架构与性能挑战）与收敛
 
-> 本页是方案期**三拍节奏**、零死清单方案寻优（追上限，与 D2 放行审核彻底解耦）、`Critic Brief` 极薄契约与 Arbiter 防膨胀三出口收敛的**唯一正文 owner**（不增 D）。仅在设计期由 `Orchestrator` 按需加载；`Execution Worker` 100% 禁加载。正式 D2/D4 审核机制归 [review-contract](review-contract.md)。
+> 本页是方案期**三拍节奏**、零死清单方案寻优（追上限，与 D2 放行审核彻底解耦）、`Critic Brief` 极薄契约与 Arbiter 防膨胀三出口收敛的**唯一正文 owner**（不增 D）。仅在设计期由 `Orchestrator` 按需加载；`Execution Worker` 100% 禁作流程加载（编辑规则目标不授流程权）。正式 D2/D4 审核机制归 [review-contract](review-contract.md)。
 
 ## 一、方案期三拍节奏与动态编组（规范性）
 

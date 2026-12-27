@@ -47,7 +47,7 @@
 
 **默认永远是人机逐闸**，边界清晰的小改走零文书税的 `direct` 逃生阀（未明示小改先发 5 行变更卡贴 PR 作 D4 审基线；当轮已明示清晰小改直改免停等）。只有用户显式提出用 Hive Mind 推进父单（`#P`）或单 Issue（`#N`）时，才走统一的**「单卡成章」开启协议**（`L0-5` / `L0-7` 配套例外）：预填 `scope_issues`、`allowed_base_branches`、`arbiter`、预算与可选 `design_session_id`，仅摆 1 张卡签署开启。
 
-实施层严格守规矩（独立 worktree、原生 PR 关联、单内自治/跨单隔离、实证留痕、严禁 `Bash(sleep)` 轮询、收口归档）；**极轻主控**只管 4 件事（开局直接按原生图并发发车、选档派审、过审合入、Park-and-Drain 汇总，**严禁钻进工蜂 worktree 翻业务源码或长日志排障**），只锁 **5 条底线**：
+实施层严格守规矩（独立 worktree、原生 PR 关联、单内自治/跨单隔离、实证留痕、严禁 `Bash(sleep)` 轮询、收口归档）；**极轻主控**只管 4 件事（开局直接按原生图并发发车、选档派审、过审合入、Park-and-Drain 汇总，**严禁钻工蜂 worktree 排障或在主窗口亲写大单/治理单**），只锁 **5 条底线**：
 
 1. **原生任务图流式并发发车与原子 WIP 槽位** — 显式传 `scripts/wave-ready.py --max-in-flight <N>`（推荐 `4` 可改；脚本 CLI 默认 `0` 不限流以向后兼容，`--scope repo`）走 `cost=1` 压平式 GraphQL 查 GitHub 原生 `subIssues` + `blockedBy` 与同仓实时 WIP，按关键路径下游解锁数优先释放 `READY_TO_SPAWN` 并将溢出项放入 `QUEUED_BY_LIMIT`；并行单按冻结契约+Mock 自足验收，禁因并行未合他单假停工。
 2. **1 Issue 1 热工蜂 + 上下文工程师** — 单单从施工到返修复用同一热工蜂，提 PR 前跑绿定向自检，合并关单即销毁；工蜂遇疑义先自查源码与冻结 spec，只写客观事实与坐标直调 `scripts/consult-arbiter.py`（主控零传话）；全文留 GitHub，回传主控仅给极简结构化短回执；失忆或卡死仅传 JIT 指针换新蜂接力。
@@ -72,7 +72,7 @@
 开启交付期 Hive Mind 时，**Git + GitHub 为唯一真相源**（零本地黑板、零后台守护进程）。1 条《交付宪章》评论承载唯一托管授权；轻量 `[hive-revoke]` / `[hive-halt]` / `[hive-resume]` / `[hive-parked]` 与行首 `[hive-rewrite] issue=#<N> epoch=<E> base=<SHA>` 评论抗 `/compact` 留痕并跨 PR 累计重画次数。
 
 三份零依赖、无状态辅助脚本协同收口：
-- [`scripts/review-prep.py`](scripts/review-prep.py)：方案审与代码审统一只读前置引擎——先跑 0 Token 硬质检（干净树、相对链接与 `#锚点`、大二进制白名单、Spec 决定表/ID、测试日志新鲜度与末段失败扫描），以单批 `git grep <head>` 提取 1 跳外部业务调用点与模块导入层收窄，结合可配置风险触发（最高风险优先 + Fail-Closed + `AGENTS.md` 9 行块外可选 `- 高危路径：`），按弹性预算输出带不可信数据块隔离的备料包。
+- [`scripts/review-prep.py`](scripts/review-prep.py)：方案审与代码审统一只读前置引擎——先跑 0 Token 硬质检（干净树、相对链接与 `#锚点`、大二进制白名单、Spec 决定表/ID、测试日志新鲜度/末段失败扫描并嵌入末 20 行去色实测摘要），以单批 `git grep <head>` 提取 1 跳外部业务调用点与模块导入层收窄，结合可配置风险触发（最高风险优先 + Fail-Closed + `AGENTS.md` 9 行块外可选 `- 高危路径：`），按弹性预算输出带不可信数据块隔离的备料包。
 - [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py)（`≤ 440` 行）：默认起**全新无状态只读裁决实例**，递 **JIT 坐标指针卡** + 本地 `git diff --stat` + 客观问题单（无常态搬家车 diff 预装，自动定位目标 worktree `--cwd` 与强绑定 PR/Issue 探测；`15s` `--preflight` 探活；瞬时错/超时幂等重试 1 次；趁热追问支持短命原生 `--resume-session`；可选 `--session` 一次性只读分叉逃生口，适用于 `claude`/`codex`，`agy` 为原地续接），封装 `agy` / `claude` / `codex` 强化只读/禁写边界（`/tmp` 锁仅包原地续接非分叉会话），纯 Markdown 原文经 `--body-file` 完整回评（退出码 `0`/`2`/`4`）。
 - [`scripts/wave-ready.py`](scripts/wave-ready.py)（`≤ 380` 行）：走 `cost=1` 压平式 GraphQL 查 GitHub 原生 `subIssues` + `blockedBy`（跨仓隔离、截断 fail-closed）与 `LC_ALL=C` worktree/PR 状态，输出 `READY_TO_SPAWN`、`QUEUED_BY_LIMIT`、`RUNNING`（含 `has_worktree`/`has_open_pr`）、`PARKED`、`BLOCKED`、`DONE` 与 `queue_drained`；支持可配 `--max-in-flight` / `--scope {repo,parent}` 关键路径槽位限流与先阻塞后父子原子 `link` 挂载子命令。
 
@@ -85,7 +85,7 @@ agent 派出的子 agent 仍是它自己的执行分身；换模型、名字或 
 
 审核档位（不审 / 轻审 / 重审 / 重审+变异）由用户每轮当场选——或在已签署《交付宪章》内由 `scripts/review-prep.py` 按统一风险触发动态定档，但**每份 PR 仍独立过审留痕**。V3 对 [`references/25-standards/review-contract.md`](references/25-standards/review-contract.md) 落定四项防噪与防漏升级：
 
-- **统一 0 Token 前置、失效证据闸与三块极简报告** — `scripts/review-prep.py` 先行完成机械质检与爆炸半径打包；方案审与代码审统一输出「**报告头 + 实锤问题列表 + 需拍板歧义**」。`阻断`（P0）/ `高`（P1）必须给出可复现失效链（`输入 → file:line → 必然失效`），否则降为 `低`；`低`（Nit）与 Linter 永不挡合不返工；`中` 限 R1 顺手修，R2 起只记不拦。审员默认只读审备料包与自测证据、不重跑全量测试并守分级步数护栏。
+- **统一 0 Token 前置、失效证据闸与三块极简报告** — `scripts/review-prep.py` 先行完成机械质检与爆炸半径打包；方案审与代码审统一输出「**报告头 + 实锤问题列表 + 需拍板歧义**」。`阻断`（P0）/ `高`（P1）必须给出可复现失效链（`输入 → file:line → 必然失效`），否则降为 `低`；`低`（Nit）与 Linter 永不挡合不返工；`中` 限 R1 顺手修，R2 起只记不拦。审员默认采信作者同 `head` 自测实证（「没核」注沿用即合规）、不重跑全量测试并守分级步数护栏。
 - **`Pre-existing` 独立分流** — 非本 PR 引入的存量老 Bug 单独标注，严禁绑架当前 PR（挡本单 / 被放大才修，P0 炸弹另开高优单，其余仅留评放行）。
 - **1 审 1 新分身、R2 早熔断与重画升 `heavy`** — 严禁跨轮复用审核分身。统一风险触发（高危路径词段/语义、项目可选 `- 高危路径：`、实测爆炸半径可配线、最高风险优先 + Fail-Closed）管 R1（默认 `light` 单路；`heavy` 严格互斥为 Lane A 正向契约 + Lane B 逆向狩猎），R2/R3 增量复核默认 `light`（仅核上轮未闭阻断/高 + `prev_head..new_head`，遇 Fail-Closed、`--regression` 或增量越线升 `heavy`）。若 R2 同错修不动或震荡，提前按 `L0-7` 交 `scripts/consult-arbiter.py` 拍板；选择**重画 / 重写**即开新 epoch（`epoch >= 1`），**一律升 `heavy` 按新全量 diff 重新独立审核**，严禁借「禁派第 4 轮」免审或复用旧 `base` 报告。
 - **无状态只读 JIT 裁决官** — 用户自由指定；默认以全新干净实例直读冻结 spec 与目标 worktree 实时源码（零跨单污染、无共享目录快照连坐）；提示词禁写 + CLI 强化只读/禁写；禁免审、禁静默改冻结硬契约或核心目标；纯 Markdown 原文必全量回评。

@@ -447,17 +447,81 @@ class ReviewPrepTest(unittest.TestCase):
         os.utime(ev_ok, (now - 5, now - 5))
         h1 = self._commit_all("edit a")
 
-        # 未传 --evidence-file -> exit 0 + 标红 NOT_PROVIDED
+        # 未传 --evidence-file -> exit 0 + 标红 NOT_PROVIDED 且提示勿盲目重跑全量慢测试
         out_no_ev = self.tmp / "no_ev.md"
         p0 = self._run("--base", base, "--head", h1, "--out", str(out_no_ev), "--json")
         self.assertEqual(p0.returncode, 0)
         self.assertEqual(json.loads(p0.stdout)["evidence_status"], "NOT_PROVIDED")
-        self.assertIn("TEST_EVIDENCE: NOT_PROVIDED", out_no_ev.read_text(encoding="utf-8"))
+        no_ev_txt = out_no_ev.read_text(encoding="utf-8")
+        self.assertIn("TEST_EVIDENCE: NOT_PROVIDED", no_ev_txt)
+        self.assertIn("勿盲目重跑全量慢测试", no_ev_txt)
 
-        # 传入新鲜通过日志（先测后提）-> exit 0 + OK
-        p1 = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_ok), "--json")
+        # 传入新鲜通过日志（含 ANSI 转义、超 20 行及尾部 25 行纯 ANSI 空白行）-> exit 0 + OK，先去色再判空保尾行
+        ev_ansi = self.tmp / "pytest_ansi.log"
+        ev_lines = (
+            [f"step {i:02d} ok" for i in range(1, 26)]
+            + ["\x1b[32mRan 5 tests\x1b[0m", "0 failed", "\x1b[32mOK_FINAL_MARKER\x1b[0m"]
+            + ["\x1b[0m   \x1b[0m"] * 25
+        )
+        ev_ansi.write_text("\n".join(ev_lines) + "\n", encoding="utf-8")
+        os.utime(ev_ansi, (now - 5, now - 5))
+        out_ok_ev = self.tmp / "ok_ev.md"
+        p1 = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_ansi), "--out", str(out_ok_ev), "--json")
         self.assertEqual(p1.returncode, 0, msg=p1.stderr + p1.stdout)
         self.assertEqual(json.loads(p1.stdout)["evidence_status"], "OK")
+        ok_ev_txt = out_ok_ev.read_text(encoding="utf-8")
+        self.assertIn("TEST_EVIDENCE: OK", ok_ev_txt)
+        self.assertIn("摘要见下方隔离块", ok_ev_txt)
+        self.assertIn("<<<UNTRUSTED_REPO_DATA evidence>>>", ok_ev_txt)
+        self.assertIn("Ran 5 tests", ok_ev_txt)
+        self.assertIn("OK_FINAL_MARKER", ok_ev_txt)
+        self.assertNotIn("\x1b[", ok_ev_txt)
+        self.assertNotIn("step 01 ok", ok_ev_txt)
+
+        # 紧凑 --max-bytes 下嵌入实证摘要：严守字节上限、围栏完整且自底向上保尾行
+        out_tight_ev = self.tmp / "tight_ev.md"
+        p_tight = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_ansi), "--max-bytes", "1500", "--out", str(out_tight_ev), "--json")
+        self.assertEqual(p_tight.returncode, 0, msg=p_tight.stderr + p_tight.stdout)
+        tight_txt = out_tight_ev.read_text(encoding="utf-8")
+        self.assertLessEqual(len(tight_txt.encode("utf-8")), 1500)
+        self.assertEqual(tight_txt.count("<<<UNTRUSTED_REPO_DATA"), tight_txt.count("<<<END_UNTRUSTED_REPO_DATA>>>"))
+        if "<<<UNTRUSTED_REPO_DATA evidence>>>" in tight_txt:
+            self.assertIn("OK_FINAL_MARKER", tight_txt)
+            self.assertIn("摘要见下方隔离块", tight_txt)
+        else:
+            self.assertNotIn("摘要见下方隔离块", tight_txt)
+
+        # 全篇仅纯 ANSI 空白行 -> 不得出现悬空「摘要见下方隔离块」指引
+        ev_blank_ansi = self.tmp / "blank_ansi.log"
+        ev_blank_ansi.write_text("\x1b[0m\n\x1b[32m  \x1b[0m\n", encoding="utf-8")
+        os.utime(ev_blank_ansi, (now - 5, now - 5))
+        out_blank = self.tmp / "blank_ansi.md"
+        p_blank = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_blank_ansi), "--out", str(out_blank), "--json")
+        self.assertEqual(p_blank.returncode, 0, msg=p_blank.stderr + p_blank.stdout)
+        blank_txt = out_blank.read_text(encoding="utf-8")
+        self.assertIn("TEST_EVIDENCE: OK", blank_txt)
+        self.assertNotIn("摘要见下方隔离块", blank_txt)
+        self.assertNotIn("<<<UNTRUSTED_REPO_DATA evidence>>>", blank_txt)
+
+        # --evidence-after-commit 正路径（提交后写出日志 -> 标明「同 head 提交后实测；」）
+        os.utime(ev_ansi, (now + 10, now + 10))
+        out_ac_ok = self.tmp / "ac_ok.md"
+        p_ac_ok = self._run("--base", base, "--head", h1, "--evidence-file", str(ev_ansi), "--evidence-after-commit", "--out", str(out_ac_ok), "--json")
+        self.assertEqual(p_ac_ok.returncode, 0, msg=p_ac_ok.stderr + p_ac_ok.stdout)
+        self.assertIn("同 head 提交后实测；", out_ac_ok.read_text(encoding="utf-8"))
+
+        # --spec-only 叠 --evidence-after-commit 无 head 提交时间校验 -> 不得误标「同 head 提交后实测；」
+        spec_tmp = self._write(
+            "docs/specs/2026-12-26-tiny.md",
+            "# Tiny\n| ID | 决定 | 来源 | 状态 |\n|---|---|---|---|\n| `T-1` | 示例 | 原话 | 已拍板 |\n正文引 `T-1`。\n",
+        )
+        os.utime(ev_ansi, (now + 15, now + 15))
+        out_so_ac = self.tmp / "so_ac.md"
+        p_so_ac = self._run("--spec-only", "--spec-file", str(spec_tmp), "--evidence-file", str(ev_ansi), "--evidence-after-commit", "--out", str(out_so_ac), "--json")
+        self.assertEqual(p_so_ac.returncode, 0, msg=p_so_ac.stderr + p_so_ac.stdout)
+        self.assertNotIn("同 head 提交后实测；", out_so_ac.read_text(encoding="utf-8"))
+        # 清理临时未追踪 spec 文件以免干扰后续脏工作区断言
+        spec_tmp.unlink()
 
         # 显式 --evidence-after-commit 且日志早于提交时间 -> exit 1
         os.utime(ev_ok, (now - 100, now - 100))

@@ -40,12 +40,12 @@
 ### Execution Worker Brief（`N=1` 与 `N≥2` 通用）
 
 覆盖全部已委托子单（[parent-issue](parent-issue.md) 与 [issue](../30-playbooks/issue.md) 仅留指针）；正文 `≤ 500` 字，含 5 要素：
-① 单号、`issue/<N>` worktree/基线与 `SKILL.md` 守卫短路（100% 禁加载方案/元治理与全量 L1–L2）；② 独占路径与冻结契约（锚定原生 `blockedBy`，仅缺前置底座才熔断，并行单按契约+Mock 自验）；
+① 单号、`issue/<N>` worktree/基线与 `SKILL.md` 守卫短路（100% 禁作流程加载方案/元治理与全量 L1–L2）；② 独占路径与冻结契约（锚定原生 `blockedBy`，仅缺前置底座才熔断，并行单按契约+Mock 自验）；
 ③ 提 PR 前定向自检跑绿；④ `L0-1/3/4/6/7`、单内自治跨单隔离、禁 `Bash(sleep)` 轮询与托管可选直调 `consult-arbiter.py`；⑤ 建 PR（`关联 issue：#N`，禁自动关单词）、极简短回执并停等 D4：
 
 ```text
 你是单单 Execution Worker（#N，worktree：{wt_path}，分支：issue/{N}，基线：{base_sha}）。
-守卫：停在 SKILL.md 顶部守卫，禁加载 spec-governance/change-protocol/hive-critique/hive-delivery 与全量 L1/L2。
+守卫：停在 SKILL.md 顶部守卫，禁作流程加载 spec-governance/change-protocol/hive-critique/hive-delivery 与全量 L1/L2。
 写入与契约：仅改 {write_paths}；契约 {contract_refs}（仅缺已声明前置底座才熔断，并行单按冻结契约+Mock 自足验收）。
 红线（按需查 00-constitution）：守 L0-1/3/4/6/7；禁改父单/他单/标签/控制态或自行合入；禁 Bash(sleep) 轮询。
 托管可选：疑义先自查源码与冻结 spec，攒问题单直跑 {consult_cmd}（附 {spec_ref}，禁喂保守选项；触 L0-1/改冻结 spec/缺事实停报主控）。
