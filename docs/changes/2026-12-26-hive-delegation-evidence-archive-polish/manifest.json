@@ -19,9 +19,13 @@
       "type": "replace",
       "files": [
         "references/25-standards/hive-delivery.md",
-        "references/25-standards/change-protocol.md"
+        "references/25-standards/change-protocol.md",
+        "references/25-standards/spec-governance.md",
+        "references/25-standards/hive-critique.md",
+        "references/25-standards/split-planning.md",
+        "references/30-playbooks/issue.md"
       ],
-      "summary": "区分目标文本编辑与流程协议加载，禁主控在主窗口亲写治理大单并允许将组件 3 manifest 写盘交一次性独立子 Agent 隔离执行",
+      "summary": "统一将角色隔离细化为禁作流程加载（规则文件属本单写入目标时仅作编辑文本），禁主控在主窗口亲写治理大单并允许将组件 3 manifest 写盘交一次性独立子 Agent 隔离执行",
       "disposition": "replace",
       "status": "done"
     },
@@ -48,7 +52,25 @@
   ],
   "scans": [
     {
-      "query": "`Worker`/`Critic` 禁加载|mtime 仅验证非陈旧日志|审员须核 PR/Issue 自测实证"
+      "query": "100% 禁加载|`Worker`/`Critic` 禁加载",
+      "allow": [
+        {
+          "file": "docs/decisions/2026-12-18-hive-mind-and-role-context-isolation.md",
+          "match": "100% 禁加载方案期元治理与全量 L1/L2 流程核",
+          "count": 1,
+          "reason": "历史 ADR 原正文依 adr.md 零改写保留，现行规则已统一为禁作流程加载",
+          "reviewer": "review-agent",
+          "review_ref": "PR #282 R1"
+        },
+        {
+          "file": "docs/decisions/2026-12-21-hive-delivery-and-thin-control-plane.md",
+          "match": "`Execution Worker` 与 `Critic` 100% 禁加载",
+          "count": 1,
+          "reason": "历史 ADR 原正文依 adr.md 零改写保留，现行规则已统一为禁作流程加载",
+          "reviewer": "review-agent",
+          "review_ref": "PR #282 R1"
+        }
+      ]
     },
     {
       "query": "工蜂禁加载|严禁钻进工蜂 worktree 翻业务源码|默认只读审备料包与自测证据",
@@ -64,12 +86,12 @@
     {
       "item": "三角色上下文隔离与 Eval 30 是否保持一致（工蜂仍 100% 禁作流程加载且不写 manifest）",
       "conclusion": "match",
-      "evidence": "hive-delivery.md、change-protocol.md 与 AGENTS.md 仅区分目标文本与流程加载；manifest 归责与验闸仍归 Orchestrator 独占，写盘可由统筹派一次性短命子 Agent 隔离执行"
+      "evidence": "hive-delivery.md、change-protocol.md、spec-governance.md、hive-critique.md、split-planning.md、issue.md 与 AGENTS.md 已全量对齐为禁作流程加载；manifest 归责与验闸仍归 Orchestrator 独占，写盘可由统筹派一次性短命子 Agent 隔离执行"
     },
     {
       "item": "审核采信同 head 实证与防删测/跳过作弊及 L0-3 证据先于结论是否无冲突",
       "conclusion": "match",
-      "evidence": "review-prep.py 校验 mtime 与末段失败并嵌入末 20 行去色隔离摘要，trim_test_file_diff 强制暴露删测/skip，审员在「没核」注明沿用并保留疑矛盾/复现边界的单条定向核验权"
+      "evidence": "review-prep.py 先去色再判空校验 mtime 与末段失败并自底向上嵌入末 20 行隔离摘要，trim_test_file_diff 强制暴露删测/skip，审员在「没核」注明沿用并保留疑矛盾/复现边界的单条定向核验权"
     },
     {
       "item": "纯 spec 归档免审与并卡收口是否守住 L0-5、防偷渡且不破坏 Eval 18 延迟归档",

@@ -97,12 +97,12 @@ def _check_evidence(
 
 
 def _extract_evidence_excerpt(evidence_file: Path) -> str:
-    """提取去色后的末段非空实测摘要（自底向上保尾行，严守字节上限）。"""
+    """提取去色后的末段非空实测摘要（先去色再判空，自底向上保尾行，严守字节上限）。"""
     try:
         text = evidence_file.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
-    lines = [ANSI_RE.sub("", ln).rstrip() for ln in text.splitlines() if ln.strip()][-EVIDENCE_EXCERPT_LINES:]
+    lines = [s for ln in text.splitlines() if (s := ANSI_RE.sub("", ln).rstrip()).strip()][-EVIDENCE_EXCERPT_LINES:]
     kept: list[str] = []
     used = 0
     for ln in reversed(lines):
@@ -391,7 +391,7 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         max_bytes=max_bytes, caller_thr=caller_thr, module_thr=module_thr, net_lines_thr=net_lines_thr,
         recommended_tier=recommended_tier, tier_reasons=tier_reasons, fail_closed_reasons=fail_closed_reasons,
         config_warnings=config_warnings, spec_lint_warnings=spec_lint_warnings, evidence_status=evidence_status,
-        evidence_excerpt=evidence_excerpt, evidence_after_commit=args.evidence_after_commit,
+        evidence_excerpt=evidence_excerpt, evidence_after_commit=bool(args.evidence_after_commit and head_ct is not None and not use_disk),
         diff_stat=diff_stat, changed_files=changed_files, diff_info=diff_info, code_res=code_res,
         path_risk_hits=path_risk_hits, source_exts=source_exts, spec_metas=spec_metas,
         tier1_specs=tier1_specs, findings_text=findings_text, pr_body_text=pr_body_text,

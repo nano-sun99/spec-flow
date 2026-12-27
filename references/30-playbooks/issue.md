@@ -21,8 +21,8 @@
 1. **对表远端**：`git fetch`、`git status -sb`、`gh issue view N`；核 `open`、获批 spec 版本、范围、标签与锁。
 2. **核 D0 并留痕（统筹者独占）**：按 [20-decisions](../20-decisions.md) D0 核逐单点名或 Wave 派工卡勾选授权，由统筹者将 [15-records](../15-records.md) §二 8 字段只追加写原 issue（D0 与阶段标签归统筹者独占，工蜂单内仅对 `#N` 只追加留证评论与开 PR）。
 3. **派发隔离与 worktree**：按 [worktree](worktree.md) 开 `issue/<N>` 与 `issue-<N>`；开成=无人做，撞锁停。
-   - 派发施工工蜂时，按 [split-planning](../25-standards/split-planning.md) 仅喂 `Execution Worker Brief` 与冻结契约/独占路径，工蜂停在 `SKILL.md` 短路守卫、**100% 禁加载 `spec-governance`/`change-protocol`/`hive-critique`**；
-   - 若改旧规则触发组件 3，由统筹者在 D4 ①a 前产出 `--draft` `manifest.json` 并在 D4 ② 前做 `manifest-only` 钉扎。
+   - 派发施工工蜂时，按 [split-planning](../25-standards/split-planning.md) 仅喂 `Execution Worker Brief` 与冻结契约/独占路径，工蜂停在 `SKILL.md` 短路守卫、**100% 禁作流程加载 `spec-governance`/`change-protocol`/`hive-critique`**（编辑规则目标不授流程权）；
+   - 若改旧规则触发组件 3，由统筹者归责于 D4 ①a 前产出 `--draft` `manifest.json`、D4 ② 前做 `manifest-only` 钉扎（大单写盘派短命独立子 Agent 隔离执行）。
 4. **影响分析**：用业务词/符号查源码、diff、测试（核调用方与分母）及同仓派生文档/契约产物（防漏改裂变 PR）。
 5. **实现、原生关联与 D4**：按 `delivery` 拓扑定 PR 目标（`none`/`mainline` 回 `<main>`；`three-tier` 回 `<集成>`，单内多 PR 先合 `issue/<N>` 再 PR 回 `<集成>`；`staging` 先回 `issue/<N>` 后走 D5 合 `staging`），逐份走 D4 与 [review-contract](../25-standards/review-contract.md)；
    - 工蜂仅在自身 worktree 提交、向 `#N` 只追加验证评论并建 PR（写「关联 issue：#N」禁自动关单词）；废除运行期手改 PR 表与父单表，按 [15-records](../15-records.md) §三 核原生关联（[parent-issue](../25-standards/parent-issue.md) §二）后摆 D4 ①a 卡，合后由统筹者同轮追加 merge SHA 评论与阶段标；中间子 PR 回写口径见 [10-stages](../10-stages.md) 交付段。

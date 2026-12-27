@@ -129,6 +129,34 @@ def _wrap_fit(hdr: str, raw: str, label: str, lang: str, budget: int) -> str | N
     return entry if utf8_len(entry) <= budget else None
 
 
+def _wrap_fit_tail(hdr: str, raw: str, label: str, lang: str, budget: int) -> str | None:
+    """自底向上保留尾行后封装不可信隔离块，确保紧凑预算下末段实测汇总不被头部挤掉且 <= budget。"""
+    shell = utf8_len(hdr + wrap_untrusted("", label, lang)) + 16
+    avail = budget - shell
+    if avail < 64:
+        return None
+    if utf8_len(raw) <= avail:
+        body = raw
+    else:
+        prefix = "... [已按字节预算截断前文]\n"
+        p_bytes = utf8_len(prefix)
+        kept: list[str] = []
+        used = p_bytes
+        for ln in reversed(raw.splitlines()):
+            b = utf8_len(ln + "\n")
+            if kept and used + b > avail:
+                break
+            if not kept and used + b > avail:
+                ln = truncate_utf8(ln, max(16, avail - p_bytes - 4), "...")
+            kept.append(ln); used += utf8_len(ln + "\n")
+        kept.reverse()
+        body = prefix + "\n".join(kept)
+    entry = hdr + wrap_untrusted(body, label, lang)
+    if utf8_len(entry) > budget:
+        return _wrap_fit(hdr, body, label, lang, budget)
+    return entry
+
+
 def _extract_pr_change_card(text: str) -> str:
     lines = text.splitlines()
     picked = [ln for ln in lines if re.search(r"目标|改动范围|不改什么|怎么验收|为何不开", ln)]
@@ -171,11 +199,15 @@ def render_pack(**kw: Any) -> str:
     source_exts: set[str] = kw["source_exts"]
     read_head_text = kw["read_head_text"]
 
+    ev_excerpt = str(kw.get("evidence_excerpt") or "").strip() if kw["evidence_status"] == "OK" else ""
+    ev_mode = "同 head 提交后实测；" if kw.get("evidence_after_commit") else ""
     if kw["evidence_status"] == "OK":
-        ev_mode = "同 head 提交后实测；" if kw.get("evidence_after_commit") else ""
-        ev_line = f"TEST_EVIDENCE: OK（{ev_mode}mtime 校验通过 + 无末段显式失败，摘要见下方隔离块；默认采信同 SHA 实证）"
+        ev_line_with_blk = f"TEST_EVIDENCE: OK（{ev_mode}mtime 校验通过 + 无末段显式失败，摘要见下方隔离块；默认采信同 SHA 实证）"
+        ev_line_no_blk = f"TEST_EVIDENCE: OK（{ev_mode}mtime 校验通过 + 无末段显式失败；预算或内容原因未嵌摘要，默认采信同 SHA 实证）"
+        ev_line = ev_line_with_blk
     else:
-        ev_line = "TEST_EVIDENCE: NOT_PROVIDED（未附 --evidence-file，请先核 PR/Issue 作者同 head SHA 自测输出，勿盲目重跑全量慢测试）"
+        ev_line_with_blk = ev_line_no_blk = "TEST_EVIDENCE: NOT_PROVIDED（未附 --evidence-file，请先核 PR/Issue 作者同 head SHA 自测输出，勿盲目重跑全量慢测试）"
+        ev_line = ev_line_no_blk
     t0_lines = [
         "# Review Prep Pack",
         f"- **KIND**: `{kind}` · **ROUND**: `{kw['round_num']}` · **EPOCH**: `{kw['epoch']}`",
@@ -186,6 +218,7 @@ def render_pack(**kw: Any) -> str:
         "- **STAGE1_CHECK**: PASS（0 阻断）",
         f"- **{ev_line}**",
     ]
+    ev_idx = len(t0_lines) - 1
     for cw in kw["config_warnings"]:
         t0_lines.append(f"- **⚠ CONFIG_WARNING**: {cw}")
     if kw["spec_lint_warnings"]:
@@ -209,16 +242,21 @@ def render_pack(**kw: Any) -> str:
         t0_lines.append("\n## Diff Stat\n" + wrap_untrusted(kw["diff_stat"], "diff-stat", "text"))
 
     tier0 = "\n".join(t0_lines)
+    ev_blk = None
+    if ev_excerpt:
+        avail_for_ev = max_bytes - utf8_len(tier0) - 2
+        if avail_for_ev > 200:
+            ev_blk = _wrap_fit_tail("## 作者自测实证摘要（末 20 行去色）\n", ev_excerpt, "evidence", "text", min(1600, avail_for_ev))
+    if kw["evidence_status"] == "OK" and ev_blk is None:
+        t0_lines[ev_idx] = f"- **{ev_line_no_blk}**"
+        tier0 = "\n".join(t0_lines)
     if utf8_len(tier0) >= max_bytes:
         return tier0
+    if ev_blk is not None:
+        tier0 = f"{tier0}\n\n{ev_blk}"
     remaining = max_bytes - utf8_len(tier0) - 2
-    ev_excerpt = str(kw.get("evidence_excerpt") or "").strip()
-    if ev_excerpt and remaining > 200:
-        if ev_blk := _wrap_fit("## 作者自测实证摘要（末 20 行去色）\n", ev_excerpt, "evidence", "text", min(1600, remaining)):
-            tier0 = f"{tier0}\n\n{ev_blk}"
-            remaining = max_bytes - utf8_len(tier0) - 2
-            if remaining <= 0:
-                return tier0
+    if remaining <= 0:
+        return tier0
     if kind == "spec":
         return _render_spec_body(tier0, remaining, kw, changed_files, diff_info, read_head_text)
     return _render_code_body(tier0, remaining, kw, changed_files, diff_info, path_risk_hits, code_res, source_exts, read_head_text)
