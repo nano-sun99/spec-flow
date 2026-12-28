@@ -3,8 +3,16 @@
   "change": "2026-12-28-default-worktree-root",
   "title": "明确默认工作树根目录 <项目根>/.worktrees/、覆盖优先级与本仓 .gitignore 忽略规则",
   "base": "0d3fc07558d969aff43cb1fd77539ab2da5f4397",
-  "head": "HEAD",
+  "head": "eecf8b3ecadd35a8b1b5acbd21058fc456f896bc",
   "classification": "replace",
+  "approval": {
+    "user_quote": "不修低级项，先落 manifest-only 正式钉扎并合入 main（同步清理 worktree 与分支）",
+    "timestamp": "2026-12-28",
+    "scope": "直接干 PR #285：明确默认工作树根 <项目根>/.worktrees/、优先级（宿主强制目录 > 项目 AGENTS.md 9 行块外可选行 > 默认）、worktree.md 操作细则及本仓 .gitignore 补 .worktrees/，R1 轻审通过（0 阻断 / 0 高 / 0 中 / 3 低）",
+    "base": "0d3fc07558d969aff43cb1fd77539ab2da5f4397",
+    "head": "eecf8b3ecadd35a8b1b5acbd21058fc456f896bc",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/285#issuecomment-8145431988"
+  },
   "rule_paths": [
     "SKILL.md",
     "references/"
