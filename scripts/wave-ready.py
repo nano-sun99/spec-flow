@@ -45,12 +45,22 @@ def _gh_json(args: list[str], cwd: Path, label: str, *, stdin: str | None = None
     except json.JSONDecodeError as exc:
         raise WaveError(EXIT_EXTERNAL, f"{label} 返回非合法 JSON：{exc}") from exc
 
-def _gh_graphql(query: str, variables: dict[str, Any], cwd: Path, label: str) -> dict[str, Any]:
-    resp = _gh_json(["api", "graphql", "--input", "-"], cwd, label, stdin=json.dumps({"query": query, "variables": variables}, ensure_ascii=False))
+def _gh_graphql(query: str, variables: dict[str, Any], cwd: Path, label: str, *, allow_not_found: bool = False) -> dict[str, Any]:
+    stdin = json.dumps({"query": query, "variables": variables}, ensure_ascii=False)
+    cmd = [os.environ.get("WAVE_READY_GH_BIN", "").strip() or "gh", "api", "graphql", "--input", "-"]
+    try: p = subprocess.run(cmd, cwd=str(cwd), input=stdin, text=True, capture_output=True, timeout=GH_TIMEOUT, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc: raise WaveError(EXIT_EXTERNAL, f"{label} 异常：{exc}") from exc
+    try: resp = json.loads(p.stdout) if p.stdout.strip() else None
+    except json.JSONDecodeError as exc:
+        if p.returncode != 0: raise WaveError(EXIT_EXTERNAL, f"{label} 失败（exit {p.returncode}）：{(p.stderr or p.stdout).strip()}") from exc
+        raise WaveError(EXIT_EXTERNAL, f"{label} 返回非合法 JSON：{exc}") from exc
+    if p.returncode != 0 and not (allow_not_found and isinstance(resp, dict) and isinstance(resp.get("data"), dict)):
+        raise WaveError(EXIT_EXTERNAL, f"{label} 失败（exit {p.returncode}）：{(p.stderr or p.stdout).strip()}")
     _need(isinstance(resp, dict), f"{label} 返回非 JSON 对象")
     if errs := resp.get("errors"):
         items = errs if isinstance(errs, list) else [errs]
-        raise WaveError(EXIT_EXTERNAL, f"{label} GraphQL 错误：{'; '.join(str(e.get('message', e)) if isinstance(e, dict) else str(e) for e in items)}")
+        if not (allow_not_found and all(isinstance(e, dict) and e.get("type") == "NOT_FOUND" for e in items)):
+            raise WaveError(EXIT_EXTERNAL, f"{label} GraphQL 错误：{'; '.join(str(e.get('message', e)) if isinstance(e, dict) else str(e) for e in items)}")
     _need(isinstance(resp.get("data"), dict), f"{label} 缺少 data 对象")
     return resp["data"]
 
@@ -233,7 +243,18 @@ def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False
             blocked.append({**t, "waiting_on": waiting, "waiting_on_parked": [d for d in waiting if norm(d) in parked_k], "waiting_on_cancelled": [d for d in waiting if norm(d) in cancelled_k]})
         else: ready.append(t)
 
-    repo_in_flight_ids = (wt_issues | set(open_prs)) - (done_k | cancelled_k | parked_k)
+    other_wt_only = sorted(wt_issues - set(open_prs) - set(sub_nodes) - set(ext_same))
+    other_closed: set[int] = set()
+    for i in range(0, len(other_wt_only), 50):
+        batch = other_wt_only[i:i + 50]
+        fields = " ".join(f"i{x}:issueOrPullRequest(number:{x}){{... on Issue{{number state}}}}" for x in batch)
+        r_obj = _gh_graphql(f"query($owner:String!,$name:String!){{repository(owner:$owner,name:$name){{{fields}}}}}", {"owner": owner, "name": name}, cwd, "gh graphql repo worktrees", allow_not_found=True).get("repository")
+        _need(isinstance(r_obj, dict), "全仓 worktree 补查缺少 repository 对象")
+        for wid in batch:
+            iss = r_obj.get(f"i{wid}")
+            if isinstance(iss, dict) and str(iss.get("state") or "").upper() == "CLOSED": other_closed.add(wid)
+    stale_worktrees = sorted((wt_issues & (done_k | cancelled_k)) | other_closed)
+    repo_in_flight_ids = (wt_issues | set(open_prs)) - (done_k | cancelled_k | parked_k | other_closed)
     other_repo_in_flight = sorted(repo_in_flight_ids - {t["id"] for t in running})
     in_flight_count = len(repo_in_flight_ids) if scope == "repo" else len(running)
     queued_by_limit: list[dict[str, Any]] = []
@@ -259,7 +280,8 @@ def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False
         "blocked": blocked, "parked": parked, "done": done, "cancelled": cancelled,
         "max_in_flight": max_in_flight if max_in_flight > 0 else None, "scope": scope,
         "in_flight_count": in_flight_count, "parent_running_count": len(running),
-        "other_repo_in_flight": other_repo_in_flight, "available_slots": available_slots,
+        "other_repo_in_flight": other_repo_in_flight, "stale_worktrees": stale_worktrees,
+        "available_slots": available_slots,
         "queued_by_limit": queued_by_limit, "queue_drained": not ready and not running and not queued_by_limit,
     }
 
@@ -346,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
         if res["max_in_flight"] is not None:
             print(f"QUEUED_BY_LIMIT: {', '.join(fmt(t) for t in res['queued_by_limit']) or '(none)'}")
             print(f"CONCURRENCY: scope={res['scope']} in_flight={res['in_flight_count']}/{res['max_in_flight']} (parent={res['parent_running_count']}, other={len(res['other_repo_in_flight'])}) available_slots={res['available_slots']}")
+        if res["stale_worktrees"]:
+            print(f"STALE_WORKTREES: {', '.join(f'#{i}' for i in res['stale_worktrees'])}")
     return EXIT_OK
 
 if __name__ == "__main__":

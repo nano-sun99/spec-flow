@@ -73,8 +73,8 @@
 
 三份零依赖、无状态辅助脚本协同收口：
 - [`scripts/review-prep.py`](scripts/review-prep.py)：方案审与代码审统一只读前置引擎——先跑 0 Token 硬质检（干净树、相对链接与 `#锚点`、大二进制白名单、Spec 决定表/ID、测试日志新鲜度/末段失败扫描并嵌入末 20 行去色实测摘要），以单批 `git grep <head>` 提取 1 跳外部业务调用点与模块导入层收窄，结合可配置风险触发（最高风险优先 + Fail-Closed + `AGENTS.md` 9 行块外可选 `- 高危路径：`），按弹性预算输出带不可信数据块隔离的备料包。
-- [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py)（`≤ 440` 行）：默认起**全新无状态只读裁决实例**，递 **JIT 坐标指针卡** + 本地 `git diff --stat` + 客观问题单（无常态搬家车 diff 预装，自动定位目标 worktree `--cwd` 与强绑定 PR/Issue 探测；`15s` `--preflight` 探活；瞬时错/超时幂等重试 1 次；趁热追问支持短命原生 `--resume-session`；可选 `--session` 一次性只读分叉逃生口，适用于 `claude`/`codex`，`agy` 为原地续接），封装 `agy` / `claude` / `codex` 强化只读/禁写边界（`/tmp` 锁仅包原地续接非分叉会话），纯 Markdown 原文经 `--body-file` 完整回评（退出码 `0`/`2`/`4`）。
-- [`scripts/wave-ready.py`](scripts/wave-ready.py)（`≤ 380` 行）：走 `cost=1` 压平式 GraphQL 查 GitHub 原生 `subIssues` + `blockedBy`（跨仓隔离、截断 fail-closed）与 `LC_ALL=C` worktree/PR 状态，输出 `READY_TO_SPAWN`、`QUEUED_BY_LIMIT`、`RUNNING`（含 `has_worktree`/`has_open_pr`）、`PARKED`、`BLOCKED`、`DONE` 与 `queue_drained`；支持可配 `--max-in-flight` / `--scope {repo,parent}` 关键路径槽位限流与先阻塞后父子原子 `link` 挂载子命令。
+- [`scripts/consult-arbiter.py`](scripts/consult-arbiter.py)（`≤ 440` 行）：默认起**全新无状态只读裁决实例**，递 **JIT 坐标指针卡** + 本地 `git diff --stat` + 客观问题单（无常态搬家车 diff 预装，自动定位目标 worktree `--cwd` 与强绑定 PR/Issue 探测；`15s` `--preflight` 探活支持带 `--session` 可达性探测；瞬时错/超时幂等重试 1 次；趁热追问支持短命原生 `--resume-session`；可选三家通用 `--session` 缓存提示，任一报会话不存在时自动回退 Fresh 读冻结 spec 并留痕，传 `--strict-session` 才禁回退），封装 `agy` / `claude` / `codex` 强化只读/禁写边界（`/tmp` 锁仅包原地续接非分叉会话），纯 Markdown 原文经 `--body-file` 完整回评（退出码 `0`/`2`/`4`）。
+- [`scripts/wave-ready.py`](scripts/wave-ready.py)（`≤ 380` 行）：走 `cost=1` 压平式 GraphQL 查 GitHub 原生 `subIssues` + `blockedBy`（跨仓隔离、截断 fail-closed）与 `LC_ALL=C` worktree/PR 状态（`--scope repo` 自动将已 `CLOSED` 且无 open PR 的遗留 worktree 剔出在途计入 `stale_worktrees`），输出 `READY_TO_SPAWN`、`QUEUED_BY_LIMIT`、`RUNNING`（含 `has_worktree`/`has_open_pr`）、`PARKED`、`BLOCKED`、`DONE` 与 `queue_drained`；支持可配 `--max-in-flight` / `--scope {repo,parent}` 关键路径槽位限流与先阻塞后父子原子 `link` 挂载子命令。
 
 合入前执行轻量只读 5 项核对（含核对最新 `[hive-arbiter]` 评论无未走 D3/人工确认的冻结 spec 变更或免审建议）并调 `gh pr merge --match-head-commit`。
 
