@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "change": "2026-12-28-default-worktree-root",
+  "title": "明确默认工作树根目录 <项目根>/.worktrees/、覆盖优先级与本仓 .gitignore 忽略规则",
+  "base": "0d3fc07558d969aff43cb1fd77539ab2da5f4397",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/10-stages.md"
+      ],
+      "summary": "在 L1 阶段合同 §三 新增默认工作树根（<wt根>）口径：默认 <项目根>/.worktrees/，禁项目同级散建 <仓库>-wt-*，优先级为宿主强制目录 > 项目 AGENTS.md 9 行块外可选行声明 > 默认",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/30-playbooks/worktree.md"
+      ],
+      "summary": "补齐 worktree playbook 对 <wt根> 的解析顺序、建区前忽略检查（.gitignore 或 .git/info/exclude）、点目录工具排除提醒与常见坑条目",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-003",
+      "type": "replace",
+      "files": [
+        "references/50-adapters/README.md"
+      ],
+      "summary": "在项目接入总则 9 行块外补充可选 - 工作树根：<路径> 声明约定，不改 9 行模板与 adopt.py",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "spec-flow\\.worktrees|\\.claude/worktrees|~/code/.*wt-",
+      "allow": []
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "10-stages.md §三、worktree.md 与 50-adapters/README.md 三处对 <wt根> 默认值与覆盖优先级是否单一 owner 且无冲突",
+      "conclusion": "match",
+      "evidence": "10-stages.md §三 为唯一判据（默认 <项目根>/.worktrees/，宿主强制目录 > 项目 AGENTS.md 9 行块外可选行声明 > 默认，禁同级散建）；worktree.md 仅补操作细则并回指 10-stages；50-adapters/README.md 仅规定 9 行块外声明写法"
+    },
+    {
+      "item": "新增规则是否与 scripts/adopt.py、scripts/wave-ready.py、scripts/review-prep.py 或评测夹具布局冲突",
+      "conclusion": "match",
+      "evidence": "可选行置于 9 行块外不触发 adopt.py 模板变更；wave-ready.py 通过 git worktree list --porcelain 读取真实工作树不依赖固定目录；review_prep_risk.py 仅匹配 - 高危路径：；run-eval.py 的 <run-dir>/wt-<name> 仅限评测沙箱临时目录"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}

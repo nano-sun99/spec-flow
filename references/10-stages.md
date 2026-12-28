@@ -57,6 +57,7 @@
 ## 三、工作区与交付前置
 
 - **独立 worktree**：写入在独立 worktree 完成，禁改主检出或脏区叠改；用户明示直改豁免记因，锁仍执行。
+- **工作树根（`<wt根>`）**：默认 `<项目根>/.worktrees/`，禁在项目同级散建 `<仓库>-wt-*`；优先级为宿主强制目录 > 项目 `AGENTS.md` 9 行块外可选行声明 > 默认，细则见 [worktree](30-playbooks/worktree.md)。
 - **锁与命名**：`issue/<N>`（目录 `issue-<N>`）撞锁停；设计 `design/<slug>` 或 `design/<N>-<slug>` 不占 `issue/<N>`；spec `spec/<slug>`；直接干 `task/<slug>`；修 `fix/<N>-<slug>`/`fix/<slug>`；hotfix `hotfix/<tag>-<slug>`。
 - **起点与目标**：依 `delivery` 取远端基线并回目标，不明按 L0-7 问：
   - `none`/`mainline` 自 `origin/<main>` 回 `<main>`；`three-tier` 自 `origin/<集成>` 回 `<集成>`；`staging` 自 `origin/staging` 开 `issue/<N>`，PR 回 `issue/<N>` 后 D5 合 `staging`，直接干直回 `staging`。
