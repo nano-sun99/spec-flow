@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "change": "2026-12-28-hive-delegation-cwd-clarity",
+  "title": "消除 hive-delivery 裁决委派自相矛盾措辞与 --cwd 误导提示",
+  "base": "528dba052d847d443f6396923e2fb7c8aed94d48",
+  "head": "HEAD",
+  "classification": "replace",
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md"
+      ],
+      "summary": "消除 hive-delivery.md §二.2 与 §三的裁决委派冲突：明确有热工蜂时主控只转审评 URL 由工蜂合单自调 consult-arbiter.py（仅失忆/无热会话时主控兜底直调），并将 --cwd 措辞改为默认自动定位目标 worktree、仅显式锁目录时传",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "卡住/失忆主控仅三路|切目标 worktree `--cwd`",
+      "allow": []
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "修正 §二.2 裁决委派顺序后，是否与 §三「工蜂直连」一致且保留无热会话兜底与三角色隔离",
+      "conclusion": "match",
+      "evidence": "hive-delivery.md §二.2 改为有热工蜂时主控只转审评 URL 由工蜂自修/合单自调 consult-arbiter.py，仅工蜂失忆或无热会话时主控才兜底直调或换新蜂，与 §三工蜂直连完全对齐且不放松 L0-1/L0-7 边界"
+    },
+    {
+      "item": "--cwd 措辞改为默认不传后，是否与 scripts/consult-arbiter.py 既有自动探测逻辑及双语 README 一致",
+      "conclusion": "match",
+      "evidence": "scripts/consult-arbiter.py:375-382 在未传 --cwd 时自动通过 _list_worktrees 定位 PR 对应 target_wt，README.md:76 与 README.zh-CN.md:76 已写明自动定位目标 worktree，现行规则与脚本及双语 README 达成单一口径"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}
