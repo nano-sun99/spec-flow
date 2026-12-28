@@ -3,8 +3,16 @@
   "change": "2026-12-28-hive-delegation-cwd-clarity",
   "title": "消除 hive-delivery 裁决委派自相矛盾措辞与 --cwd 误导提示",
   "base": "528dba052d847d443f6396923e2fb7c8aed94d48",
-  "head": "HEAD",
+  "head": "0585510dec0ded651010bd9cb07da60e40977e5e",
   "classification": "replace",
+  "approval": {
+    "user_quote": "合并 PR #284 并清理 worktree 与本地/远端分支（先落 manifest-only 正式钉扎 + 跑绿 check-change.py 再合入 main）",
+    "timestamp": "2026-12-28",
+    "scope": "直接干 PR #284：消除 references/25-standards/hive-delivery.md §二.2 裁决委派自相矛盾措辞及 §三 --cwd 误导提示，R1 light 审核通过（0 阻断/0 高/0 中）",
+    "base": "528dba052d847d443f6396923e2fb7c8aed94d48",
+    "head": "0585510dec0ded651010bd9cb07da60e40977e5e",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/284#issuecomment-8143285807"
+  },
   "rule_paths": [
     "SKILL.md",
     "references/"
@@ -40,7 +48,7 @@
     {
       "item": "--cwd 措辞改为默认不传后，是否与 scripts/consult-arbiter.py 既有自动探测逻辑及双语 README 一致",
       "conclusion": "match",
-      "evidence": "scripts/consult-arbiter.py:375-382 在未传 --cwd 时自动通过 _list_worktrees 定位 PR 对应 target_wt，README.md:76 与 README.zh-CN.md:76 已写明自动定位目标 worktree，现行规则与脚本及双语 README 达成单一口径"
+      "evidence": "scripts/consult-arbiter.py:374-382 在未传 --cwd 时自动通过 _list_worktrees 定位 PR 对应 target_wt，README.md:76 与 README.zh-CN.md:76 已写明自动定位目标 worktree，现行规则与脚本及双语 README 达成单一口径"
     }
   ],
   "rebuild": {
