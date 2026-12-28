@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "change": "2026-12-28-hive-resilience-and-worktree-clarity",
+  "title": "工蜂 .gitignore 依赖 Git 口径、跨 CLI --session 自动回退 Fresh 与 wave-ready 剔除已关单僵尸 worktree",
+  "base": "bd0e64a2f7326aaba2abe3c111ce3cdd11adb43c",
+  "head": "966b57b9c458bf0296f20a378c389c965a6ebeeb",
+  "classification": "replace",
+  "approval": {
+    "user_quote": "按上述 5 行变更卡直接开工（开 task/ worktree，走完整单测与 D4 审合） & R1 全改（#1–#5）+ R2 轻审通过（PR #283）",
+    "timestamp": "2026-12-28",
+    "scope": "直接干 PR #283：工蜂 .gitignore 依赖 Git 提交面口径与 worktree 预热、三家 CLI 通用 --session 自动回退 Fresh（含 --strict-session 与 --preflight --session）、wave-ready.py --scope repo 剔除已 CLOSED 僵尸 worktree 并收紧主控停单/分诊红线",
+    "base": "bd0e64a2f7326aaba2abe3c111ce3cdd11adb43c",
+    "head": "966b57b9c458bf0296f20a378c389c965a6ebeeb",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/283#issuecomment-8139297468"
+  },
+  "rule_paths": [
+    "SKILL.md",
+    "references/"
+  ],
+  "rule_exclude": [
+    "references/40-cases/",
+    "references/README.md"
+  ],
+  "rules": [
+    {
+      "id": "R-001",
+      "type": "replace",
+      "files": [
+        "references/25-standards/hive-delivery.md"
+      ],
+      "summary": "将可选 design_session_id 与 --session 定性为三家通用缓存（会话不存在自动回退同 CLI Fresh 读冻结 spec 留痕返 0，不属改宪章，--strict-session 禁回退），收窄 [hive-parked] 至 CLI 本体不可用并新增主控分诊禁令，同步 wave-ready.py 剔除已 CLOSED 僵尸 worktree 行为",
+      "disposition": "replace",
+      "status": "done"
+    },
+    {
+      "id": "R-002",
+      "type": "replace",
+      "files": [
+        "references/25-standards/split-planning.md",
+        "references/30-playbooks/worktree.md"
+      ],
+      "summary": "将 Execution Worker Brief 写入路径明确为 Git 提交面口径（.gitignore 本地依赖/缓存可直接复用安装、禁提交勿请裁决），并在 worktree.md 补充建树环境预热指引",
+      "disposition": "replace",
+      "status": "done"
+    }
+  ],
+  "scans": [
+    {
+      "query": "缺外部真事实或裁决失败|写入与契约：仅改",
+      "allow": []
+    },
+    {
+      "query": "一次性只读分叉逃生口|one-shot readonly `fork`",
+      "scope": [
+        "README.md",
+        "README.zh-CN.md"
+      ],
+      "scope_reason": "核验双语 README 已同步更新为三家通用 --session 缓存提示与自动回退 Fresh 口径"
+    }
+  ],
+  "semantic_checks": [
+    {
+      "item": "三家 CLI --session 自动回退 Fresh 是否守住 L0-1/L0-4 不可逆与真故障红线（禁误吞 401/403/超时/--resume-session）",
+      "conclusion": "match",
+      "evidence": "scripts/consult-arbiter.py 仅在带 --session 且未传 --strict-session、非超时、rc!=2、未命中 HARD_ERR_RE 且结构化错误/stderr 命中 SESSION_MISSING_RE 时回退同 CLI Fresh 并在评头标 [session-fallback->fresh]，401/403、--resume-session 与正文提及 not found 均由单测验证绝不回退"
+    },
+    {
+      "item": "Execution Worker Brief 写入面改为 Git 提交口径后是否保持 <= 500 字且不放松跨单隔离与 L0-1",
+      "conclusion": "match",
+      "evidence": "split-planning.md Worker Brief 仍守 <= 500 字与禁提交 .gitignore 依赖红线，跨单隔离/禁改父单标签控制态及 L0-1/3/4/6/7 全部保留"
+    },
+    {
+      "item": "wave-ready.py --scope repo 剔除已 CLOSED 僵尸 worktree 是否不误剔真实在途或有 open PR 的他单",
+      "conclusion": "match",
+      "evidence": "scripts/wave-ready.py 仅对无 open PR 的他单本地 worktree 批量查 issueOrPullRequest(... on Issue{number state})，仅明确 state==CLOSED 才剔除进 stale_worktrees，OPEN/PR 号/NOT_FOUND 均保守保留在 other_repo_in_flight"
+    }
+  ],
+  "rebuild": {
+    "triggered": false,
+    "reason": "",
+    "old_behaviors": []
+  }
+}

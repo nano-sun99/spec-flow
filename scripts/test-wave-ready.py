@@ -120,6 +120,35 @@ elif "comments(last:50)" in q:
         alias, num = m.group(1), m.group(2)
         repo_out[alias] = cfg["ext_issues"].get(num)
     print(json.dumps({"data": {"repository": repo_out}}, ensure_ascii=False))
+elif "issueOrPullRequest(" in q:
+    if cfg.get("other_graphql_raw"):
+        raw = cfg["other_graphql_raw"]
+        print(json.dumps(raw["body"], ensure_ascii=False))
+        if raw.get("stderr"):
+            sys.stderr.write(raw["stderr"])
+        sys.exit(raw.get("exit", 0))
+    repo_out, errs = {}, []
+    other_map = cfg.get("other_issues", {})
+    for m in re.finditer(r"(i\d+):issueOrPullRequest\(number:(\d+)\)", q):
+        alias, num = m.group(1), m.group(2)
+        if num in other_map:
+            entry = other_map[num]
+            if entry == "NOT_FOUND":
+                repo_out[alias] = None
+                errs.append({"type": "NOT_FOUND", "path": ["repository", alias], "message": f"Could not resolve to an issue or pull request with the number of {num}."})
+            elif entry == "PR":
+                repo_out[alias] = {}
+            else:
+                repo_out[alias] = entry
+        else:
+            repo_out[alias] = {"number": int(num), "state": "OPEN"}
+    payload = {"data": {"repository": repo_out}}
+    if errs:
+        payload["errors"] = errs
+        print(json.dumps(payload, ensure_ascii=False))
+        sys.stderr.write("gh: Could not resolve to an issue or pull request\n")
+        sys.exit(1)
+    print(json.dumps(payload, ensure_ascii=False))
 else:
     sys.stderr.write(f"unhandled graphql: {q}\n")
     sys.exit(9)
@@ -166,6 +195,8 @@ class WaveReadyTest(unittest.TestCase):
         sub_pages: dict[str, dict[str, Any]] | None = None,
         comment_pages: dict[str, dict[str, Any]] | None = None,
         ext_issues: dict[int, Any] | None = None,
+        other_issues: dict[int, Any] | None = None,
+        other_graphql_raw: dict[str, Any] | None = None,
         open_prs: Any = None,
         merged_prs: Any = None,
         wt_branches: list[str] | None = None,
@@ -189,6 +220,8 @@ class WaveReadyTest(unittest.TestCase):
                 "sub_pages": sub_pages,
                 "comment_pages": comment_pages or {},
                 "ext_issues": {str(k): v for k, v in (ext_issues or {}).items()},
+                "other_issues": {str(k): v for k, v in (other_issues or {}).items()},
+                "other_graphql_raw": other_graphql_raw,
                 "open_prs": [] if open_prs is None else open_prs,
                 "merged_prs": [] if merged_prs is None else merged_prs,
                 "wt_branches": wt_branches or [],
@@ -743,6 +776,74 @@ class WaveReadyTest(unittest.TestCase):
         p_txt = self._run("--parent", "112", "--max-in-flight", "bad", "--cwd", str(self.work_dir), env=env)
         self.assertEqual(p_txt.returncode, 2)
         self.assertIn("ERROR (2):", p_txt.stderr)
+
+    def test_repo_scope_excludes_closed_stale_worktrees_and_handles_not_found(self) -> None:
+        # 模拟真实 taoxi-oa 现场：11 个已 CLOSED（无 open PR）的历史僵尸 worktree + 1 个真实 OPEN 他单 #500
+        # + 1 个虽已 CLOSED 但仍有 open PR 的 #501 + 1 个 PR 号 #502 + 1 个远端不存在的 #99999（NOT_FOUND）
+        # + 1 个本父单已 DONE 仍留本地 worktree 的 #10
+        closed_ids = list(range(801, 812))  # 11 stale closed worktrees
+        other_issues: dict[int, Any] = {i: {"number": i, "state": "CLOSED"} for i in closed_ids}
+        other_issues[500] = {"number": 500, "state": "OPEN"}
+        other_issues[501] = {"number": 501, "state": "CLOSED"}
+        other_issues[502] = "PR"
+        other_issues[99999] = "NOT_FOUND"
+        nodes = [
+            _node(10, state="CLOSED", reason="COMPLETED"),
+            _node(11, title="Ready W0 A"),
+            _node(12, title="Ready W0 B"),
+            _node(13, title="Ready W0 C"),
+        ]
+        wt_branches = ["main", "issue/10", "issue/500", "issue/501", "issue/502", "issue/99999"] + [f"issue/{i}" for i in closed_ids]
+        env = self._make_fakes(
+            sub_nodes=nodes,
+            wt_branches=wt_branches,
+            open_prs=[{"number": 701, "headRefName": "issue/501", "baseRefName": "main", "body": ""}],
+            other_issues=other_issues,
+        )
+        p = self._run("--parent", "150", "--max-in-flight", "6", "--cwd", str(self.work_dir), "--json", env=env)
+        self.assertEqual(p.returncode, 0, msg=p.stderr + p.stdout)
+        res = json.loads(p.stdout)
+        # 11 个 CLOSED 无 open PR 的僵尸 worktree 与父单已 DONE 的 #10 均不占槽，进 stale_worktrees
+        self.assertEqual(res["stale_worktrees"], [10, *closed_ids])
+        # 在途他单仅剩 #500(OPEN)、#501(有 open PR)、#502(PR号保守计入)、#99999(NOT_FOUND保守计入) = 4
+        self.assertEqual(res["other_repo_in_flight"], [500, 501, 502, 99999])
+        self.assertEqual(res["in_flight_count"], 4)
+        self.assertEqual(res["available_slots"], 2)
+        self.assertEqual([t["id"] for t in res["ready_to_spawn"]], [11, 12])
+        self.assertEqual([t["id"] for t in res["queued_by_limit"]], [13])
+        # 纯文本输出包含 STALE_WORKTREES
+        p_txt = self._run("--parent", "150", "--max-in-flight", "6", "--cwd", str(self.work_dir), env=env)
+        self.assertEqual(p_txt.returncode, 0, msg=p_txt.stderr)
+        self.assertIn("STALE_WORKTREES: #10, #801", p_txt.stdout)
+        self.assertIn("available_slots=2", p_txt.stdout)
+        # 纯 11 个已关闭僵尸 worktree 时，--max-in-flight 4 应完整释放全部 4 槽（复现原 #150 卡死现场）
+        env_pure_stale = self._make_fakes(
+            sub_nodes=[_node(151), _node(152), _node(153), _node(154)],
+            wt_branches=["main"] + [f"issue/{i}" for i in closed_ids],
+            other_issues={i: {"number": i, "state": "CLOSED"} for i in closed_ids},
+        )
+        r_pure = json.loads(self._run("--parent", "150", "--max-in-flight", "4", "--cwd", str(self.work_dir), "--json", env=env_pure_stale).stdout)
+        self.assertEqual(r_pure["in_flight_count"], 0)
+        self.assertEqual(r_pure["available_slots"], 4)
+        self.assertEqual([t["id"] for t in r_pure["ready_to_spawn"]], [151, 152, 153, 154])
+        self.assertEqual(r_pure["stale_worktrees"], closed_ids)
+        # 父单子单 #10 已 CLOSED 但仍有 follow-up open PR 时不得误入 stale_worktrees
+        env_closed_open_pr = self._make_fakes(
+            sub_nodes=[_node(10, state="CLOSED", reason="COMPLETED"), _node(11)],
+            wt_branches=["main", "issue/10"],
+            open_prs=[{"number": 777, "headRefName": "issue/10", "baseRefName": "main", "body": ""}],
+        )
+        r_cop = json.loads(self._run("--parent", "150", "--cwd", str(self.work_dir), "--json", env=env_closed_open_pr).stdout)
+        self.assertEqual(r_cop["stale_worktrees"], [])
+        # Fail-closed 负例：allow_not_found=True 时 NOT_FOUND 混杂 FORBIDDEN，或 exit!=0 但无/空 errors 均必须 exit 4
+        for bad_raw in (
+            {"exit": 1, "stderr": "forbidden\n", "body": {"data": {"repository": {"i999": None}}, "errors": [{"type": "NOT_FOUND", "message": "nf"}, {"type": "FORBIDDEN", "message": "denied"}]}},
+            {"exit": 1, "stderr": "proxy failed\n", "body": {"data": {"repository": {"i999": {"number": 999, "state": "CLOSED"}}}}},
+            {"exit": 1, "stderr": "empty errs\n", "body": {"data": {"repository": {"i999": {"number": 999, "state": "CLOSED"}}}, "errors": []}},
+        ):
+            env_bad = self._make_fakes(sub_nodes=[_node(11)], wt_branches=["main", "issue/999"], other_graphql_raw=bad_raw)
+            p_bad = self._run("--parent", "150", "--cwd", str(self.work_dir), "--json", env=env_bad)
+            self.assertEqual(p_bad.returncode, 4, msg=f"{bad_raw}: {p_bad.stdout} {p_bad.stderr}")
 
 
 if __name__ == "__main__":

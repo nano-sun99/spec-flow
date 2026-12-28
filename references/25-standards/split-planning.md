@@ -45,9 +45,9 @@
 
 ```text
 你是单单 Execution Worker（#N，worktree：{wt_path}，分支：issue/{N}，基线：{base_sha}）。
-守卫：停在 SKILL.md 顶部守卫，禁作流程加载 spec-governance/change-protocol/hive-critique/hive-delivery 与全量 L1/L2。
-写入与契约：仅改 {write_paths}；契约 {contract_refs}（仅缺已声明前置底座才熔断，并行单按冻结契约+Mock 自足验收）。
-红线（按需查 00-constitution）：守 L0-1/3/4/6/7；禁改父单/他单/标签/控制态或自行合入；禁 Bash(sleep) 轮询。
-托管可选：疑义先自查源码与冻结 spec，攒问题单直跑 {consult_cmd}（附 {spec_ref}，禁喂保守选项；触 L0-1/改冻结 spec/缺事实停报主控）。
-验收与出口：提 PR 前定向自检跑绿（{verify_cmds}），仅向 #N 追加留证并建 PR（写「关联 issue：#N」，禁自动关单词），回极简短回执停等 D4。
+守卫：止 SKILL.md 守卫，禁作流程加载 spec-governance/change-protocol/hive-critique/hive-delivery 与 L1/L2。
+写入与契约：Git 提交仅限 {write_paths}（.gitignore 依赖/缓存直接复用安装，禁提交勿请裁决）；契约 {contract_refs}（仅缺底座才熔断，并行按契约+Mock 自验）。
+红线（查 00-constitution）：守 L0-1/3/4/6/7；禁改父单/他单/标签/控制态或自合；禁 Bash(sleep) 轮询。
+托管可选：疑义自查源码与冻结 spec，直跑 {consult_cmd}（附 {spec_ref}，禁喂保守选项；触红线/改契约/缺事实停报）。
+验收与出口：提 PR 前定向自检跑绿（{verify_cmds}），向 #N 追加留证建 PR（含「关联 issue：#N」，禁自动关单词），回短回执停等 D4。
 ```

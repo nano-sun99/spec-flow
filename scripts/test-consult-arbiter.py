@@ -1097,6 +1097,164 @@ print(json.dumps({{"is_error": False, "result": "ok continuous lock"}}))
         self.assertEqual(json.loads(p_cont.stdout)["attempts"], 2)
         self.assertEqual(observed_locked, [True], "lock must stay held continuously across retry backoff")
 
+    def test_session_missing_auto_fallback_strict_and_preflight_all_clis(self) -> None:
+        main_repo, wt_115, _, wt_head = self._init_repo_with_worktrees()
+        gh = self._write_fake_gh(pr_view={"headRefName": "issue/115", "baseRefName": "main", "headRefOid": wt_head, "isCrossRepository": False})
+        # 1) --strict-session without --session & --preflight --resume-session -> exit 2
+        self.assertEqual(self._run("--cli", "agy", "--preflight", "--strict-session", "--cwd", str(self.work_dir)).returncode, 2)
+        self.assertEqual(self._run("--cli", "claude", "--preflight", "--resume-session", "s1", "--cwd", str(self.work_dir)).returncode, 2)
+
+        # 2) All 3 CLIs auto-fallback from --session to Fresh on session-not-found, switching cwd to wt_115 & tagging comment header
+        cases = (
+            ("claude", "CONSULT_ARBITER_CLAUDE_BIN",
+             'if "--resume" in sys.argv: print(json.dumps({"is_error": True, "result": "No conversation found with session ID: s-miss"})); sys.exit(1)\n'
+             'print(json.dumps({"is_error": False, "result": "claude fresh ok", "session_id": "cl-new-1"}))',
+             "cl-new-1", "claude fresh ok"),
+            ("codex", "CONSULT_ARBITER_CODEX_BIN",
+             'if "fork" in sys.argv: print(json.dumps({"type": "turn.failed", "error": {"message": "No rollout found for thread s-miss"}})); sys.exit(1)\n'
+             'print(json.dumps({"type": "thread.started", "thread_id": "cx-new-1"}))\n'
+             'print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "codex fresh ok"}}))',
+             "cx-new-1", "codex fresh ok"),
+            ("agy", "CONSULT_ARBITER_AGY_BIN",
+             'if "--resume" in sys.argv: sys.stderr.write("trajectory not found\\n"); print(json.dumps({"event": "error", "error": "trajectory not found"})); sys.exit(1)\n'
+             'print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "conversation_id": "ag-new-1", "response": "agy fresh ok"}}))',
+             "ag-new-1", "agy fresh ok"),
+        )
+        for cli, bin_var, body, expect_sref, expect_md in cases:
+            rec_cli = self._write_fake_cli(
+                f"fb_{cli}",
+                f"""import json, os, pathlib, sys
+log_dir = pathlib.Path(os.environ["TEST_LOG_DIR"])
+with (log_dir / "fb_{cli}_calls.jsonl").open("a", encoding="utf-8") as f:
+    f.write(json.dumps({{"argv": sys.argv[1:], "cwd": os.getcwd()}}) + "\\n")
+_ = sys.stdin.read()
+{body}
+""",
+            )
+            env = {**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), bin_var: str(rec_cli)}
+            p = self._run(
+                "--cli", cli, "--session", "s-miss", "--pr", "124", "--issue", "115",
+                "--repo", "o/r", "--question-file", str(self.qfile), "--spec-file", "docs/specs/points.md",
+                "--json", cwd=main_repo, env=env,
+            )
+            self.assertEqual(p.returncode, 0, msg=f"{cli}: {p.stderr} {p.stdout}")
+            out = json.loads(p.stdout)
+            self.assertTrue(out["session_fallback"], msg=out)
+            self.assertEqual(out["session_ref"], expect_sref)
+            self.assertEqual(out["markdown"], expect_md)
+            self.assertEqual(out["attempts"], 2)
+            self.assertEqual(Path(out["cwd"]).resolve(), wt_115.resolve(), msg=f"{cli} fallback should move cwd to target_wt")
+            posted = (self.log_dir / "posted_body.md").read_text(encoding="utf-8")
+            self.assertIn("[session-fallback->fresh]", posted.splitlines()[0], msg=posted)
+            calls = [json.loads(ln) for ln in (self.log_dir / f"fb_{cli}_calls.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(calls), 2, msg=calls)
+            self.assertEqual(Path(calls[0]["cwd"]).resolve(), main_repo.resolve())
+            self.assertEqual(Path(calls[1]["cwd"]).resolve(), wt_115.resolve())
+            self.assertNotIn("--resume", calls[1]["argv"])
+            self.assertNotIn("fork", calls[1]["argv"])
+
+            # --strict-session MUST forbid fallback -> exit 4 with only 1 CLI call
+            (self.log_dir / f"fb_{cli}_calls.jsonl").unlink(missing_ok=True)
+            p_st = self._run("--cli", cli, "--session", "s-miss", "--strict-session", "--pr", "124", "--repo", "o/r", "--question-file", str(self.qfile), cwd=main_repo, env=env)
+            self.assertEqual(p_st.returncode, 4)
+            st_calls = [json.loads(ln) for ln in (self.log_dir / f"fb_{cli}_calls.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(st_calls), 1)
+
+        # 2b) Long 36-char UUID + dotted session ID + "no trajectory found" all trigger auto-fallback cleanly
+        for idx, (sid, msg) in enumerate((
+            ("81d8378d-fc80-4138-a0b3-1209e7f79a7f", "Session ID 81d8378d-fc80-4138-a0b3-1209e7f79a7f was not found"),
+            ("design.v1", "session design.v1 not found"),
+            ("traj-1", "no trajectory found"),
+        )):
+            c_ext = self._write_fake_cli(
+                f"fb_ext_{idx}",
+                f'import json, sys\n_ = sys.stdin.read()\nif "--resume" in sys.argv: sys.stderr.write({msg!r} + "\\n"); sys.exit(1)\nprint(json.dumps({{"is_error": False, "result": "ext ok"}}))\n',
+            )
+            p_ext = self._run("--cli", "claude", "--session", sid, "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c_ext)})
+            self.assertEqual(p_ext.returncode, 0, msg=f"{sid}: {p_ext.stderr} {p_ext.stdout}")
+            self.assertTrue(json.loads(p_ext.stdout)["session_fallback"])
+
+        # 3) Negative guards: 401 auth error mentioning session not found, --resume-session missing, and agy response body mentioning trajectory not found MUST NEVER fallback!
+        c_401 = self._write_fake_cli("fb_401", 'import sys\n_ = sys.stdin.read()\nsys.stderr.write("HTTP 401 Unauthorized: session not found\\n")\nsys.exit(1)\n')
+        p_401 = self._run("--cli", "claude", "--session", "s-auth", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c_401)})
+        self.assertEqual(p_401.returncode, 4)
+
+        c_res_miss = self._write_fake_cli(
+            "fb_res_miss",
+            'import json, sys\n_ = sys.stdin.read()\nif "--resume" in sys.argv: print(json.dumps({"is_error": True, "result": "No conversation found with session ID: r1"})); sys.exit(1)\nprint(json.dumps({"is_error": False, "result": "MUST NOT FALLBACK"}))\n',
+        )
+        p_rm = self._run("--cli", "claude", "--resume-session", "r1", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c_res_miss)})
+        self.assertEqual(p_rm.returncode, 4)
+
+        c_agy_body = self._write_fake_cli(
+            "fb_agy_body",
+            'import json, sys\n_ = sys.stdin.read()\nif "--resume" in sys.argv: print(json.dumps({"event": "result", "result": {"status": "FAILED", "finished_reason": "safety", "response": "Discussing trajectory not found bug"}})); sys.exit(1)\nprint(json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "MUST NOT FALLBACK"}}))\n',
+        )
+        p_ab = self._run("--cli", "agy", "--session", "s-body", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_AGY_BIN": str(c_agy_body)})
+        self.assertEqual(p_ab.returncode, 4)
+
+        # 4) --preflight --session across all 3 CLIs (agy uses read-only conversations list without touching --resume!)
+        pf_agy = self._write_fake_cli(
+            "pf_agy_s",
+            'import json, sys\n'
+            'assert "--resume" not in sys.argv, f"agy preflight must never mutate session: {sys.argv}"\n'
+            'if sys.argv[1:3] == ["conversations", "list"]:\n'
+            '    print("ID SIZE\\n11111111-aaaa-bbbb-cccc-222222222222 1.2 MB idle demo\\n")\n'
+            '    sys.exit(0)\n'
+            '_ = sys.stdin.read()\n'
+            'print(json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "OK"}}))\n',
+        )
+        env_pfa = {**self.base_env, "CONSULT_ARBITER_AGY_BIN": str(pf_agy)}
+        p_a_hit = self._run("--cli", "agy", "--preflight", "--session", "11111111-aaaa-bbbb-cccc-222222222222", "--cwd", str(self.work_dir), "--json", env=env_pfa)
+        self.assertEqual(p_a_hit.returncode, 0, msg=p_a_hit.stderr + p_a_hit.stdout)
+        self.assertTrue(json.loads(p_a_hit.stdout)["session_reachable"])
+        self.assertFalse(json.loads(p_a_hit.stdout)["session_fallback"])
+
+        p_a_miss = self._run("--cli", "agy", "--preflight", "--session", "81d8378d-fc80-4138-a0b3-1209e7f79a7f", "--cwd", str(self.work_dir), "--json", env=env_pfa)
+        self.assertEqual(p_a_miss.returncode, 0, msg=p_a_miss.stderr + p_a_miss.stdout)
+        oa_m = json.loads(p_a_miss.stdout)
+        self.assertFalse(oa_m["session_reachable"])
+        self.assertTrue(oa_m["session_fallback"])
+        # Non-ID tokens in header/status/title ("ID", "idle", "demo") MUST NOT false-match session_reachable!
+        for fake_tok in ("ID", "idle", "demo"):
+            p_tok = self._run("--cli", "agy", "--preflight", "--session", fake_tok, "--cwd", str(self.work_dir), "--json", env=env_pfa)
+            self.assertEqual(p_tok.returncode, 0, msg=p_tok.stderr)
+            self.assertFalse(json.loads(p_tok.stdout)["session_reachable"], msg=f"{fake_tok} should not match non-ID columns")
+        self.assertEqual(self._run("--cli", "agy", "--preflight", "--session", "81d8378d-fc80-4138-a0b3-1209e7f79a7f", "--strict-session", "--cwd", str(self.work_dir), env=env_pfa).returncode, 4)
+
+        pf_cl = self._write_fake_cli(
+            "pf_cl_s",
+            'import json, sys\n_ = sys.stdin.read()\n'
+            'if "--resume" in sys.argv and "miss" in sys.argv: print(json.dumps({"is_error": True, "result": "session not found"})); sys.exit(1)\n'
+            'print(json.dumps({"is_error": False, "result": "OK"}))\n',
+        )
+        env_pfc = {**self.base_env, "CONSULT_ARBITER_CLAUDE_BIN": str(pf_cl)}
+        p_c_miss = self._run("--cli", "claude", "--preflight", "--session", "miss", "--cwd", str(self.work_dir), "--json", env=env_pfc)
+        self.assertEqual(p_c_miss.returncode, 0, msg=p_c_miss.stderr + p_c_miss.stdout)
+        oc_m = json.loads(p_c_miss.stdout)
+        self.assertFalse(oc_m["session_reachable"])
+        self.assertTrue(oc_m["session_fallback"])
+        self.assertEqual(oc_m["attempts"], 2)
+        self.assertEqual(self._run("--cli", "claude", "--preflight", "--session", "miss", "--strict-session", "--cwd", str(self.work_dir), env=env_pfc).returncode, 4)
+        p_c_hit = self._run("--cli", "claude", "--preflight", "--session", "hit-1", "--cwd", str(self.work_dir), "--json", env=env_pfc)
+        self.assertEqual(p_c_hit.returncode, 0)
+        self.assertTrue(json.loads(p_c_hit.stdout)["session_reachable"])
+
+        pf_cx = self._write_fake_cli(
+            "pf_cx_s",
+            'import json, sys\n_ = sys.stdin.read()\n'
+            'if "fork" in sys.argv and "miss" in sys.argv: print(json.dumps({"type": "turn.failed", "error": {"message": "thread not found"}})); sys.exit(1)\n'
+            'print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "OK"}}))\n',
+        )
+        env_pfx = {**self.base_env, "CONSULT_ARBITER_CODEX_BIN": str(pf_cx)}
+        p_x_miss = self._run("--cli", "codex", "--preflight", "--session", "miss", "--cwd", str(self.work_dir), "--json", env=env_pfx)
+        self.assertEqual(p_x_miss.returncode, 0, msg=p_x_miss.stderr + p_x_miss.stdout)
+        self.assertTrue(json.loads(p_x_miss.stdout)["session_fallback"])
+        self.assertEqual(self._run("--cli", "codex", "--preflight", "--session", "miss", "--strict-session", "--cwd", str(self.work_dir), env=env_pfx).returncode, 4)
+        p_x_hit = self._run("--cli", "codex", "--preflight", "--session", "hit-1", "--cwd", str(self.work_dir), "--json", env=env_pfx)
+        self.assertEqual(p_x_hit.returncode, 0)
+        self.assertTrue(json.loads(p_x_hit.stdout)["session_reachable"])
+
 
 if __name__ == "__main__":
     unittest.main()
