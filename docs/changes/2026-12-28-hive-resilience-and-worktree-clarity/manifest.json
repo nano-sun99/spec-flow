@@ -3,8 +3,16 @@
   "change": "2026-12-28-hive-resilience-and-worktree-clarity",
   "title": "工蜂 .gitignore 依赖 Git 口径、跨 CLI --session 自动回退 Fresh 与 wave-ready 剔除已关单僵尸 worktree",
   "base": "bd0e64a2f7326aaba2abe3c111ce3cdd11adb43c",
-  "head": "HEAD",
+  "head": "966b57b9c458bf0296f20a378c389c965a6ebeeb",
   "classification": "replace",
+  "approval": {
+    "user_quote": "按上述 5 行变更卡直接开工（开 task/ worktree，走完整单测与 D4 审合） & R1 全改（#1–#5）+ R2 轻审通过（PR #283）",
+    "timestamp": "2026-12-28",
+    "scope": "直接干 PR #283：工蜂 .gitignore 依赖 Git 提交面口径与 worktree 预热、三家 CLI 通用 --session 自动回退 Fresh（含 --strict-session 与 --preflight --session）、wave-ready.py --scope repo 剔除已 CLOSED 僵尸 worktree 并收紧主控停单/分诊红线",
+    "base": "bd0e64a2f7326aaba2abe3c111ce3cdd11adb43c",
+    "head": "966b57b9c458bf0296f20a378c389c965a6ebeeb",
+    "link": "https://github.com/nano-sun99/spec-flow/pull/283#issuecomment-8139297468"
+  },
   "rule_paths": [
     "SKILL.md",
     "references/"
