@@ -121,6 +121,12 @@ elif "comments(last:50)" in q:
         repo_out[alias] = cfg["ext_issues"].get(num)
     print(json.dumps({"data": {"repository": repo_out}}, ensure_ascii=False))
 elif "issueOrPullRequest(" in q:
+    if cfg.get("other_graphql_raw"):
+        raw = cfg["other_graphql_raw"]
+        print(json.dumps(raw["body"], ensure_ascii=False))
+        if raw.get("stderr"):
+            sys.stderr.write(raw["stderr"])
+        sys.exit(raw.get("exit", 0))
     repo_out, errs = {}, []
     other_map = cfg.get("other_issues", {})
     for m in re.finditer(r"(i\d+):issueOrPullRequest\(number:(\d+)\)", q):
@@ -190,6 +196,7 @@ class WaveReadyTest(unittest.TestCase):
         comment_pages: dict[str, dict[str, Any]] | None = None,
         ext_issues: dict[int, Any] | None = None,
         other_issues: dict[int, Any] | None = None,
+        other_graphql_raw: dict[str, Any] | None = None,
         open_prs: Any = None,
         merged_prs: Any = None,
         wt_branches: list[str] | None = None,
@@ -214,6 +221,7 @@ class WaveReadyTest(unittest.TestCase):
                 "comment_pages": comment_pages or {},
                 "ext_issues": {str(k): v for k, v in (ext_issues or {}).items()},
                 "other_issues": {str(k): v for k, v in (other_issues or {}).items()},
+                "other_graphql_raw": other_graphql_raw,
                 "open_prs": [] if open_prs is None else open_prs,
                 "merged_prs": [] if merged_prs is None else merged_prs,
                 "wt_branches": wt_branches or [],
@@ -819,6 +827,23 @@ class WaveReadyTest(unittest.TestCase):
         self.assertEqual(r_pure["available_slots"], 4)
         self.assertEqual([t["id"] for t in r_pure["ready_to_spawn"]], [151, 152, 153, 154])
         self.assertEqual(r_pure["stale_worktrees"], closed_ids)
+        # 父单子单 #10 已 CLOSED 但仍有 follow-up open PR 时不得误入 stale_worktrees
+        env_closed_open_pr = self._make_fakes(
+            sub_nodes=[_node(10, state="CLOSED", reason="COMPLETED"), _node(11)],
+            wt_branches=["main", "issue/10"],
+            open_prs=[{"number": 777, "headRefName": "issue/10", "baseRefName": "main", "body": ""}],
+        )
+        r_cop = json.loads(self._run("--parent", "150", "--cwd", str(self.work_dir), "--json", env=env_closed_open_pr).stdout)
+        self.assertEqual(r_cop["stale_worktrees"], [])
+        # Fail-closed 负例：allow_not_found=True 时 NOT_FOUND 混杂 FORBIDDEN，或 exit!=0 但无/空 errors 均必须 exit 4
+        for bad_raw in (
+            {"exit": 1, "stderr": "forbidden\n", "body": {"data": {"repository": {"i999": None}}, "errors": [{"type": "NOT_FOUND", "message": "nf"}, {"type": "FORBIDDEN", "message": "denied"}]}},
+            {"exit": 1, "stderr": "proxy failed\n", "body": {"data": {"repository": {"i999": {"number": 999, "state": "CLOSED"}}}}},
+            {"exit": 1, "stderr": "empty errs\n", "body": {"data": {"repository": {"i999": {"number": 999, "state": "CLOSED"}}}, "errors": []}},
+        ):
+            env_bad = self._make_fakes(sub_nodes=[_node(11)], wt_branches=["main", "issue/999"], other_graphql_raw=bad_raw)
+            p_bad = self._run("--parent", "150", "--cwd", str(self.work_dir), "--json", env=env_bad)
+            self.assertEqual(p_bad.returncode, 4, msg=f"{bad_raw}: {p_bad.stdout} {p_bad.stderr}")
 
 
 if __name__ == "__main__":

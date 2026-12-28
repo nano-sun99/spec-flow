@@ -21,7 +21,7 @@ REMOTE_RE = re.compile(r"^(?:(?:https?|ssh|git)://[^/\s]+/|git@[^:\s]+:)([A-Za-z
 HARD_ERR_RE = re.compile(r"\b(?:401|403|unauthorized|forbidden|authentication|not logged in|login required|invalid api key|unknown option|unknown flag|unrecognized (?:arguments?|option)|unexpected argument|flags? provided but not defined)\b|usage of agy:", re.IGNORECASE)
 TRANSIENT_RE = re.compile(r"\bHTTP[/ ]*(?:429|503)\b|\b(?:status|code)[\"' :=\s]*(?:429|503)\b|service unavailable|rate[ -]?limit|too many requests|econnreset|connection reset", re.IGNORECASE)
 TIMEOUT_RE = re.compile(r"print[_ ]timeout|deadline[_ -]?exceeded|(?<![-\w])(?:timeout|timed[ _-]?out|deadline)\b", re.IGNORECASE)
-SESSION_MISSING_RE = re.compile(r"\b(?:trajectory|conversation|session|thread|rollout)\b[^.\n]{0,40}\bnot\s+found\b|\bno\s+(?:conversation|session|thread|rollout)\s+found\b|\bcould\s+not\s+find\s+(?:conversation|session|thread|rollout)\b", re.IGNORECASE)
+SESSION_MISSING_RE = re.compile(r"\b(?:trajectory|conversation|session|thread|rollout)\b(?:(?!\.\s)[^\n]){0,160}\bnot\s+found\b|\bno\s+(?:trajectory|conversation|session|thread|rollout)\s+found\b|\bcould\s+not\s+find\s+(?:trajectory|conversation|session|thread|rollout)\b", re.IGNORECASE)
 AGY_DENY_SETTINGS = '{"permissions":{"deny":["write_file(*)","edit_file(*)","create_file(*)","command(*)","run_command(*)","mcp_*","invoke_subagent(*)","run_workflow(*)","swarm(*)","define_subagent(*)"]}}'
 PREFLIGHT_PROMPT = "Preflight health check: reply with OK only. Do not call any tools or read any files."
 
@@ -258,7 +258,8 @@ def _parse_output(stdout: str, cli: str, rc: int, is_fork: bool) -> tuple[bool, 
 def _agy_has_session(sid: str, cwd: Path, timeout: int) -> tuple[bool, str]:
     rc, out, err, sig_to = _run_proc([_env_bin("CONSULT_ARBITER_AGY_BIN", "agy"), "conversations", "list", "--limit", "0"], cwd, None, timeout)
     if sig_to or rc != 0: return False, f"agy conversations list 不可用（{'timeout' if sig_to else (err or out).strip()[:120] or f'exit {rc}'}）"
-    return (True, "") if re.search(rf"(?<![A-Za-z0-9._:-]){re.escape(sid)}(?![A-Za-z0-9._:-])", out) else (False, f"agy conversations list 未找到会话 {sid}")
+    body = "\n".join(ln for ln in out.splitlines() if not re.match(r"^\s*ID\s+SIZE\b", ln))
+    return (True, "") if re.search(rf"(?m)^\s*{re.escape(sid)}(?=\s|$)", body) else (False, f"agy conversations list 未找到会话 {sid}")
 def _invoke(cmd: list[str], cwd: Path, wire: str, cli: str, timeout: int, lock_wait: int, session: str, resume_session: str, backoff: float) -> tuple[str, str | None, int]:
     in_place, is_fork = bool(resume_session) or (cli == "agy" and bool(session)), bool(session) and cli != "agy"
     lock_fd = _acquire_lock(cli, resume_session or session, lock_wait) if in_place else None

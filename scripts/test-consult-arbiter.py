@@ -1160,6 +1160,20 @@ _ = sys.stdin.read()
             st_calls = [json.loads(ln) for ln in (self.log_dir / f"fb_{cli}_calls.jsonl").read_text(encoding="utf-8").splitlines()]
             self.assertEqual(len(st_calls), 1)
 
+        # 2b) Long 36-char UUID + dotted session ID + "no trajectory found" all trigger auto-fallback cleanly
+        for idx, (sid, msg) in enumerate((
+            ("81d8378d-fc80-4138-a0b3-1209e7f79a7f", "Session ID 81d8378d-fc80-4138-a0b3-1209e7f79a7f was not found"),
+            ("design.v1", "session design.v1 not found"),
+            ("traj-1", "no trajectory found"),
+        )):
+            c_ext = self._write_fake_cli(
+                f"fb_ext_{idx}",
+                f'import json, sys\n_ = sys.stdin.read()\nif "--resume" in sys.argv: sys.stderr.write({msg!r} + "\\n"); sys.exit(1)\nprint(json.dumps({{"is_error": False, "result": "ext ok"}}))\n',
+            )
+            p_ext = self._run("--cli", "claude", "--session", sid, "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), "--json", env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c_ext)})
+            self.assertEqual(p_ext.returncode, 0, msg=f"{sid}: {p_ext.stderr} {p_ext.stdout}")
+            self.assertTrue(json.loads(p_ext.stdout)["session_fallback"])
+
         # 3) Negative guards: 401 auth error mentioning session not found, --resume-session missing, and agy response body mentioning trajectory not found MUST NEVER fallback!
         c_401 = self._write_fake_cli("fb_401", 'import sys\n_ = sys.stdin.read()\nsys.stderr.write("HTTP 401 Unauthorized: session not found\\n")\nsys.exit(1)\n')
         p_401 = self._run("--cli", "claude", "--session", "s-auth", "--pr", "1", "--repo", "o/r", "--question-file", str(self.qfile), "--cwd", str(self.work_dir), env={**self.base_env, "CONSULT_ARBITER_GH_BIN": str(gh), "CONSULT_ARBITER_CLAUDE_BIN": str(c_401)})
@@ -1201,6 +1215,11 @@ _ = sys.stdin.read()
         oa_m = json.loads(p_a_miss.stdout)
         self.assertFalse(oa_m["session_reachable"])
         self.assertTrue(oa_m["session_fallback"])
+        # Non-ID tokens in header/status/title ("ID", "idle", "demo") MUST NOT false-match session_reachable!
+        for fake_tok in ("ID", "idle", "demo"):
+            p_tok = self._run("--cli", "agy", "--preflight", "--session", fake_tok, "--cwd", str(self.work_dir), "--json", env=env_pfa)
+            self.assertEqual(p_tok.returncode, 0, msg=p_tok.stderr)
+            self.assertFalse(json.loads(p_tok.stdout)["session_reachable"], msg=f"{fake_tok} should not match non-ID columns")
         self.assertEqual(self._run("--cli", "agy", "--preflight", "--session", "81d8378d-fc80-4138-a0b3-1209e7f79a7f", "--strict-session", "--cwd", str(self.work_dir), env=env_pfa).returncode, 4)
 
         pf_cl = self._write_fake_cli(

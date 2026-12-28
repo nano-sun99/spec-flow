@@ -54,7 +54,7 @@ def _gh_graphql(query: str, variables: dict[str, Any], cwd: Path, label: str, *,
     except json.JSONDecodeError as exc:
         if p.returncode != 0: raise WaveError(EXIT_EXTERNAL, f"{label} 失败（exit {p.returncode}）：{(p.stderr or p.stdout).strip()}") from exc
         raise WaveError(EXIT_EXTERNAL, f"{label} 返回非合法 JSON：{exc}") from exc
-    if p.returncode != 0 and not (allow_not_found and isinstance(resp, dict) and isinstance(resp.get("data"), dict)):
+    if p.returncode != 0 and not (allow_not_found and isinstance(resp, dict) and isinstance(resp.get("data"), dict) and bool(resp.get("errors"))):
         raise WaveError(EXIT_EXTERNAL, f"{label} 失败（exit {p.returncode}）：{(p.stderr or p.stdout).strip()}")
     _need(isinstance(resp, dict), f"{label} 返回非 JSON 对象")
     if errs := resp.get("errors"):
@@ -253,7 +253,7 @@ def compute_queue(parent: int, repo: str, cwd: Path, allow_non_git: bool = False
         for wid in batch:
             iss = r_obj.get(f"i{wid}")
             if isinstance(iss, dict) and str(iss.get("state") or "").upper() == "CLOSED": other_closed.add(wid)
-    stale_worktrees = sorted((wt_issues & (done_k | cancelled_k)) | other_closed)
+    stale_worktrees = sorted(((wt_issues - set(open_prs)) & (done_k | cancelled_k)) | other_closed)
     repo_in_flight_ids = (wt_issues | set(open_prs)) - (done_k | cancelled_k | parked_k | other_closed)
     other_repo_in_flight = sorted(repo_in_flight_ids - {t["id"] for t in running})
     in_flight_count = len(repo_in_flight_ids) if scope == "repo" else len(running)
