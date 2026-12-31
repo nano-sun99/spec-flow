@@ -219,6 +219,14 @@ def render_pack(**kw: Any) -> str:
         f"- **{ev_line}**",
     ]
     ev_idx = len(t0_lines) - 1
+    if spec_checked := kw.get("spec_checked") or []:
+        t0_lines.append(f"- **SPEC_CHECKED**: {', '.join(f'`{p}`' for p in spec_checked)}")
+    if spec_skipped := kw.get("spec_skipped") or []:
+        skipped_fmt = ", ".join(
+            f"`{it['path']}` ({it['reason']}:{rp_spec.SPEC_SKIP_LABELS.get(it['reason'], it['reason'])})"
+            for it in spec_skipped
+        )
+        t0_lines.append(f"- **SPEC_SKIPPED**: {skipped_fmt}")
     for cw in kw["config_warnings"]:
         t0_lines.append(f"- **⚠ CONFIG_WARNING**: {cw}")
     if kw["spec_lint_warnings"]:
@@ -267,7 +275,14 @@ def _render_spec_body(
     diff_info: dict[str, dict[str, Any]], read_head_text: Any,
 ) -> str:
     sections, used = [tier0], 0
-    ordered = sorted(changed_files, key=lambda x: (0 if x[1].startswith("docs/specs/") else (1 if x[1].startswith("docs/decisions/") else 2), x[1]))
+    ordered = sorted(
+        changed_files,
+        key=lambda x: (
+            0 if (kw["spec_only"] or rp_spec.classify_docs_specs_path(x[1]) == "active_spec")
+            else (1 if x[1].startswith("docs/decisions/") else 2),
+            x[1],
+        ),
+    )
     if kw["round_num"] >= 2 and kw["findings_text"]:
         f_cap = min(remaining - used - 2, max(256, int(remaining * 0.25)))
         if t1 := _wrap_fit("## 上轮未闭阻断/高危清单\n", kw["findings_text"], "findings", "markdown", f_cap):

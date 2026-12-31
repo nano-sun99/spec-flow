@@ -826,6 +826,108 @@ class ReviewPrepTest(unittest.TestCase):
         ev_col.write_text("ERROR collecting tests/test_bad.py\nImportError: boom\n1 error in 0.12s\n", encoding="utf-8")
         self.assertEqual(self._run("--base", base, "--head", h_pkg_ok, "--evidence-file", str(ev_col), "--json").returncode, 1)
 
+    def test_docs_specs_classification_skip_transparency_archive_and_link_boundary(self) -> None:
+        import review_prep_spec as rp_spec
+
+        # 1) 分类器单元测试（覆盖活跃 Spec、目录页、归档、伪前缀、子目录、大小写与非 docs/specs 路径）
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/2026-12-30-demo-spec.md"), "active_spec")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/points.MD"), "active_spec")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/archive-notes.md"), "active_spec")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/README.md"), "index_page")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/index.md"), "index_page")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/TEMPLATE.md"), "index_page")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/CHANGELOG.md"), "index_page")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/sub/README.md"), "index_page")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/archive/2026-09-01-old.md"), "archived")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/archive/README.md"), "archived")
+        self.assertEqual(rp_spec.classify_docs_specs_path("docs/specs/2026-11-01-gaps/feedback.md"), "subdir_doc")
+        self.assertIsNone(rp_spec.classify_docs_specs_path("README.md"))
+        self.assertIsNone(rp_spec.classify_docs_specs_path("docs/decisions/INDEX.md"))
+        self.assertIsNone(rp_spec.classify_docs_specs_path("docs/specs/../README.md"))
+        self.assertIsNone(rp_spec.classify_docs_specs_path("docs/specs/diagram.png"))
+
+        # 2) 场景一（复现 #1647）：新 Spec + 更新 docs/specs/README.md + docs/decisions/INDEX.md -> exit 0 + 透明 SPEC_CHECKED / SPEC_SKIPPED + 保留 README diff
+        self._write("docs/decisions/2026-01-01-old.md", "# Old ADR\n")
+        self._write("docs/decisions/INDEX.md", "# ADR Index\n")
+        self._write("docs/specs/README.md", "# Specs Index\n")
+        self._write("docs/specs/2026-09-01-legacy.md", "# 历史旧规格\n无决定表，含旧相对链：[Old ADR](../decisions/2026-01-01-old.md)\n")
+        base = self._commit_all("init docs")
+
+        self._write(
+            "docs/specs/2026-12-30-feature-spec.md",
+            "\n".join([
+                "# 规格：新功能",
+                "## 决定表",
+                "| ID | 决定 | 来源 | 状态 |",
+                "|---|---|---|---|",
+                "| `IR-01` | 覆盖父部门直属员工 | 原话 | 已拍板 |",
+                "## 反熵增三问",
+                "重叠盘点 / 减法清单 / 现状真身落点。",
+            ]) + "\n",
+        )
+        self._write("docs/specs/README.md", "# Specs Index\n\n- [新功能](2026-12-30-feature-spec.md)\n")
+        self._write("docs/decisions/INDEX.md", "# ADR Index\n\n- [Old](2026-01-01-old.md)\n")
+        h_pr = self._commit_all("add spec and update index")
+
+        out_pr = self.tmp / "pr_pack.md"
+        p_pr = self._run("--base", base, "--head", h_pr, "--kind", "spec", "--out", str(out_pr), "--json")
+        self.assertEqual(p_pr.returncode, 0, msg=p_pr.stderr + p_pr.stdout)
+        r_pr = json.loads(p_pr.stdout)
+        self.assertEqual(r_pr["spec_checked"], ["docs/specs/2026-12-30-feature-spec.md"])
+        self.assertEqual(r_pr["spec_skipped"], [{"path": "docs/specs/README.md", "reason": "index_page"}])
+        self.assertFalse(any("docs/specs/README.md" in w for w in r_pr["spec_lint_warnings"]))
+        pr_txt = out_pr.read_text(encoding="utf-8")
+        self.assertIn("- **SPEC_CHECKED**: `docs/specs/2026-12-30-feature-spec.md`", pr_txt)
+        self.assertIn("- **SPEC_SKIPPED**: `docs/specs/README.md` (index_page:目录索引页)", pr_txt)
+        self.assertIn("### Diff: `docs/specs/README.md`", pr_txt)
+
+        # 3) 索引页断链仍必拦（仅报 BROKEN_LINK，不误报 SPEC_MISSING_DECISION_TABLE）
+        self._write("docs/specs/README.md", "# Specs Index\n\n- [坏链](2099-01-01-missing.md)\n")
+        h_bad_idx = self._commit_all("broken link in readme")
+        p_bad_idx = self._run("--base", h_pr, "--head", h_bad_idx, "--kind", "spec", "--json")
+        self.assertEqual(p_bad_idx.returncode, 1)
+        r_bad_idx = json.loads(p_bad_idx.stdout)
+        self.assertTrue(any("BROKEN_LINK" in e and "docs/specs/README.md" in e for e in r_bad_idx["hard_errors"]))
+        self.assertFalse(any("SPEC_MISSING_DECISION_TABLE" in e for e in r_bad_idx["hard_errors"]))
+        self.assertEqual(r_bad_idx["spec_skipped"], [{"path": "docs/specs/README.md", "reason": "index_page"}])
+
+        # 4) 场景二：归档老 Spec（git mv 进 docs/specs/archive/，无决定表且旧相对链未改写）-> exit 0 + archived 跳过回执
+        self._git("checkout", "-q", "-b", "task/archive-test", h_pr)
+        (self.repo / "docs/specs/archive").mkdir(parents=True, exist_ok=True)
+        self._git("mv", "docs/specs/2026-09-01-legacy.md", "docs/specs/archive/2026-09-01-legacy.md")
+        h_arch = self._commit_all("archive legacy spec")
+        out_arch = self.tmp / "arch_pack.md"
+        p_arch = self._run("--base", h_pr, "--head", h_arch, "--kind", "spec", "--out", str(out_arch), "--json")
+        self.assertEqual(p_arch.returncode, 0, msg=p_arch.stderr + p_arch.stdout)
+        r_arch = json.loads(p_arch.stdout)
+        self.assertEqual(r_arch["spec_checked"], [])
+        self.assertEqual(r_arch["spec_skipped"], [{"path": "docs/specs/archive/2026-09-01-legacy.md", "reason": "archived"}])
+        self.assertIn("archived:历史归档", out_arch.read_text(encoding="utf-8"))
+
+        # 5) 场景三：子目录文档跳过但透明可见；伪前缀 archive-notes.md 仍按 active_spec 严检；--spec-only 显式传文件仍严检
+        self._write("docs/specs/2026-11-01-gaps/feedback.md", "# 讨论纪要\n无决定表。\n")
+        h_sub = self._commit_all("add subdir notes")
+        out_sub = self.tmp / "sub_pack.md"
+        p_sub = self._run("--base", h_arch, "--head", h_sub, "--kind", "spec", "--out", str(out_sub), "--json")
+        self.assertEqual(p_sub.returncode, 0, msg=p_sub.stderr + p_sub.stdout)
+        r_sub = json.loads(p_sub.stdout)
+        self.assertEqual(r_sub["spec_skipped"], [{"path": "docs/specs/2026-11-01-gaps/feedback.md", "reason": "subdir_doc"}])
+        self.assertIn("subdir_doc:子目录文档", out_sub.read_text(encoding="utf-8"))
+
+        # 显式 --spec-only 指定归档或子目录文件，仍必须严格校验
+        p_so_sub = self._run("--spec-only", "--spec-file", "docs/specs/2026-11-01-gaps/feedback.md", "--json")
+        self.assertEqual(p_so_sub.returncode, 1)
+        self.assertTrue(any("SPEC_MISSING_DECISION_TABLE" in e for e in json.loads(p_so_sub.stdout)["hard_errors"]))
+        p_so_arch = self._run("--spec-only", "--spec-file", "docs/specs/archive/2026-09-01-legacy.md", "--json")
+        self.assertEqual(p_so_arch.returncode, 1)
+
+        # 伪前缀 docs/specs/archive-notes.md 不得被误豁免
+        self._write("docs/specs/archive-notes.md", "# 伪前缀文件\n缺少决定表。\n")
+        h_pseudo = self._commit_all("add pseudo archive file")
+        p_pseudo = self._run("--base", h_sub, "--head", h_pseudo, "--kind", "spec", "--json")
+        self.assertEqual(p_pseudo.returncode, 1)
+        self.assertTrue(any("SPEC_MISSING_DECISION_TABLE docs/specs/archive-notes.md" in e for e in json.loads(p_pseudo.stdout)["hard_errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

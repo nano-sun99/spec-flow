@@ -319,17 +319,35 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         raw_b = read_head_bytes(p)
         if raw_b is not None and len(raw_b) > LARGE_BINARY_LIMIT and b"\x00" in raw_b[:8192]:
             hard_errors.append(f"LARGE_BINARY {p} ({len(raw_b):,} B > 1 MB，未命中 --allow-large-file 白名单)")
-    if changed_mds := [p for st, p in changed_files if st != "D" and p.lower().endswith(".md")]:
+    if changed_mds := [
+        p for st, p in changed_files
+        if st != "D" and p.lower().endswith(".md")
+        and (args.spec_only or rp_spec.classify_docs_specs_path(p) != "archived")
+    ]:
         hard_errors.extend(rp_spec.check_markdown_links(changed_mds, read_head_text, exists_in_target))
 
     spec_lint_warnings: list[str] = []
     spec_metas: dict[str, dict[str, Any]] = {}
+    spec_checked: list[str] = []
+    spec_skipped: list[dict[str, str]] = []
     if kind in ("spec", "mixed"):
-        spec_targets = [p for _, p in changed_files] if args.spec_only else [p for st, p in changed_files if st != "D" and p.startswith("docs/specs/") and p.endswith(".md")]
+        if args.spec_only:
+            spec_targets = [p for _, p in changed_files]
+        else:
+            spec_targets = []
+            for st, p in changed_files:
+                if st == "D":
+                    continue
+                cls = rp_spec.classify_docs_specs_path(p)
+                if cls == "active_spec":
+                    spec_targets.append(p)
+                elif cls is not None:
+                    spec_skipped.append({"path": p, "reason": cls})
         for sp in spec_targets:
             if (txt := read_head_text(sp)) is not None:
                 s_errs, s_warns, s_meta = rp_spec.check_spec_document(sp, txt)
                 hard_errors.extend(s_errs); spec_lint_warnings.extend(s_warns); spec_metas[sp] = s_meta
+                spec_checked.append(sp)
 
     evidence_status, evidence_excerpt = "NOT_PROVIDED", ""
     if args.evidence_file:
@@ -340,7 +358,11 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
             evidence_excerpt = _extract_evidence_excerpt(ev_path)
 
     if hard_errors:
-        err_payload = {"ok": False, "exit_code": EXIT_CHECK_FAIL, "kind": kind, "round": round_num, "hard_errors": hard_errors, "spec_lint_warnings": spec_lint_warnings, "evidence_status": evidence_status}
+        err_payload = {
+            "ok": False, "exit_code": EXIT_CHECK_FAIL, "kind": kind, "round": round_num,
+            "hard_errors": hard_errors, "spec_lint_warnings": spec_lint_warnings,
+            "spec_checked": spec_checked, "spec_skipped": spec_skipped, "evidence_status": evidence_status,
+        }
         return EXIT_CHECK_FAIL, err_payload, "STAGE1_HARD_CHECK_FAILED:\n" + "\n".join(f"- {e}" for e in hard_errors)
 
     # ── 阶段 2：爆炸半径分析 + 风险定档（最高风险优先 + Fail-Closed） ──────
@@ -394,6 +416,7 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         evidence_excerpt=evidence_excerpt, evidence_after_commit=bool(args.evidence_after_commit and head_ct is not None and not use_disk),
         diff_stat=diff_stat, changed_files=changed_files, diff_info=diff_info, code_res=code_res,
         path_risk_hits=path_risk_hits, source_exts=source_exts, spec_metas=spec_metas,
+        spec_checked=spec_checked, spec_skipped=spec_skipped,
         tier1_specs=tier1_specs, findings_text=findings_text, pr_body_text=pr_body_text,
         read_head_text=read_head_text, spec_only=args.spec_only,
     )
@@ -401,7 +424,8 @@ def run_prep(args: argparse.Namespace) -> tuple[int, dict[str, Any], str]:
         "ok": True, "exit_code": EXIT_OK, "kind": kind, "round": round_num, "epoch": epoch,
         "recommended_tier": recommended_tier, "tier_reasons": tier_reasons,
         "fail_closed": bool(fail_closed_reasons), "fail_closed_reasons": fail_closed_reasons,
-        "evidence_status": evidence_status, "config_warnings": config_warnings, "spec_lint_warnings": spec_lint_warnings,
+        "evidence_status": evidence_status, "config_warnings": config_warnings,
+        "spec_lint_warnings": spec_lint_warnings, "spec_checked": spec_checked, "spec_skipped": spec_skipped,
         "thresholds": {"max_bytes": max_bytes, "caller_threshold": caller_thr, "module_threshold": module_thr, "net_lines_threshold": net_lines_thr},
         "metrics": {
             "changed_files": len(changed_files), "external_caller_files": code_res.external_caller_files,

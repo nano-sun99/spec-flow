@@ -17,6 +17,32 @@ CODE_PATH_REF_RE = re.compile(
     r"`([A-Za-z0-9_./-]+\.(?:py|ts|tsx|js|jsx|go|rs|java|kt|cs|rb|php|md))"
     r"(?::(\d+)(?:-\d+)?|#([A-Za-z0-9_\u4e00-\u9fff.-]+))?`"
 )
+SPEC_NON_BODY_NAMES: frozenset[str] = frozenset({
+    "readme.md",
+    "index.md",
+    "template.md",
+    "changelog.md",
+})
+SPEC_SKIP_LABELS: dict[str, str] = {
+    "archived": "历史归档",
+    "index_page": "目录索引页",
+    "subdir_doc": "子目录文档",
+}
+
+
+def classify_docs_specs_path(path: str) -> str | None:
+    """将 docs/specs/ 下的 Markdown 路径分为 active_spec / archived / index_page / subdir_doc / None。"""
+    norm = posixpath.normpath(path.replace("\\", "/"))
+    if not norm.startswith("docs/specs/") or not norm.lower().endswith(".md"):
+        return None
+    rest = norm[len("docs/specs/"):]
+    if rest.startswith("archive/"):
+        return "archived"
+    if rest.rsplit("/", 1)[-1].lower() in SPEC_NON_BODY_NAMES:
+        return "index_page"
+    if "/" in rest:
+        return "subdir_doc"
+    return "active_spec"
 
 
 def unfenced_with_lineno(text: str) -> list[tuple[int, str]]:
